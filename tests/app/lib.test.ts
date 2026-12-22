@@ -1,0 +1,141 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createConfirmer, expandUpcE, normalizeBarcode, validCheckDigit } from '../../src/lib/barcode.ts'
+import { entriesToCsv } from '../../src/lib/csv.ts'
+import { addDays, addMonths, berlin, dayTitle, fromBerlin, monthDays, suggestMeal, weekdayShort, weekStart } from '../../src/lib/dates.ts'
+import { grams, int, parseNumber, plain } from '../../src/lib/format.ts'
+import { average, sumByDay } from '../../src/lib/history.ts'
+import { defaultName, EMPTY, groupEntries, iconFor, looksWrong, mealSections, portion, total } from '../../src/lib/nutrition.ts'
+import type { Entry } from '../../src/lib/types.ts'
+import { niceMax } from '../../src/views/History.tsx'
+import { entry } from '../../e2e/mock.ts'
+
+afterEach(() => { vi.useRealTimers() })
+
+describe('Portionen und Summen', () => {
+  it('rechnet 60 g Haferflocken aus den Werten je 100 g', () => {
+    expect(portion(348, 60)).toBeCloseTo(208.8)
+    expect(portion(13.22, 60)).toBeCloseTo(7.932)
+  })
+  it('macht aus unbekannt nie 0', () => {
+    expect(portion(null, 60)).toBeNull()
+    expect(grams(total([null, null]))).toBe('k. A.')
+    expect(grams(total([null, 61.7]))).toBe('mind. 62\u00a0g')
+    expect(grams(total([0, 0]))).toBe('0\u00a0g')
+    expect(grams(total([]))).toBe('0\u00a0g')
+  })
+  it('rundet erst bei der Anzeige', () => {
+    const t = total([0.4, 0.4, 0.4])
+    expect(t.value).toBeCloseTo(1.2)
+    expect(int(t.value)).toBe('1')
+    expect(int(1430)).toBe('1.430')
+  })
+  it('warnt bei unstimmigen Kalorien, aber nicht bei echten Lebensmitteln', () => {
+    const v = (kcal: number | null, protein: number | null, carbs: number | null, fat: number | null, fiber: number | null = null) => looksWrong({ ...EMPTY, kcal, protein, carbs, fat, fiber })
+    expect(v(500, 5, 10, 1)).toBe(true)
+    expect(v(348, 13.22, 53.3, 6.65, 10)).toBe(false)
+    expect(v(900, 0, 0, 100)).toBe(false)
+    expect(v(20, 1, 3, 0)).toBe(false)
+    expect(v(500, null, 10, 1)).toBe(false)
+  })
+})
+
+describe('Zahlen eingeben', () => {
+  it.each([['12,5', 12.5], ['12.5', 12.5], ['2.500', 2500], ['1.234,5', 1234.5], ['0.500', 0.5], [' 60 ', 60], ['60,', 60], [',5', 0.5]])('%s', (text, n) => expect(parseNumber(text)).toBe(n))
+  it.each(['', 'abc', '1,2,3', '-5', ',', '1.2.3'])('lehnt „%s“ ab', (text) => expect(parseNumber(text)).toBeNull())
+  it('zeigt Dezimalkomma', () => { expect(plain(12.5)).toBe('12,5'); expect(parseNumber(plain(1234.5))).toBe(1234.5) })
+})
+
+describe('Datum in Berlin', () => {
+  it('ordnet spät abends dem richtigen Tag zu', () => {
+    expect(berlin('2026-07-01T22:30:00Z')).toEqual({ day: '2026-07-02', time: '00:30' })
+    expect(berlin('2026-12-31T22:59:00Z')).toEqual({ day: '2026-12-31', time: '23:59' })
+    expect(berlin('2026-12-31T23:00:00Z')).toEqual({ day: '2027-01-01', time: '00:00' })
+  })
+  it('rechnet auch an den Tagen der Zeitumstellung hin und zurück', () => {
+    for (const day of ['2026-03-28', '2026-03-29', '2026-10-24', '2026-10-25', '2026-12-22'])
+      for (const time of ['00:00', '01:30', '04:00', '12:45', '23:59']) expect(berlin(fromBerlin(day, time))).toEqual({ day, time })
+    expect(fromBerlin('2026-07-01', '12:00')).toBe('2026-07-01T10:00:00.000Z')
+    expect(fromBerlin('2026-12-01', '12:00')).toBe('2026-12-01T11:00:00.000Z')
+  })
+  it('kennt Wochen und Monate', () => {
+    expect(weekStart('2026-12-22')).toBe('2026-12-21')
+    expect(weekStart('2026-12-27')).toBe('2026-12-21')
+    expect(weekStart('2027-01-01')).toBe('2026-12-28')
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(monthDays('2028-02-10')).toHaveLength(29)
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-01')
+    expect(weekdayShort('2026-12-22')).toBe('Di')
+    expect(dayTitle('2026-12-22', '2026-12-22')).toBe('Heute')
+    expect(dayTitle('2026-12-21', '2026-12-22')).toBe('Gestern')
+    expect(dayTitle('2026-12-01', '2026-12-22')).toBe('Di., 1. Dezember')
+  })
+  it.each([['05:00', 'fruehstueck'], ['10:00', 'fruehstueck'], ['10:30', 'snack'], ['11:30', 'mittag'], ['14:30', 'mittag'], ['16:00', 'snack'], ['17:30', 'abend'], ['21:00', 'abend'], ['21:01', 'snack']])(
+    'schlägt um %s %s vor', (time, meal) => expect(suggestMeal(time)).toBe(meal))
+})
+
+describe('Barcodes', () => {
+  it('prüft die Prüfziffer', () => {
+    expect(validCheckDigit('4006381333931')).toBe(true)
+    expect(validCheckDigit('4006381333932')).toBe(false)
+    expect(validCheckDigit('96385074')).toBe(true)
+  })
+  it('vereinheitlicht UPC auf 13 Stellen', () => {
+    expect(normalizeBarcode('036000291452')).toBe('0036000291452')
+    expect(expandUpcE('04252614')).toBe('042100005264')
+    expect(normalizeBarcode('04252614', 'upc_e')).toBe('0042100005264')
+    expect(normalizeBarcode('4006 3813 3393 1')).toBe('4006381333931')
+    expect(normalizeBarcode('123')).toBeNull()
+  })
+  it('braucht zwei gleiche Lesungen hintereinander', () => {
+    const read = createConfirmer()
+    expect(read('4006381333931', 'ean_13')).toBeNull()
+    expect(read('96385074', 'ean_8')).toBeNull()
+    expect(read('4006381333931', 'ean_13')).toBeNull()
+    expect(read('4006381333932', 'ean_13')).toBeNull()
+    expect(read('4006381333931', 'ean_13')).toBe('4006381333931')
+  })
+})
+
+describe('Mahlzeiten', () => {
+  const day = '2026-12-22'
+  const three = ['Reis', 'Lachs', 'Avocado'].map((name, i) => entry({ day, name, time: '12:45', kcal: [256, 270.4, 100.3][i], group: 'g', groupName: 'Lachs-Bowl', meal: 'mittag', icon: 'fish' }))
+  it('zeigt drei Zutaten als einen Eintrag mit richtiger Summe', () => {
+    const groups = groupEntries([...three, entry({ day, name: 'Apfel', time: '10:00', kcal: 60 })])
+    expect(groups.map((g) => g.name)).toEqual(['Apfel', 'Lachs-Bowl'])
+    expect(groups[1].entries).toHaveLength(3)
+    expect(groups[1].kcal).toBeCloseTo(626.7)
+  })
+  it('sortiert Mahlzeiten nach Uhrzeit und leere ans Ende', () => {
+    const { filled, empty } = mealSections(groupEntries([...three, entry({ day, name: 'Apfel', time: '10:00', kcal: 60 }), entry({ day, name: 'Nüsse', time: '16:00', kcal: 90 })]))
+    expect(filled.map((s) => [s.meal, s.groups.length])).toEqual([['snack', 2], ['mittag', 1]])
+    expect(empty).toEqual(['fruehstueck', 'abend'])
+  })
+  it('schlägt Namen und Symbole vor', () => {
+    expect(defaultName([{ name: 'Hafer Flocken' }])).toBe('Hafer Flocken')
+    expect(defaultName([{ name: 'Reis poliert, gekocht' }, { name: 'Lachs, roh' }])).toBe('Reis poliert & Lachs')
+    expect(iconFor([{ source: 'bls', source_ref: 'T410111', unit: 'g' }])).toBe('fish')
+    expect(iconFor([{ source: 'product', source_ref: '1', unit: 'ml' }])).toBe('drink')
+  })
+})
+
+describe('Verlauf', () => {
+  it('mittelt nur Tage mit Einträgen und kennzeichnet Lücken', () => {
+    const days = sumByDay([
+      entry({ day: '2026-12-01', name: 'a', time: '08:00', kcal: 1000, protein: 50 }), entry({ day: '2026-12-01', name: 'b', time: '12:00', kcal: 1000, protein: 30 }),
+      entry({ day: '2026-12-05', name: 'c', time: '08:00', kcal: 1500, protein: null }), entry({ day: '2026-12-06', name: 'd', time: '08:00', kcal: 1500, protein: 40 })])
+    expect(days.map((d) => d.kcal)).toEqual([2000, 1500, 1500])
+    expect(average(days, 'protein')).toEqual({ value: 60, missing: true, known: true })
+  })
+  it('wählt eine runde Obergrenze', () => { expect([0, 480, 2500, 2501, 4200].map(niceMax)).toEqual([500, 500, 2500, 3000, 5000]) })
+})
+
+describe('CSV', () => {
+  it('schreibt Semikolon, Dezimalkomma und lässt Unbekanntes leer', () => {
+    const e: Entry = { ...entry({ day: '2026-12-22', name: 'Müsli; "Beere"', time: '08:10', kcal: 208.8, protein: null, carbs: 31.98, meal: 'fruehstueck' }), amount: 60, sugar_100: 1.5, group_name: '=1+1' }
+    const text = entriesToCsv([e])
+    expect(text.charCodeAt(0)).toBe(0xfeff)
+    const [head, row] = text.slice(1).trimEnd().split('\r\n')
+    expect(head.split(';')).toHaveLength(16)
+    expect(row).toBe('2026-12-22;08:10;Frühstück;\'=1+1;"Müsli; ""Beere""";60;g;208,8;;31,98;0;0,9;;;;BLS')
+  })
+})

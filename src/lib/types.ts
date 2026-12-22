@@ -1,0 +1,83 @@
+export const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'fiber', 'sat_fat', 'salt'] as const
+export type Nutrient = (typeof NUTRIENTS)[number]
+/** Werte je 100 g oder 100 ml. null heißt: nicht bekannt, nie 0. */
+export type Per100 = Record<Nutrient, number | null>
+
+export const MEALS = ['fruehstueck', 'mittag', 'abend', 'snack'] as const
+export type Meal = (typeof MEALS)[number]
+export const MEAL_NAMES: Record<Meal, string> = {
+  fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen', snack: 'Snack',
+}
+
+export const ICONS = ['bowl', 'bread', 'fruit', 'vegetable', 'meat', 'fish', 'egg', 'dairy', 'pasta_rice', 'soup', 'salad',
+  'fastfood', 'sweet', 'nuts', 'drink', 'other'] as const
+export type Icon = (typeof ICONS)[number]
+
+export type Unit = 'g' | 'ml'
+export type Source = 'bls' | 'product' | 'ai_estimate' | 'manual'
+
+export interface Entry {
+  id: string
+  day: string
+  meal: Meal
+  name: string
+  amount: number
+  unit: Unit
+  kcal_100: number
+  protein_100: number | null
+  carbs_100: number | null
+  fat_100: number | null
+  sugar_100: number | null
+  fiber_100: number | null
+  sat_fat_100: number | null
+  salt_100: number | null
+  kcal: number
+  protein: number | null
+  carbs: number | null
+  fat: number | null
+  source: Source
+  source_ref: string | null
+  created_at: string
+  eaten_at: string
+  group_id: string
+  group_name: string | null
+  icon: Icon
+}
+
+export type Food = { code: string; name: string } & Per100
+
+export type ProductInput = {
+  barcode: string | null
+  name: string
+  brand: string | null
+  base_unit: Unit
+  serving: number | null
+  source: 'off' | 'label' | 'manual'
+} & Per100
+export type Product = ProductInput & { id: string; updated_at: string }
+
+/** Eine Zutat in der Prüfansicht, noch nicht gespeichert. */
+export interface Item {
+  key: string
+  id?: string
+  name: string
+  amount: number
+  unit: Unit
+  per100: Per100
+  source: Source
+  source_ref: string | null
+  range?: [number, number]
+  /** Wird beim Speichern in den eigenen Bestand übernommen. */
+  product?: ProductInput
+}
+
+export interface Favorite { id: string; name: string; items: FavoriteItem[] }
+export type FavoriteItem = Omit<Item, 'key' | 'id' | 'range' | 'product'> & { icon?: Icon }
+
+export interface Settings {
+  display_name: string | null
+  goal_kcal: number | null
+  goal_protein: number | null
+  goal_carbs: number | null
+  goal_fat: number | null
+}

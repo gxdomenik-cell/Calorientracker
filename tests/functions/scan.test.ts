@@ -1,0 +1,132 @@
+import { describe, expect, it, vi } from 'vitest'
+import { handleScan, type Food, type ScanDeps } from '../../supabase/functions/kz-scan/handler.ts'
+
+const JPEG = '/9j/' + 'A'.repeat(400)
+const RICE: Food = { code: 'C352032', name: 'Reis poliert, gekocht', kcal: 117, protein: 3.3, carbs: 24.8, fat: 0.35, sugar: 0.1, fiber: null, sat_fat: 0.04, salt: 0.02 }
+const meal = {
+  is_food: true, meal_name: 'Hähnchen mit Reis', icon: 'bowl', hidden_fat_question: 'Mit Öl gekocht?',
+  items: [{ name: 'Reis, gekocht', search_terms: ['Reis gekocht'], grams: 180, grams_min: 140, grams_max: 230, confidence: 'medium',
+    est_per_100g: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 } }],
+}
+const answer = (content: unknown, status = 200, headers = {}) => new Response(
+  JSON.stringify(status === 200 ? { choices: [{ message: { content: typeof content === 'string' ? content : JSON.stringify(content) } }] } : content), { status, headers })
+
+function setup(replies: (Response | Error)[], extra: Partial<ScanDeps> = {}) {
+  const env: Record<string, string> = { GROQ_API_KEY: 'test' }
+  const deps = {
+    env: (n: string) => env[n],
+    isMember: vi.fn(async () => true),
+    reserve: vi.fn(async () => 7 as number | null),
+    release: vi.fn(async () => {}),
+    candidates: vi.fn(async () => [RICE]),
+    fetch: vi.fn(async () => {
+      const next = replies.shift()
+      if (!next) throw new Error('unerwarteter Aufruf')
+      if (next instanceof Error) throw next
+      return next
+    }),
+    ...extra,
+  }
+  const call = async (body: unknown = { mode: 'meal', image: JPEG }) => {
+    const res = await handleScan(new Request('http://x', { method: 'POST', body: JSON.stringify(body) }), deps as unknown as ScanDeps)
+    return { status: res.status, body: await res.json() }
+  }
+  return { deps, call, env }
+}
+
+describe('kz-scan', () => {
+  it('nimmt Nährwerte aus der Datenbank, nicht vom Modell', async () => {
+    const { call, deps } = setup([answer(meal), answer({ matches: [{ i: 0, code: 'C352032' }] })])
+    const { status, body } = await call({ mode: 'meal', image: JPEG, hint: '200 g Reis' })
+    expect(status).toBe(200)
+    expect(body.items[0]).toMatchObject({ grams: 180, source: 'bls', source_ref: 'C352032', per100: { kcal: 117, fiber: null } })
+    expect(body.hidden_fat_question).toBe('Mit Öl gekocht?')
+    expect(deps.release).not.toHaveBeenCalled()
+    const sent = JSON.parse(((deps.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls)[0][1].body as string)
+    expect(sent).toMatchObject({ model: 'qwen/qwen3.8-27b', max_completion_tokens: 1500, reasoning_effort: 'none', response_format: { type: 'json_object' } })
+    expect(sent.messages[1].content[0].text).toContain('200 g Reis')
+  })
+
+  it('lehnt einen erfundenen Code ab und zeigt die KI-Schätzung', async () => {
+    const { call } = setup([answer(meal), answer({ matches: [{ i: 0, code: 'ERFUNDEN' }] })])
+    const { body } = await call()
+    expect(body.items[0]).toMatchObject({ source: 'ai_estimate', source_ref: null, per100: { kcal: 130, sugar: null } })
+  })
+
+  it('zeigt das Ergebnis auch, wenn die Zuordnung scheitert', async () => {
+    const { call, deps } = setup([answer(meal), answer({ error: { message: 'x' } }, 429, { 'retry-after': '9' })])
+    const { status, body } = await call()
+    expect(status).toBe(200)
+    expect(body.items[0].source).toBe('ai_estimate')
+    expect(deps.release).not.toHaveBeenCalled()
+  })
+
+  it('meldet, wenn kein Essen zu sehen ist', async () => {
+    const { call } = setup([answer({ is_food: false, meal_name: '', icon: 'other', items: [], hidden_fat_question: null })])
+    expect((await call()).body).toMatchObject({ is_food: false, items: [] })
+  })
+
+  it('wiederholt bei kaputtem JSON genau einmal', async () => {
+    const good = setup([answer('{"is_food": true, "items": ['), answer(meal), answer({ matches: [] })])
+    expect((await good.call()).status).toBe(200)
+    const bad = setup([answer('kein json'), answer({ is_food: true, items: [{ name: 'Reis', grams: 99999 }] })])
+    const { status, body } = await bad.call()
+    expect([status, body.error]).toEqual([502, 'ai_invalid'])
+    expect(bad.deps.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('gibt bei Minutenlimit die Reservierung frei und nennt die Wartezeit', async () => {
+    const { call, deps } = setup([answer({ error: { message: 'Rate limit ... tokens per minute (TPM)' } }, 429, { 'retry-after': '35' })])
+    const { status, body } = await call()
+    expect(status).toBe(429)
+    expect(body).toMatchObject({ error: 'busy', retry_after: 35 })
+    expect(deps.release).toHaveBeenCalledWith(7)
+  })
+
+  it('unterscheidet das Tageslimit der KI', async () => {
+    const { call, deps } = setup([answer({ error: { message: 'Limit ... requests per day (RPD)' } }, 429, { 'retry-after': '35' })])
+    expect((await call()).body.error).toBe('ai_day_limit')
+    expect(deps.release).toHaveBeenCalled()
+  })
+
+  it('bricht bei Zeitüberschreitung ab', async () => {
+    const hang = vi.fn((_u: string, init: RequestInit) => new Promise<Response>((_, reject) => {
+      init.signal!.addEventListener('abort', () => reject(init.signal!.reason))
+    }))
+    const { call } = setup([], { fetch: hang as unknown as typeof fetch, timeoutMs: 20 })
+    const { status, body } = await call()
+    expect([status, body.error]).toEqual([504, 'ai_timeout'])
+  })
+
+  it('lehnt nach dem Tageslimit ab, ohne die KI zu fragen', async () => {
+    const { call, deps } = setup([], { reserve: vi.fn(async () => null) })
+    const { status, body } = await call()
+    expect([status, body.error]).toEqual([429, 'daily_limit'])
+    expect(deps.fetch).not.toHaveBeenCalled()
+  })
+
+  it('prüft Mitgliedschaft, Secret und Bild', async () => {
+    expect((await setup([], { isMember: async () => false }).call()).status).toBe(403)
+    const noKey = setup([], { env: () => undefined })
+    expect((await noKey.call()).body).toMatchObject({ error: 'missing_secret', secret: 'GROQ_API_KEY' })
+    expect((await setup([]).call({ mode: 'meal', image: 'iVBORw0KGgo=' })).status).toBe(400)
+    expect((await setup([]).call({ mode: 'meal', image: '/9j/' + 'A'.repeat(4.3 * 1024 * 1024) })).status).toBe(413)
+    expect((await setup([]).call({ mode: 'x', image: JPEG })).status).toBe(400)
+  })
+
+  it('liest Etiketten ab, lässt Lücken leer und rechnet kJ um', async () => {
+    const label = { is_label: true, name: 'Müsli', brand: null, base_unit: 'g', kj: 1674, kcal: null, protein: '9,1', carbs: 60, fat: 7, sugar: null, fiber: null, sat_fat: 1, salt: 250 }
+    const { body } = await setup([answer(label)]).call({ mode: 'label', image: JPEG })
+    expect(body.kcal).toBeCloseTo(400.1, 1)
+    expect(body).toMatchObject({ protein: 9.1, sugar: null, salt: null, base_unit: 'g' })
+  })
+
+  it('schreibt weder Bild noch Ergebnis in die Logs', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    await setup([answer(meal), answer({ matches: [] })]).call()
+    const text = JSON.stringify(log.mock.calls)
+    log.mockRestore()
+    expect(text).toContain('qwen')
+    expect(text).not.toMatch(/9j|Reis|Hähnchen/)
+  })
+})

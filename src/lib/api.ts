@@ -1,0 +1,232 @@
+import { createClient } from '@supabase/supabase-js'
+import { SUPABASE_KEY, SUPABASE_URL } from '../config.ts'
+import { berlin, fromBerlin } from './dates.ts'
+import { pickPer100 } from './nutrition.ts'
+import type { Entry, Favorite, FavoriteItem, Food, Icon, Item, Meal, Per100, Product, ProductInput, Settings, Source } from './types.ts'
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { storageKey: 'kz-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+})
+
+export class AppError extends Error {
+  code: string
+  retryAfter: number
+  constructor(code: string, message: string, retryAfter = 0) {
+    super(message)
+    this.code = code
+    this.retryAfter = retryAfter
+  }
+}
+
+const offline = () => new AppError('offline', 'Keine Verbindung. Bitte prüfe dein Internet und versuch es noch einmal.')
+export const messageOf = (e: unknown) => (e instanceof AppError ? e.message : 'Das hat nicht geklappt. Bitte versuch es noch einmal.')
+
+interface Result<T> { data: T | null; error: { message: string; code?: string } | null; status?: number }
+async function run<T>(query: PromiseLike<Result<T>>): Promise<T> {
+  let result: Result<T>
+  try {
+    result = await query
+  } catch {
+    throw offline()
+  }
+  if (result.error) {
+    if (!navigator.onLine || result.status === 0 || /fetch|network|load failed/i.test(result.error.message)) throw offline()
+    throw new AppError(result.error.code ?? 'db', 'Das hat nicht geklappt. Bitte versuch es noch einmal.')
+  }
+  return result.data as T
+}
+
+/** Ruft eine Server-Funktion auf. Fehlermeldungen kommen schon auf Deutsch vom Server. */
+export async function callFunction<T>(name: string, body: unknown, options: { login?: boolean; signal?: AbortSignal } = {}): Promise<T> {
+  const headers: Record<string, string> = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }
+  if (options.login !== false) {
+    const { data } = await supabase.auth.getSession()
+    if (!data.session) throw new AppError('login', 'Bitte melde dich neu an.')
+    headers.Authorization = `Bearer ${data.session.access_token}`
+  }
+  let res: Response
+  try {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+      method: 'POST', headers, body: JSON.stringify(body), signal: options.signal, cache: 'no-store',
+    })
+  } catch (e) {
+    if (options.signal?.aborted) throw e
+    throw offline()
+  }
+  const data = await res.json().catch(() => null)
+  if (res.ok && data) return data as T
+  if (res.status === 401) throw new AppError('login', 'Bitte melde dich neu an.')
+  throw new AppError(data?.error ?? 'server', data?.error ? data.message : 'Das hat nicht geklappt. Bitte versuch es noch einmal.', data?.retry_after ?? 0)
+}
+
+// ---------- Konto ----------
+
+export async function signIn(email: string, password: string) {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+  if (!error) return
+  if (error.code === 'invalid_credentials') throw new AppError('login', 'E-Mail oder Passwort stimmt nicht.')
+  if (error.status === 429) throw new AppError('login', 'Zu viele Versuche. Bitte warte kurz.')
+  throw error.status ? new AppError('login', 'Die Anmeldung hat nicht geklappt.') : offline()
+}
+
+export async function changePassword(current: string, next: string) {
+  const { data } = await supabase.auth.getUser()
+  if (!data.user?.email) throw offline()
+  const check = await supabase.auth.signInWithPassword({ email: data.user.email, password: current })
+  if (check.error) throw check.error.status ? new AppError('password', 'Das aktuelle Passwort stimmt nicht.') : offline()
+  const { error } = await supabase.auth.updateUser({ password: next, current_password: current })
+  if (error?.code === 'same_password') throw new AppError('password', 'Bitte wähle ein anderes Passwort als bisher.')
+  if (error) throw new AppError('password', 'Das Passwort konnte nicht geändert werden.')
+}
+
+/** Wer auf diesem Gerät angemeldet ist. Klappt auch ohne Internet. */
+export function storedUser(): string | null {
+  try {
+    return JSON.parse(localStorage.getItem('kz-auth') ?? 'null')?.user?.id ?? null
+  } catch {
+    return null
+  }
+}
+
+const CACHE = 'kz:'
+export const cache = {
+  get<T>(key: string): T | undefined {
+    try {
+      const text = localStorage.getItem(CACHE + key)
+      return text ? (JSON.parse(text) as T) : undefined
+    } catch {
+      return undefined
+    }
+  },
+  set(key: string, value: unknown) {
+    try {
+      localStorage.setItem(CACHE + key, JSON.stringify(value))
+    } catch {
+      this.clear() // Speicher voll: lieber leer anfangen
+    }
+  },
+  clear() {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(CACHE)) localStorage.removeItem(key)
+  },
+}
+
+export async function signOut() {
+  cache.clear()
+  await supabase.auth.signOut({ scope: 'local' })
+  cache.clear()
+}
+
+export const isMember = async () => (await run(supabase.from('kz_members').select('user_id').limit(1))).length > 0
+
+export async function loadSettings(): Promise<Settings> {
+  const row = await run(supabase.from('kz_settings').select('display_name,goal_kcal,goal_protein,goal_carbs,goal_fat').maybeSingle())
+  return (row as Settings | null) ?? { display_name: null, goal_kcal: null, goal_protein: null, goal_carbs: null, goal_fat: null }
+}
+export const saveSettings = (user: string, values: Partial<Settings>) =>
+  run(supabase.from('kz_settings').upsert({ user_id: user, ...values }))
+
+// ---------- Lebensmittel ----------
+
+export const foodsLoaded = async () => (await run(supabase.from('kz_foods').select('code').limit(1))).length > 0
+export const importFoods = () => callFunction<{ rows: number }>('kz-import-foods', {})
+
+export async function searchFoods(text: string, signal?: AbortSignal): Promise<Food[]> {
+  let query = supabase.rpc('kz_match_foods', { terms: [text], max_rows: 25 })
+  if (signal) query = query.abortSignal(signal)
+  return (await run(query)) as Food[]
+}
+export const loadFood = async (code: string) =>
+  (await run(supabase.from('kz_foods').select('*').eq('code', code).maybeSingle())) as Food | null
+
+export const loadProducts = async () =>
+  (await run(supabase.from('kz_products').select('*').order('updated_at', { ascending: false }).limit(300))) as Product[]
+export const findProduct = async (barcode: string) =>
+  (await run(supabase.from('kz_products').select('*').eq('barcode', barcode).maybeSingle())) as Product | null
+export const deleteProduct = (id: string) => run(supabase.from('kz_products').delete().eq('id', id))
+
+export async function saveProduct(user: string, p: ProductInput) {
+  const row = {
+    ...pickPer100(p), user_id: user, barcode: p.barcode, name: p.name, brand: p.brand, base_unit: p.base_unit,
+    serving: p.serving, source: p.source, updated_at: new Date().toISOString(),
+  }
+  if (p.barcode) await run(supabase.from('kz_products').upsert(row, { onConflict: 'user_id,barcode' }))
+  else await run(supabase.from('kz_products').insert(row))
+}
+
+export interface OffProduct extends Per100 {
+  barcode: string; name: string; brand: string | null; base_unit: 'g' | 'ml'; serving: number | null; prepared: boolean
+}
+export const lookupBarcode = (barcode: string) =>
+  callFunction<{ found: false } | { found: true; product: OffProduct }>('kz-barcode', { barcode })
+
+// ---------- Foto ----------
+
+export interface MealScan {
+  is_food: boolean
+  meal_name: string
+  icon: Icon
+  hidden_fat_question: string | null
+  items: { name: string; food_name: string | null; grams: number; grams_min: number; grams_max: number; confidence: string
+    source: Source; source_ref: string | null; per100: Per100 | null }[]
+}
+export type LabelScan = { is_label: boolean; name: string | null; brand: string | null; base_unit: 'g' | 'ml' } & Per100
+
+export const scanMeal = (image: string, hint: string, signal: AbortSignal) =>
+  callFunction<MealScan>('kz-scan', { mode: 'meal', image, hint }, { signal })
+export const scanLabel = (image: string, signal: AbortSignal) =>
+  callFunction<LabelScan>('kz-scan', { mode: 'label', image }, { signal })
+
+// ---------- Tagebuch ----------
+
+const byTime = (from: string, to: string) =>
+  supabase.from('kz_entries').select('*').gte('day', from).lte('day', to)
+    .order('eaten_at').order('created_at').order('id')
+
+/** Holt alle Zeilen in Blöcken, der Server liefert höchstens 1.000 auf einmal. */
+export async function loadEntries(from: string, to: string): Promise<Entry[]> {
+  const all: Entry[] = []
+  for (let start = 0; ; start += 1000) {
+    const page = (await run(byTime(from, to).range(start, start + 999))) as Entry[]
+    all.push(...page)
+    if (page.length < 1000) return all
+  }
+}
+export const loadGroup = async (id: string) =>
+  (await run(supabase.from('kz_entries').select('*').eq('group_id', id).order('created_at').order('id'))) as Entry[]
+export const loadRecent = async () =>
+  (await run(supabase.from('kz_entries').select('*').lte('day', berlin().day).order('eaten_at', { ascending: false }).limit(60))) as Entry[]
+
+export interface MealDraft {
+  groupId?: string
+  name: string
+  icon: Icon
+  meal: Meal
+  day: string
+  time: string
+  items: Item[]
+}
+
+/** Speichert eine ganze Mahlzeit. original: bisherige Zeilen beim Bearbeiten. */
+export async function saveMeal(user: string, draft: MealDraft, original: Entry[] = []) {
+  if (!navigator.onLine) throw new AppError('offline', 'Du bist offline. Speichern geht erst wieder mit Internet.')
+  for (const item of draft.items) if (item.product) await saveProduct(user, item.product)
+  const eaten_at = fromBerlin(draft.day, draft.time)
+  const group_id = draft.groupId ?? crypto.randomUUID()
+  const rows = draft.items.map((item) => ({
+    id: item.id ?? crypto.randomUUID(),
+    user_id: user, day: berlin(eaten_at).day, meal: draft.meal, name: item.name, amount: item.amount, unit: item.unit,
+    ...Object.fromEntries(Object.entries(pickPer100(item.per100)).map(([k, v]) => [`${k}_100`, v])),
+    source: item.source, source_ref: item.source_ref, eaten_at, group_id, group_name: draft.name.trim().slice(0, 120) || null, icon: draft.icon,
+  }))
+  await run(supabase.from('kz_entries').upsert(rows))
+  const gone = original.filter((e) => !rows.some((r) => r.id === e.id)).map((e) => e.id)
+  if (gone.length) await run(supabase.from('kz_entries').delete().in('id', gone))
+}
+export const deleteGroup = (id: string) => run(supabase.from('kz_entries').delete().eq('group_id', id))
+
+// ---------- Favoriten ----------
+
+export const loadFavorites = async () =>
+  (await run(supabase.from('kz_favorites').select('id,name,items').order('name'))) as Favorite[]
+export const addFavorite = (name: string, items: FavoriteItem[]) => run(supabase.from('kz_favorites').insert({ name, items }))
+export const deleteFavorite = (id: string) => run(supabase.from('kz_favorites').delete().eq('id', id))

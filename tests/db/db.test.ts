@@ -1,0 +1,87 @@
+import type { PGlite } from '@electric-sql/pglite'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { addUser, as, createDb } from './setup.ts'
+
+let db: PGlite
+let anna: string
+let ben: string
+let fremd: string
+const entry = `insert into public.kz_entries (day, meal, name, amount, kcal_100, protein_100, source)
+  values ('2026-12-22', 'mittag', 'Reis', 150, 130, null, 'manual') returning kcal, protein, user_id`
+
+beforeAll(async () => {
+  db = await createDb({ foods: true })
+  anna = await addUser(db, 'anna@example.com')
+  ben = await addUser(db, 'ben@example.com')
+  fremd = await addUser(db, 'fremd@example.com', false)
+})
+
+describe('Rechte', () => {
+  it('rechnet 150 g bei 130 kcal zu 195 kcal, null bleibt null', async () => {
+    const { rows } = await as(db, anna, () => db.query<{ kcal: string; protein: null; user_id: string }>(entry))
+    expect(Number(rows[0].kcal)).toBe(195)
+    expect(rows[0].protein).toBeNull()
+    expect(rows[0].user_id).toBe(anna)
+  })
+  it('zeigt Person B keine Daten von Person A', async () => {
+    const all = 'select * from public.kz_entries'
+    expect((await as(db, anna, () => db.query(all))).rows).toHaveLength(1)
+    expect((await as(db, ben, () => db.query(all))).rows).toHaveLength(0)
+    expect((await as(db, ben, () => db.query('update public.kz_entries set amount = 1'))).affectedRows).toBe(0)
+    expect((await as(db, ben, () => db.query('delete from public.kz_entries'))).affectedRows).toBe(0)
+    await expect(as(db, ben, () => db.query(entry.replace('(day,', '(user_id, day,').replace("('2026", `('${anna}', '2026`)))).rejects.toThrow()
+  })
+  it('sperrt Fremde ohne Mitgliedschaft und Abgemeldete aus', async () => {
+    expect((await as(db, fremd, () => db.query('select * from public.kz_foods'))).rows).toHaveLength(0)
+    await expect(as(db, fremd, () => db.query(entry))).rejects.toThrow()
+    for (const t of ['kz_foods', 'kz_entries', 'kz_members', 'kz_register_fails'])
+      await expect(as(db, null, () => db.query(`select * from public.${t}`))).rejects.toThrow()
+  })
+  it('lässt niemanden sich selbst freischalten oder Limits umgehen', async () => {
+    await expect(as(db, fremd, () => db.query('insert into public.kz_members (user_id) values ($1)', [fremd]))).rejects.toThrow()
+    await expect(as(db, fremd, () => db.query('select public.kz_add_member($1)', [fremd]))).rejects.toThrow()
+    await expect(as(db, anna, () => db.query('delete from public.kz_scan_log'))).rejects.toThrow()
+    await expect(as(db, anna, () => db.query(`select public.kz_reserve_scan($1, 'meal', 99)`, [anna]))).rejects.toThrow()
+  })
+})
+
+describe('Grenzen', () => {
+  it('lehnt den 9. Scan ab, Limit gilt je Person', async () => {
+    const reserve = async (id: string) =>
+      (await db.query<{ r: number | null }>(`select public.kz_reserve_scan($1, 'meal', 8) as r`, [id])).rows[0].r
+    for (let i = 0; i < 8; i++) expect(await reserve(anna)).not.toBeNull()
+    expect(await reserve(anna)).toBeNull()
+    expect(await reserve(ben)).not.toBeNull()
+  })
+  it('nimmt höchstens 4 Personen auf', async () => {
+    const add = async (id: string) => (await db.query<{ r: boolean }>('select public.kz_add_member($1, 4) as r', [id])).rows[0].r
+    expect(await add(await addUser(db, 'c@example.com', false))).toBe(true)
+    expect(await add(await addUser(db, 'd@example.com', false))).toBe(true)
+    expect(await add(await addUser(db, 'e@example.com', false))).toBe(false)
+  })
+  it('hat keine Spalte, in der ein Bild landen könnte', async () => {
+    const { rows } = await db.query<{ column_name: string }>(`select column_name from information_schema.columns where table_name = 'kz_scan_log'`)
+    expect(rows.map((r) => r.column_name).sort()).toEqual(['created_at', 'id', 'mode', 'user_id'])
+  })
+})
+
+describe('Suche', () => {
+  const first = async (...terms: string[]) => (await as(db, anna, () =>
+    db.query<{ name: string }>('select name from public.kz_match_foods($1::text[], 8)', [terms]))).rows.map((r) => r.name)
+  it.each([
+    [['Haferflocken'], 'Hafer Flocken'],
+    [['hafer, flocken'], 'Hafer Flocken'],
+    [['Hafr flocken'], 'Hafer Flocken'],
+    [['Nudeln gekocht'], 'Teigwaren eifrei, gekocht'],
+    [['Brokkoli gekocht'], 'Broccoli gekocht'],
+    [['Ei gekocht'], 'Hühnerei gekocht'],
+    [['Reis gekocht', 'Reis poliert gekocht'], 'Reis gekocht'],
+  ])('%s findet zuerst %s', async (terms, expected) => {
+    expect((await first(...(terms as string[])))[0]).toBe(expected)
+  })
+  it('bleibt bei Unsinn und Sonderzeichen ruhig', async () => {
+    expect(await first('xqzw')).toEqual([])
+    expect(await first('%', "'; drop table x; --")).toBeInstanceOf(Array)
+    expect(await first('')).toEqual([])
+  })
+})
