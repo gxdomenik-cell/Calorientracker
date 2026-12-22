@@ -4,7 +4,7 @@ import { isMember } from '../_shared/member.ts'
 import { handleImport } from './handler.ts'
 
 // Fest eingetragen: genau diese Datei beim genauen Commit, keine Eingaben von außen
-const SOURCE = 'https://raw.githubusercontent.com/gxdomenik-cell/Calorientracker/__COMMIT__/data/bls.csv'
+const SOURCE = 'https://raw.githubusercontent.com/gxdomenik-cell/Calorientracker/f40aa39858ca8402b8483fc138dcdf9811fccebd/data/bls.csv'
 
 export default {
   fetch: withCors(withSupabase({ auth: 'user', cors: 'disabled', errors: { detailed: false } }, (_req, ctx) => {

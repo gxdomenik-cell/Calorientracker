@@ -1,0 +1,27 @@
+import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  base: '/Calorientracker/',
+  plugins: [
+    react(),
+    VitePWA({
+      // Neue Fassungen erst auf Fingertipp laden, sonst ginge eine offene Eingabe verloren
+      registerType: 'prompt',
+      manifest: {
+        id: '/Calorientracker/', name: 'Panda Pax', short_name: 'Panda Pax', description: 'Ein ruhiges Tagebuch für dein Essen.',
+        lang: 'de', display: 'standalone', orientation: 'portrait', background_color: '#F7F6F5', theme_color: '#F7F6F5',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      // Nur die Oberfläche liegt im Zwischenspeicher, nie Antworten vom Server oder Fotos
+      workbox: { globIgnores: ['**/*{cyrillic,greek,vietnamese}*'], globPatterns: ['**/*.{js,css,html,woff2,webp,svg,wasm}'], maximumFileSizeToCacheInBytes: 3_000_000 },
+    }),
+  ],
+  build: { target: 'es2022' },
+  test: { include: ['tests/**/*.test.{ts,tsx}'], testTimeout: 60_000, hookTimeout: 120_000 },
+})
