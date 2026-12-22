@@ -1,0 +1,14 @@
+project_id = "pihvkoicldgcddmopcwj"
+
+[functions.kz-scan]
+verify_jwt = true
+
+[functions.kz-barcode]
+verify_jwt = true
+
+[functions.kz-import-foods]
+verify_jwt = true
+
+# Läuft vor dem Login, prüft stattdessen den Einladungscode.
+[functions.kz-register]
+verify_jwt = false
