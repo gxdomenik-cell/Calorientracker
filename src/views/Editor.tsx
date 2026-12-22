@@ -1,4 +1,4 @@
-import { Heart, Minus, Plus, Replace, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Heart, Minus, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useAction, useApp } from '../app.tsx'
 import { FoodIcon, ICON_NAMES, Tile } from '../components/FoodIcon.tsx'
@@ -13,7 +13,7 @@ import { go } from '../lib/router.ts'
 import { type Entry, ICONS, type Item, MEAL_NAMES, MEALS, type Source } from '../lib/types.ts'
 
 const SOURCE_NAMES: Record<Source, string> = {
-  bls: 'Lebensmittel-Datenbank', product: 'Packungsangabe', ai_estimate: 'KI-Schätzung', manual: 'Eigene Angabe',
+  bls: 'Datenbank (BLS)', product: 'Packungsangabe', ai_estimate: 'KI-Schätzung', manual: 'Eigene Angabe',
 }
 /** Rapsöl aus dem Bundeslebensmittelschlüssel, für die Frage nach verstecktem Fett. */
 export const OIL_CODE = 'Q180000'
@@ -48,7 +48,7 @@ function ItemCard({ item, highlight, onChange, onReplace, onRemove }: {
         {looksWrong(p) && <p className="hint">Werte bitte prüfen</p>}
       </>}
       <div className="item-actions">
-        <button type="button" onClick={onReplace}><Replace size={18} />Austauschen</button>
+        <button type="button" onClick={onReplace}><ArrowLeftRight size={18} />Austauschen</button>
         <button type="button" onClick={onRemove}><Trash2 size={18} />Löschen</button>
       </div>
     </li>

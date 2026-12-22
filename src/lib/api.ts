@@ -79,6 +79,15 @@ export async function changePassword(current: string, next: string) {
   if (error) throw new AppError('password', 'Das Passwort konnte nicht geändert werden.')
 }
 
+/** Wer auf diesem Gerät angemeldet ist. Klappt auch ohne Internet. */
+export function storedUser(): string | null {
+  try {
+    return JSON.parse(localStorage.getItem('kz-auth') ?? 'null')?.user?.id ?? null
+  } catch {
+    return null
+  }
+}
+
 const CACHE = 'kz:'
 export const cache = {
   get<T>(key: string): T | undefined {

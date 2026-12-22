@@ -1,4 +1,3 @@
-import type { Session } from '@supabase/supabase-js'
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
@@ -7,7 +6,7 @@ import { AddSheet } from './components/AddSheet.tsx'
 import { BottomNav } from './components/BottomNav.tsx'
 import { FoodPicker } from './components/FoodPicker.tsx'
 import { Loading, Notice, PageHeader } from './components/ui.tsx'
-import { cache, foodsLoaded, importFoods, isMember, loadSettings, messageOf, signOut, supabase } from './lib/api.ts'
+import { cache, foodsLoaded, importFoods, isMember, loadSettings, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
 import { today } from './lib/dates.ts'
 import { newDraft, setDraft } from './lib/draft.ts'
 import { go, type Target, targetOf, useRoute } from './lib/router.ts'
@@ -142,20 +141,21 @@ const update = registerSW({ onNeedRefresh: () => updater.listener(true) })
 updater.apply = () => { update(true) }
 
 function App() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [user, setUser] = useState(storedUser)
   const [stale, setStale] = useState(false)
   useEffect(() => {
     updater.listener = setStale
-    const { data } = supabase.auth.onAuthStateChange((event, s) => {
-      if (event === 'SIGNED_OUT') { cache.clear(); setDraft(null) }
-      setSession(s)
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') { cache.clear(); setDraft(null); setUser(null) }
+      // Ohne Internet meldet Supabase keine Sitzung, obwohl man noch angemeldet ist
+      else setUser(session?.user.id ?? storedUser())
     })
     return () => data.subscription.unsubscribe()
   }, [])
   return (
     <>
       {stale && <div className="banner"><div className="notice"><span>Es gibt eine neue Version.</span><button type="button" className="link" onClick={updater.apply}>Jetzt laden</button></div></div>}
-      {session === undefined ? <main className="page" /> : session ? <SignedIn key={session.user.id} user={session.user.id} /> : <Login />}
+      {user ? <SignedIn key={user} user={user} /> : <Login />}
     </>
   )
 }

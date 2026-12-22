@@ -62,16 +62,17 @@ export const per100Of = (e: Entry): Per100 => ({
 
 export const pickPer100 = (o: Per100): Per100 => Object.fromEntries(NUTRIENTS.map((k) => [k, o[k] ?? null])) as Per100
 
+/** Lebensmittelgruppen aus dem BLS-Code, die genauere Angabe gewinnt. */
 const BLS_ICONS: Record<string, Icon> = {
-  B: 'bread', C: 'pasta_rice', D: 'sweet', F: 'fruit', G: 'vegetable', H: 'nuts', K: 'vegetable', M: 'dairy', N: 'drink',
-  P: 'drink', S: 'sweet', T: 'fish', U: 'meat', V: 'meat', W: 'meat', X: 'bowl', Y: 'bowl',
+  B: 'bread', C: 'pasta_rice', C13: 'bowl', C5: 'bowl', D: 'sweet', E: 'pasta_rice', E1: 'egg', F: 'fruit', G: 'vegetable', H: 'vegetable', H1: 'nuts', H2: 'nuts',
+  K: 'vegetable', M: 'dairy', N: 'drink', P: 'drink', S: 'sweet', T: 'fish', U: 'meat', V: 'meat', W: 'meat',
+  X: 'bowl', X0: 'bread', X1: 'salad', X2: 'salad', X3: 'other', X4: 'soup', X7: 'pasta_rice', X8: 'pasta_rice', Y: 'meat', Y6: 'fish', Y7: 'egg', Y8: 'sweet', Y9: 'bowl',
 }
-/** Der erste Buchstabe im BLS-Code steht für die Lebensmittelgruppe. */
 export function iconFor(items: Pick<Item, 'source' | 'source_ref' | 'unit'>[]): Icon {
   if (items.length === 0) return 'other'
   if (items.length > 2) return 'bowl'
   const { source, source_ref: ref, unit } = items[0]
-  if (source === 'bls' && ref) return ref[0] === 'E' ? (ref[1] === '1' ? 'egg' : 'pasta_rice') : (BLS_ICONS[ref[0]] ?? 'other')
+  if (source === 'bls' && ref) return BLS_ICONS[ref.slice(0, 3)] ?? BLS_ICONS[ref.slice(0, 2)] ?? BLS_ICONS[ref[0]] ?? 'other'
   return unit === 'ml' ? 'drink' : 'other'
 }
 
