@@ -182,13 +182,13 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
         <button type="button" className="round-button" onClick={favorite} disabled={busy || problem !== null} aria-label="Als Favorit merken"><Heart size={22} strokeWidth={2.3} /></button>
       </PageHeader>
       <div className="editor-body">
+        {draft.photo && <button type="button" className="pill glass wrong" onClick={() => setSheet({ kind: 'wrong' })}><MessageCircleQuestionMark size={19} />Stimmt nicht?</button>}
         <input className="meal-name" value={draft.name} maxLength={120} aria-label="Name" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
           onChange={(e) => { setRenamed(true); set({ name: e.target.value }) }} />
         <div className="meal-tools">
           <button type="button" className="pill" onClick={() => setSheet({ kind: 'when' })} aria-label={`${MEAL_NAMES[draft.meal]}, ${dayTitle(draft.day)} um ${draft.time} Uhr, ändern`}>
             <Picture name={MEAL_PICTURES[draft.meal]} size={24} />{MEAL_NAMES[draft.meal]}, {draft.day === berlin().day ? draft.time : dayTitle(draft.day)}<ChevronDown size={18} strokeWidth={2.4} />
           </button>
-          {draft.photo && <button type="button" className="pill" onClick={() => setSheet({ kind: 'wrong' })}><MessageCircleQuestionMark size={19} />Stimmt nicht?</button>}
         </div>
 
         <ul className="sum" aria-label="Summe">

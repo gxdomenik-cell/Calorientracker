@@ -209,8 +209,9 @@ input::placeholder { color: #66705A; opacity: 1; }
 .scan-note button { min-height: 44px; padding: 0 14px; font-weight: 750; font-size: 17px; }
 
 /* Prüfen */
-.meal-photo { position: absolute; top: 0; left: 0; width: 100%; height: calc(var(--safe-top) + 280px); object-fit: cover; }
-.with-photo .page-header { position: relative; height: 234px; align-items: flex-start; }
+.meal-photo { position: absolute; top: 0; left: 0; width: 100%; height: calc(var(--safe-top) + 260px); object-fit: cover; }
+.pill.wrong { position: absolute; top: -58px; right: 16px; background: rgb(255 255 255 / .74); }
+.with-photo .page-header { position: relative; height: 212px; align-items: flex-start; }
 .with-photo .page-header h1 { visibility: hidden; }
 .with-photo .round-button { background: rgb(255 255 255 / .8); }
 .editor-body { position: relative; display: flex; flex-direction: column; gap: 16px; padding-bottom: 96px; }

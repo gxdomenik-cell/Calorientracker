@@ -10,7 +10,7 @@ import { codeInPhoto } from '../lib/detector.ts'
 import { itemFromProduct, itemsFromScan, newDraft, productFromOff, setDraft, takeAgain } from '../lib/draft.ts'
 import { dec, NA } from '../lib/format.ts'
 import { findByCode } from '../lib/lookup.ts'
-import { EMPTY, pickPer100 } from '../lib/nutrition.ts'
+import { defaultName, EMPTY, pickPer100 } from '../lib/nutrition.ts'
 import { back, go, type Target, targetQuery } from '../lib/router.ts'
 import { useScan } from '../lib/scan.ts'
 import type { Item, ProductInput } from '../lib/types.ts'
@@ -74,7 +74,9 @@ export function Scan({ target }: { target: Target }) {
       if (label?.is_label) return openForm(job.current.table, label)
       if ('is_label' in result) return setProblem('Hier ist keine Nährwerttabelle zu sehen.')
       if (!result.is_food) return setProblem('Hier habe ich kein Essen erkannt.')
-      use(itemsFromScan(result), { name: result.meal_name, icon: result.icon, photo, fatQuestion: result.hidden_fat_question })
+      const items = itemsFromScan(result)
+      // Ein einzelnes Produkt heißt so, wie es in der Datenbank steht
+      use(items, { name: items.length === 1 && items[0].source === 'product' ? defaultName(items) : result.meal_name, icon: result.icon, photo, fatQuestion: result.hidden_fat_question })
     },
   )
   const byCode = (code: string) => lookup.run(async () => {
