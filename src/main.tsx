@@ -7,7 +7,7 @@ import { paint } from './components/Scene.tsx'
 import { Loading, Notice } from './components/ui.tsx'
 import { cache, foodsLoaded, importFoods, isMember, loadSettings, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
 import { today } from './lib/dates.ts'
-import { setDraft } from './lib/draft.ts'
+import { setDraft, setRecipeDraft } from './lib/draft.ts'
 import { go, keepKeyboard, targetOf, targetQuery, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
 import { Describe } from './views/Describe.tsx'
@@ -16,6 +16,9 @@ import { Goals } from './views/Goals.tsx'
 import { History } from './views/History.tsx'
 import { Login } from './views/Login.tsx'
 import { Profile } from './views/Profile.tsx'
+import { Recipe } from './views/Recipe.tsx'
+import { RecipeEditor } from './views/RecipeEditor.tsx'
+import { Recipes } from './views/Recipes.tsx'
 import { Scan, scanMode } from './views/Scan.tsx'
 import { SearchFood } from './views/Search.tsx'
 import { Setup } from './views/Setup.tsx'
@@ -24,7 +27,7 @@ import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
 const TABS = ['/heute', '/verlauf', '/profil']
-const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit']
+const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte']
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
   const [state, setState] = useState<'ok' | 'loading' | string>('ok')
@@ -75,12 +78,14 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const target = targetOf(params)
   // Beim ersten Mal nach dem Ziel fragen. undefined heißt: noch nicht frisch vom Server geladen.
   const asking = settings.goal_type === null && !later && path === '/heute'
-  const tab = asking || PAGES.includes(path) || path.startsWith('/eintrag/') ? null : TABS.find((t) => t === path) ?? '/heute'
+  const tab = asking || PAGES.includes(path) || /^\/(eintrag|rezept)\//.test(path) ? null : TABS.find((t) => t === path) ?? '/heute'
   useEffect(() => paint(path === '/scan' ? 'scan' : tab && tab !== '/verlauf' ? 'scene' : 'ground'), [path, tab, version])
 
   const screen = () => {
     if (asking) return <Setup first onLater={() => { cache.set(`${user}:later`, true); setLater(true) }} />
     if (path.startsWith('/eintrag/')) return <EditMeal key={path} id={path.slice(9)} />
+    const [, recipe, change] = /^\/rezept\/([^/]+)(\/aendern)?$/.exec(path) ?? []
+    if (recipe) return recipe === 'neu' || change ? <RecipeEditor key={path} id={change && recipe} target={target} /> : <Recipe key={path} id={recipe} target={target} portion={params.get('portion')} />
     switch (path) {
       case '/verlauf': return <History />
       case '/profil': return <Profile />
@@ -90,6 +95,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       case '/text': return <Describe target={target} />
       case '/suche': return <SearchFood target={target} />
       case '/mahlzeit': return <NewMeal />
+      case '/rezepte': return <Recipes target={target} />
       default: return <Today key={day} day={target.day ?? day} />
     }
   }
@@ -148,7 +154,7 @@ function App() {
   useEffect(() => {
     updater.listener = setStale
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') { cache.clear(); setDraft(null); setUser(null) }
+      if (event === 'SIGNED_OUT') { cache.clear(); setDraft(null); setRecipeDraft(null); setUser(null) }
       // Ohne Internet meldet Supabase keine Sitzung, obwohl man noch angemeldet ist
       else setUser(session?.user.id ?? storedUser())
     })

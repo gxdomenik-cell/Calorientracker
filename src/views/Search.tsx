@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useApp } from '../app.tsx'
 import { FoodPicker, type Ready } from '../components/FoodPicker.tsx'
-import { Picture } from '../components/Picture.tsx'
+import { MealTabs } from '../components/MealTabs.tsx'
 import { PageHeader } from '../components/ui.tsx'
 import { deleteGroup, messageOf, saveMeal } from '../lib/api.ts'
 import { berlin, dayTitle, suggestMeal } from '../lib/dates.ts'
 import { newDraft, setDraft } from '../lib/draft.ts'
-import { MEAL_PICTURES } from '../lib/pictures.ts'
 import { go, type Target, targetQuery } from '../lib/router.ts'
 import { MEAL_NAMES, MEALS } from '../lib/types.ts'
 
@@ -48,16 +47,10 @@ export function SearchFood({ target }: { target: Target }) {
   return (
     <main className={`page sub add${count ? ' has-bar' : ''}`}>
       <PageHeader title="Eintragen">{target.day && <span className="pill">{dayTitle(target.day)}</span>}</PageHeader>
-      <div className="card meal-tabs" role="group" aria-label="Mahlzeit">
-        {MEALS.map((m) => (
-          <button key={m} type="button" aria-pressed={m === meal} onClick={() => go(`/suche${targetQuery({ day: target.day, meal: m })}`, true)}>
-            <Picture name={MEAL_PICTURES[m]} size={40} /><span>{MEAL_NAMES[m]}</span>
-          </button>
-        ))}
-      </div>
+      <MealTabs value={[meal]} onPick={(m) => go(`/suche${targetQuery({ day: target.day, meal: m })}`, true)} />
       <FoodPicker onPick={(item) => { setDraft(newDraft(place, [item])); go('/mahlzeit') }}
         known={{
-          scan: `#/scan${targetQuery(place)}`, hidden: Object.values(added), isAdded: (r) => keyOf(r) in added, toggle,
+          place, hidden: Object.values(added), isAdded: (r) => keyOf(r) in added, toggle,
           open: (r) => { setDraft(newDraft(place, r.items, r.name, r.icon)); go('/mahlzeit') },
         }} />
       {count > 0 && <div className="action-bar"><button type="button" className="button" onClick={() => go(target.day ? `/heute?tag=${target.day}` : '/heute', true)}>Fertig</button></div>}

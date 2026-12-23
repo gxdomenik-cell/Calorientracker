@@ -2,6 +2,7 @@ import { ChevronDown, Plus } from 'lucide-react'
 import { useRef } from 'react'
 import { useApp, useData } from '../app.tsx'
 import { Water, Weight } from '../components/Daily.tsx'
+import { IdeaRail } from '../components/Dishes.tsx'
 import { FoodPicture, Picture } from '../components/Picture.tsx'
 import { MiniRing, Ring } from '../components/Rings.tsx'
 import { Scene } from '../components/Scene.tsx'
@@ -116,6 +117,7 @@ export function Today({ day }: { day: string }) {
             </section>
           )
         })}
+        {day === now && <IdeaRail day={day} />}
         {day <= now && <div className="tiles"><Water key={day} day={day} saved={daily.data && (daily.data.find((d) => d.day === day)?.water_ml ?? 0)} /><Weight day={day} /></div>}
       </div>
     </main>

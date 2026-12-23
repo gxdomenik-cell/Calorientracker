@@ -1,5 +1,5 @@
 import type { Group } from './nutrition.ts'
-import type { Icon, Product } from './types.ts'
+import type { Icon, Item, Product } from './types.ts'
 
 const files = import.meta.glob<string>('../assets/food/*.webp', { eager: true, query: '?url', import: 'default' })
 const urls = Object.fromEntries(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -5), url]))
@@ -7,26 +7,26 @@ export const picture = (name: string): string => urls[name] ?? urls.plate
 
 /** Welches Bild zu welchem Wort passt. Die erste passende Zeile gewinnt, Gerichte stehen vor Zutaten. */
 const WORDS: [RegExp, string][] = [
-  [/bowl|bento/, 'bento'], [/döner|doner|kebab|falafel|pita/, 'doner'], [/burrito|wrap|dürüm/, 'burrito'], [/taco|tortilla/, 'taco'], [/burger/, 'burger'],
+  [/(skyr|joghurt|quark|smoothie|müsli|porridge)[- ]?bowl/, 'bowl'], [/bowl|bento/, 'bento'], [/döner|doner|kebab|falafel|pita/, 'doner'], [/burrito|wrap|dürüm/, 'burrito'], [/taco|tortilla/, 'taco'], [/burger/, 'burger'],
   [/hot ?dog|bratwurst|wiener|würstchen|currywurst/, 'hotdog'], [/pizza|flammkuchen/, 'pizza'], [/pommes|kroketten/, 'fries'], [/sushi|maki|nigiri/, 'sushi'],
   [/ramen|nudelsuppe|pho\b/, 'ramen'], [/maultasche|gyoza|teigtasche|tortellini|ravioli/, 'dumpling'], [/sandwich|toast|belegt/, 'sandwich'],
-  [/curry/, 'curry'], [/suppe|eintopf|gulasch|chili|brühe/, 'pot'], [/salat/, 'salad'], [/porridge|müsli|haferflocken|hafer ?flocken|cornflakes|granola/, 'bowl'],
+  [/curry/, 'curry'], [/suppe|eintopf|gulasch|chili|brühe/, 'pot'], [/salat/, 'salad'], [/haferriegel|müsliriegel|müsli-riegel/, 'cookie'], [/porridge|oats|müsli|haferflocken|hafer ?flocken|cornflakes|granola/, 'bowl'],
   [/pfannkuchen|pancake|eierkuchen|crêpe/, 'pancakes'], [/waffel/, 'waffle'], [/spiegelei|rührei|omelett/, 'friedegg'],
-  [/spaghetti|nudel|pasta|penne|teigwaren|lasagne|bolognese|spätzle|gnocchi/, 'spaghetti'], [/risotto|\breis\b|reis /, 'rice'], [/paella|pfanne|auflauf/, 'pan'],
+  [/spaghetti|nudel|pasta|penne|teigwaren|lasagne|bolognese|spätzle|gnocchi/, 'spaghetti'], [/risotto|\breis\b|reis /, 'rice'], [/paella|pfanne|auflauf|shakshuka/, 'pan'], [/(pell|brat|back|ofen|salz)kartoffel/, 'potato'],
   [/schoko|choco|kakao|nutella|riegel|milka|toffifee|lindt|ritter sport|snickers|\bmars\b|twix|bounty|kitkat|merci|kinder (bueno|country|joy)|raffaello|rocher/, 'chocolate'], [/eiscreme|speiseeis|\beis\b|gelato/, 'icecream'], [/donut|krapfen|berliner/, 'donut'], [/keks|cookie|plätzchen|waffeln/, 'cookie'],
   [/kuchen|torte|muffin|gebäck/, 'cake'], [/bonbon|gummi|süßigkeit|haribo/, 'candy'], [/chips|popcorn|flips/, 'popcorn'], [/honig|marmelade|konfitüre|sirup/, 'honey'],
-  [/bubble/, 'juice'], [/kaffee|espresso|cappuccino|latte/, 'coffee'], [/\btee\b/, 'tea'], [/bier\b|radler/, 'beer'], [/wein\b|sekt|aperol/, 'wine'], [/saft|schorle|smoothie/, 'juice'],
-  [/wasser(?!melone)/, 'water'], [/(?<!cho)cola|limo|fanta|sprite|energy|monster|red bull|drink(?!.*hafer)|eistee/, 'soda'],
-  [/milch|haferdrink|joghurt|quark|skyr|kefir|sahne|pudding/, 'milk'], [/käse|mozzarella|gouda|feta|parmesan|camembert/, 'cheese'], [/butter|margarine/, 'butter'], [/\böl\b|öl\//, 'olive'],
+  [/bubble/, 'juice'], [/kaffee|espresso|cappuccino|latte/, 'coffee'], [/\btee\b/, 'tea'], [/bier\b|radler/, 'beer'], [/(?<!sch)wein\b|sekt|aperol/, 'wine'], [/(?<!eigenen )saft|schorle|smoothie|shake|lassi/, 'juice'],
+  [/wasser(?!melone)/, 'water'], [/(?<!cho|ru)cola|limo|fanta|sprite|energy|monster|red bull|drink(?!.*hafer)|eistee/, 'soda'],
+  [/kokosmilch|kokosnuss/, 'coconut'], [/milch|haferdrink|joghurt|quark|skyr|kefir|sahne|pudding/, 'milk'], [/käse|halloumi|mozzarella|gouda|feta|parmesan|camembert/, 'cheese'], [/butter|margarine/, 'butter'], [/\böl\b|öl\//, 'olive'],
   [/croissant|hörnchen/, 'croissant'], [/brezel|laugen/, 'pretzel'], [/bagel/, 'bagel'], [/baguette|brötchen|semmel|ciabatta/, 'baguette'], [/brot/, 'bread'],
   [/hähnchen|huhn|pute|geflügel|chicken/, 'chicken'], [/speck|schinken|bacon|wurst|salami|aufschnitt/, 'bacon'], [/rind|steak|schwein|hack|fleisch|schnitzel|lamm|frikadelle/, 'steak'],
   [/garnele|shrimp|krabbe/, 'shrimp'], [/lachs|fisch|thunfisch|forelle|kabeljau|hering/, 'fish'], [/\bei\b|\beier\b|hühnerei/, 'egg'],
-  [/mandel|nuss|nüsse|cashew|pistazie/, 'peanuts'], [/bohne|linse|kichererbse|hummus|tofu/, 'beans'], [/avocado|guacamole/, 'avocado'],
-  [/heidelbeere|blaubeere|beeren/, 'blueberry'], [/erdbeer|himbeer/, 'strawberry'], [/kirsche/, 'cherry'], [/banane/, 'banana'], [/apfel/, 'apple'], [/birne/, 'pear'],
+  [/mandel|nuss|nüsse|cashew|pistazie|kerne\b|sesam|leinsamen|chia/, 'peanuts'], [/dattel|marone/, 'chestnut'], [/bohne|linse|kichererbse|hummus|tofu/, 'beans'], [/avocado|guacamole/, 'avocado'],
+  [/erdbeer|himbeer/, 'strawberry'], [/heidelbeere|blaubeere|beeren/, 'blueberry'], [/kirsche/, 'cherry'], [/banane/, 'banana'], [/apfel/, 'apple'], [/birne/, 'pear'],
   [/orange|mandarine|clementine/, 'orange'], [/zitrone|limette/, 'lemon'], [/melone/, 'melon'], [/traube|rosine/, 'grapes'], [/pfirsich|nektarine|aprikose/, 'peach'],
   [/mango/, 'mango'], [/ananas/, 'pineapple'], [/kokos/, 'coconut'], [/kiwi/, 'kiwi'], [/kartoffel/, 'potato'], [/tomate|ketchup/, 'tomato'], [/broccoli|brokkoli|blumenkohl/, 'broccoli'],
-  [/spinat|kohl|rucola/, 'lettuce'], [/gurke|zucchini/, 'cucumber'], [/paprika|peperoni/, 'pepper'], [/mais/, 'corn'], [/karotte|möhre/, 'carrot'], [/olive/, 'olive'],
-  [/knoblauch/, 'garlic'], [/zwiebel/, 'onion'], [/pilz|champignon/, 'mushroom'], [/soße|sauce|dressing|dip|mayo|senf|pesto/, 'jar'], [/salz|gewürz/, 'salt'],
+  [/spinat|kohl|rucola|schnittlauch|petersilie|basilikum/, 'lettuce'], [/gurke|zucchini/, 'cucumber'], [/paprika|peperoni/, 'pepper'], [/mais/, 'corn'], [/karotte|möhre/, 'carrot'], [/olive/, 'olive'],
+  [/knoblauch/, 'garlic'], [/zwiebel/, 'onion'], [/pilz|champignon/, 'mushroom'], [/soße|sauce|dressing|dip|mayo|senf|pesto|essig/, 'jar'], [/salz|gewürz/, 'salt'],
 ]
 const BY_ICON: Record<Icon, string> = {
   bowl: 'bowl', bread: 'bread', fruit: 'apple', vegetable: 'broccoli', meat: 'steak', fish: 'fish', egg: 'egg', dairy: 'milk', pasta_rice: 'spaghetti', soup: 'pot',
@@ -43,5 +43,11 @@ export function groupImage(group: Group, products: Product[] | undefined): strin
   const [entry] = group.entries
   if (group.entries.length !== 1 || entry.source !== 'product' || !entry.source_ref) return null
   return products?.find((p) => p.barcode === entry.source_ref)?.image_url ?? null
+}
+/** Kleines Stillleben zu einem Rezept: das Gericht und ein paar Zutaten, die man darin erkennt. */
+export function stillLife(name: string, icon: Icon, items: Pick<Item, 'name' | 'amount' | 'per100'>[], count = 2): string[] {
+  const main = pictureName(name, icon)
+  const parts = [...items].sort((a, b) => (b.per100.kcal ?? 0) * b.amount - (a.per100.kcal ?? 0) * a.amount).map((i) => pictureName(i.name))
+  return [main, ...[...new Set(parts)].filter((p) => ![main, 'plate', 'olive', 'jar', 'salt', 'water', 'garlic'].includes(p)).slice(0, count)]
 }
 export const MEAL_PICTURES = { fruehstueck: 'croissant', mittag: 'spaghetti', abend: 'sandwich', snack: 'apple' } as const

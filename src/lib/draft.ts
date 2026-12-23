@@ -11,6 +11,12 @@ let current: Draft | null = null
 export const getDraft = () => current
 export const setDraft = (d: Draft | null) => { current = d }
 
+/** Angefangenes Rezept, damit ein Tipp auf Zurück nichts wegwirft. Nur im Arbeitsspeicher. */
+export interface RecipeDraft { name: string; meals: Meal[]; portions: number; minutes: number | null; steps: string; items: Item[] }
+let recipe: { key: string; draft: RecipeDraft } | null = null
+export const getRecipeDraft = (key: string) => (recipe?.key === key ? recipe.draft : null)
+export const setRecipeDraft = (r: typeof recipe) => { recipe = r }
+
 export function newDraft(target: Target, items: Item[], name?: string, icon?: Icon): Draft {
   const now = berlin()
   const meal = MEALS.find((m) => m === target.meal) ?? suggestMeal(now.time)

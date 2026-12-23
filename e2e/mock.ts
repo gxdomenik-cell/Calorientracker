@@ -6,7 +6,7 @@ export { entry, session, USER } from '../demo/server.ts'
 // Nachgebauter Server im Arbeitsspeicher. Die Tests sprechen nie mit dem echten Projekt.
 const HOST = 'https://pihvkoicldgcddmopcwj.supabase.co'
 
-export const FOODS = [
+export const FOODS: Row[] = [
   { code: 'C133000', name: 'Hafer Flocken', ...nutrients(348, 13.22, 53.3, 6.65) },
   { code: 'C352111', name: 'Reis poliert, gekocht', ...nutrients(128, 2.7, 28, 0.2) },
   { code: 'T410111', name: 'Lachs, roh', ...nutrients(180, 20, 0, 11) },
@@ -18,11 +18,11 @@ export class Server extends Memory {
     kz_members: [{ user_id: USER }],
     kz_settings: [{ user_id: USER, display_name: 'Domenik', goal_kcal: 2500, goal_protein: 120, goal_carbs: 210, goal_fat: 65,
       goal_type: 'maintain', sex: 'male', birth_year: 1996, height_cm: 180, weight_kg: 78, target_kg: null, activity: 'light', pace: null }],
-    kz_foods: FOODS, kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [],
+    kz_foods: FOODS, kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [], kz_recipes: [],
   }
   functions: Record<string, (body: Row) => { status?: number; body: unknown }> = {}
   calls: { name: string; body: Row; headers: Record<string, string> }[] = []
-  match = (term: string) => FOODS.filter((f) => f.name.toLowerCase().replaceAll(' ', '').includes(term.replaceAll(' ', '')))
+  match = (term: string) => FOODS.filter((f) => String(f.name).toLowerCase().replaceAll(' ', '').includes(term.replaceAll(' ', '')))
 
   async handle(route: Route) {
     const request = route.request()

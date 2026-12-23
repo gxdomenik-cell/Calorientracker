@@ -3,14 +3,14 @@ import tsv from '../data/products.tsv?url'
 import { fromBerlin } from '../src/lib/dates.ts'
 import { buildCatalog } from './catalog.ts'
 import { SUPABASE_URL } from './config.ts'
-import { daily, diary, favorites, parseFoods, PRODUCTS, read, scan, settings } from './data.ts'
+import { daily, diary, favorites, parseFoods, PRODUCTS, read, recipes, scan, settings } from './data.ts'
 import { Memory, type Row, session, USER } from './server.ts'
 
 const ALIAS: Record<string, string> = { ei: 'hühnerei', eier: 'hühnerei', nudeln: 'teigwaren', pasta: 'teigwaren', spaghetti: 'teigwaren', brokkoli: 'broccoli', quark: 'speisequark' }
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 class Demo extends Memory {
-  tables: Record<string, Row[]> = { kz_members: [{ user_id: USER }], kz_settings: [], kz_foods: [], kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [] }
+  tables: Record<string, Row[]> = { kz_members: [{ user_id: USER }], kz_settings: [], kz_foods: [], kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [], kz_recipes: [] }
   scans = 0
   match = (term: string) => {
     const parts = term.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => ALIAS[w] ?? w)
@@ -67,7 +67,7 @@ async function start(asked: boolean, kept?: Record<string, Row[]>) {
   Object.assign(demo.tables, kept, { kz_foods: foods })
   if (!kept) {
     demo.tables.kz_settings = [settings(asked)]
-    if (asked) Object.assign(demo.tables, { kz_daily: daily(), kz_favorites: favorites(foods) })
+    if (asked) Object.assign(demo.tables, { kz_daily: daily(), kz_favorites: favorites(foods), kz_recipes: recipes(foods) })
     if (asked) demo.rest('kz_entries', 'POST', new URLSearchParams(), diary(foods).map(({ time, ...row }) => {
       const at = fromBerlin(String(row.day), String(time))
       return { ...row, eaten_at: at, created_at: at }

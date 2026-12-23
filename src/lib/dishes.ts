@@ -37,9 +37,11 @@ export const ownDish = (r: OwnRecipe): Dish => ({
   ...r, icon: iconFor(r.items), own: true, steps: (r.steps ?? '').split('\n').map((s) => s.trim()).filter(Boolean),
 })
 
+/** Kleine Mengen auf halbe Gramm, große auf ganze. */
+export const scaled = (amount: number, by: number) => { const n = amount * by; return n < 20 ? Math.max(0.5, Math.round(n * 2) / 2) : Math.round(n) }
 /** Zutaten für eine Portion oder mehrere, bereit zum Eintragen. */
 export const servingOf = (dish: Dish, portions: number): Item[] => dish.items.map(({ piece: _piece, ...item }) => (
-  { ...item, key: uid(), amount: Math.max(1, Math.round((item.amount * portions) / dish.portions)) }))
+  { ...item, key: uid(), amount: scaled(item.amount, portions / dish.portions) }))
 
 const FIELDS = ['kcal', 'protein', 'carbs', 'fat'] as const
 /** Nährwerte einer Portion und ihr Gewicht. */
