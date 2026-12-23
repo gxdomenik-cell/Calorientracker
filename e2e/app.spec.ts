@@ -347,10 +347,10 @@ test.describe('Startfragen', () => {
     // Zu jung: Es wird nicht heimlich mit einer anderen Zahl gerechnet
     await page.getByRole('textbox', { name: 'Alter' }).fill('15')
     await page.getByRole('button', { name: 'Weiter' }).click()
-    await expect(page.getByRole('alert')).toHaveText('Die Berechnung gilt von 18 bis 99 Jahren.')
+    await expect(page.getByRole('alert')).toHaveText('Bitte gib 16 bis 99 Jahre ein.')
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/alter.png` })
     await expect(page.getByRole('textbox', { name: 'Alter' })).toHaveValue('30')
-    await page.getByRole('textbox', { name: 'Alter' }).fill('31')
+    await page.getByRole('textbox', { name: 'Alter' }).fill('16')
     await expect(page.getByRole('alert')).toHaveCount(0)
     await page.getByRole('textbox', { name: 'Alter' }).fill('30')
     await page.getByRole('button', { name: 'Weiter' }).click()

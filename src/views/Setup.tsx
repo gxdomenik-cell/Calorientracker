@@ -142,7 +142,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
 
       {step === 'goal' && <div className="choices-list">{GOALS.map(([v, name, pic]) => <Choice key={v} active={goal === v} picture={pic} title={name} text={v === 'gain' ? 'Bulking' : undefined} onClick={() => pick({ goal_type: v })} />)}</div>}
       {step === 'sex' && <div className="choices-list">{SEXES.map(([v, name, icon]) => <Choice key={v} active={body.sex === v} icon={icon} title={name} onClick={() => pick({ sex: v })} />)}</div>}
-      {step === 'age' && <Ruler key="age" label="Alter" unit="Jahre" min={18} max={99} step={1} value={year - body.birth_year!} onChange={(n) => answer({ birth_year: year - Math.round(n) })} onWrong={limits('Die Berechnung gilt von 18 bis 99 Jahren.')} />}
+      {step === 'age' && <Ruler key="age" label="Alter" unit="Jahre" min={16} max={99} step={1} value={year - body.birth_year!} onChange={(n) => answer({ birth_year: year - Math.round(n) })} onWrong={limits('Bitte gib 16 bis 99 Jahre ein.')} />}
       {step === 'height' && <Ruler key="height" label="Größe" unit="cm" min={120} max={230} step={1} value={body.height_cm!} onChange={(n) => answer({ height_cm: n })} onWrong={limits('Bitte gib 120 bis 230 cm ein.')} />}
       {step === 'weight' && <Ruler key="weight" label="Gewicht" unit="kg" min={35} max={250} step={0.5} value={body.weight_kg!} onChange={(n) => answer({ weight_kg: n })} onWrong={limits('Bitte gib 35 bis 250 kg ein.')} />}
       {step === 'thin' && <>

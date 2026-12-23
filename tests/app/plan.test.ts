@@ -22,6 +22,14 @@ describe('Tagesziel', () => {
     // Höchstens 30 % unter dem Bedarf
     expect(plan({ ...base, goal_type: 'lose', target_kg: 60, pace: 0.75 }, 2026).kcal).toBeGreaterThanOrEqual(1360)
   })
+  it('nimmt unter 18 Jahren langsamer ab', () => {
+    const teen: FullBody = { ...base, goal_type: 'lose', birth_year: 2010, target_kg: 62, pace: 0.75 }
+    const p = plan(teen, 2026)
+    expect(p.limited).toBe(true)
+    expect(p.kcal / p.need).toBeCloseTo(0.85, 2)
+    expect(plan({ ...teen, birth_year: 2008 }, 2026).kcal).toBeLessThan(p.kcal)
+  })
+
   it('verteilt die Kalorien vollständig auf die Nährstoffe', () => {
     for (const goal_type of ['lose', 'maintain', 'gain'] as const) for (const weight_kg of [48, 70, 95, 160]) for (const activity of ['low', 'high'] as const) {
       const p = plan({ ...base, goal_type, weight_kg, activity, pace: 0.25 }, 2026)

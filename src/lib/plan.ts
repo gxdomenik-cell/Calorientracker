@@ -51,8 +51,8 @@ export function plan(body: FullBody, year: number): Plan {
   const wanted = goal === 'maintain' ? 0 : body.pace ?? PACES[goal][1]
   const direction = goal === 'lose' ? -1 : 1
   const raw = need + (direction * wanted * KCAL_PER_KG) / 7
-  // Nie unter die Untergrenze und höchstens 30 % unter dem Bedarf
-  const least = Math.min(need, Math.max(FLOOR[sex], need * 0.7))
+  // Nie unter die Untergrenze und höchstens 30 % unter dem Bedarf, im Wachstum unter 18 höchstens 15 %
+  const least = Math.min(need, Math.max(FLOOR[sex], need * (year - body.birth_year < 18 ? 0.85 : 0.7)))
   const kcal = Math.round((goal === 'lose' ? Math.max(raw, least) : raw) / 10) * 10
   const limited = goal === 'lose' && raw < least - 5
   const pace = limited ? Math.max(0, ((need - kcal) * 7) / KCAL_PER_KG) : wanted
