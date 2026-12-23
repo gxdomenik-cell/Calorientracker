@@ -53,12 +53,14 @@ npm ci
 npm run dev        # App lokal starten
 npm test           # Rechnen, Datenbankregeln, Server-Funktionen
 npm run build      # Bauen und auf geheime Schlüssel prüfen
+npm run demo       # Testversion mit Beispieldaten nach dist-demo/ bauen, ohne echten Server
 npm run e2e        # Abläufe im Browser mit nachgebautem Server (vorher bauen)
 ```
 
 | Ordner | Inhalt |
 |---|---|
 | `src/` | Oberfläche |
+| `demo/` | Testversion mit nachgebautem Server, vor jeder Veröffentlichung zum Ausprobieren |
 | `supabase/functions/` | Server-Funktionen `kz-register`, `kz-import-foods`, `kz-barcode`, `kz-scan` |
 | `supabase/migrations/` | Datenbank, bereits angewendet |
 | `data/bls.csv` | Nährwerte, werden beim ersten Login einmal geladen |

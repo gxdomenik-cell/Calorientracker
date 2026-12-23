@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/check-dist.mjs",
+    "demo": "vite build --config demo/vite.config.ts",
     "preview": "vite preview",
     "e2e": "playwright test"
   },
