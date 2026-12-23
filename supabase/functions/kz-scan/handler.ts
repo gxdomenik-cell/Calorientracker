@@ -1,6 +1,7 @@
 import { fail, json, missingSecret, notMember } from '../_shared/http.ts'
 import { type AiConfig, AiError, analyzeImage, matchFoods, type Mode } from './ai.ts'
-import { parseLabel, parseMatches, parseMeal, type Per100, type VisionMeal } from './schema.ts'
+import { type Product, rankProducts, searchProducts, searchTexts } from '../_shared/off.ts'
+import { parseLabel, parseMatches, parseMeal, type Per100, type VisionItem, type VisionMeal } from './schema.ts'
 
 export type Food = { code: string; name: string } & Per100
 
@@ -10,6 +11,8 @@ export interface ScanDeps {
   reserve: (mode: Mode, limit: number) => Promise<number | null>
   release: (id: number) => Promise<void>
   candidates: (terms: string[]) => Promise<Food[]>
+  /** Produkte, die die Person schon einmal erfasst hat. */
+  own: () => Promise<Product[]>
   fetch: typeof fetch
   timeoutMs?: number
 }
@@ -21,11 +24,42 @@ function checkImage(image: unknown): 'ok' | 'type' | 'size' {
   return (image.length * 3) / 4 > MAX_BYTES ? 'size' : 'ok'
 }
 
+/** Sucht ein verpacktes Produkt, erst im eigenen Bestand, dann in der Produktdatenbank, dort genau und dann gröber. */
+async function findPacked(pack: NonNullable<VisionItem['pack']>, own: Product[], deps: ScanDeps): Promise<{ list: Product[]; sure: boolean }> {
+  const contact = deps.env('KZ_CONTACT')
+  let found = own
+  let ranked = rankProducts(pack, own)
+  if (ranked.sure) return ranked
+  // Eine andere Sorte derselben Marke aus dem eigenen Bestand allein wäre irreführend
+  ranked = { list: [], sure: false }
+  if (!contact) return ranked
+  let failed = 0
+  for (const query of searchTexts(pack)) {
+    try {
+      found = [...found, ...(await searchProducts(deps.fetch, contact, query)).filter((p) => !found.some((f) => f.barcode === p.barcode))]
+    } catch {
+      // Suche überlastet: noch einmal gröber versuchen, dann mit dem arbeiten, was da ist
+      if (++failed > 1) break
+      continue
+    }
+    ranked = rankProducts(pack, found)
+    // Bei Getränken fehlt in der Datenbank oft die Einheit
+    if (pack.unit === 'ml') ranked.list = ranked.list.map((p) => ({ ...p, base_unit: 'ml' as const }))
+    if (ranked.sure || ranked.list.length >= 5) break
+  }
+  return ranked
+}
+
+const amountOf = (item: VisionItem, p: Product | undefined) => item.pack?.amount ?? p?.size ?? item.grams
+
 async function withFoods(meal: VisionMeal, cfg: AiConfig, deps: ScanDeps) {
+  const own = meal.items.some((i) => i.pack) ? await deps.own().catch(() => []) : []
+  const packed = await Promise.all(meal.items.map((item, i) => (item.pack && i < 3 ? findPacked(item.pack, own, deps) : null)))
+  const open = meal.items.map((_, i) => !packed[i]?.list.length)
   let candidates: Food[][] = meal.items.map(() => [])
   let codes: (string | null)[] = meal.items.map(() => null)
   try {
-    candidates = await Promise.all(meal.items.map((item) => deps.candidates(item.search_terms)))
+    candidates = await Promise.all(meal.items.map((item, i) => (open[i] ? deps.candidates(item.search_terms) : [])))
     if (candidates.some((c) => c.length > 0)) {
       const raw = await matchFoods(cfg, meal.items.map((item, i) => ({ name: item.name, candidates: candidates[i] })))
       codes = parseMatches(raw, candidates.map((list) => list.map((f) => f.code)))
@@ -33,11 +67,26 @@ async function withFoods(meal: VisionMeal, cfg: AiConfig, deps: ScanDeps) {
   } catch {
     // Ohne Zuordnung bleiben die Schätzwerte, in der App sichtbar markiert
   }
-  return meal.items.map(({ est, search_terms: _terms, ...item }, i) => {
+  return meal.items.map((item, i) => {
+    const { est, search_terms: _terms, pack, ...rest } = item
+    const found = packed[i]
+    if (found?.list.length) {
+      const [p] = found.list
+      const amount = amountOf(item, p)
+      const { kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt } = p
+      return {
+        ...rest, grams: amount, grams_min: amount, grams_max: amount, unit: p.base_unit, source: 'product', source_ref: p.barcode,
+        food_name: p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.name} (${p.brand})` : p.name,
+        per100: { kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt }, sure: found.sure, products: found.list,
+      }
+    }
+    const unit = pack?.unit ?? 'g'
+    const amount = pack ? { grams: amountOf(item, undefined) } : {}
+    const seen = pack ? [pack.brand, pack.product].filter(Boolean).join(' ') : ''
     const food = candidates[i].find((f) => f.code === codes[i])
-    if (!food) return { ...item, source: 'ai_estimate', source_ref: null, food_name: null, per100: est }
+    if (!food) return { ...rest, ...amount, name: seen || rest.name, unit, source: 'ai_estimate', source_ref: null, food_name: null, per100: est }
     const { code, name, kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt } = food
-    return { ...item, source: 'bls', source_ref: code, food_name: name, per100: { kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt } }
+    return { ...rest, ...amount, unit, source: 'bls', source_ref: code, food_name: name, per100: { kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt } }
   })
 }
 
@@ -66,6 +115,8 @@ export async function handleScan(req: Request, deps: ScanDeps): Promise<Response
   try {
     if (mode === 'label') return json(await analyzeImage(cfg, mode, body.image, hint, parseLabel))
     const meal = await analyzeImage(cfg, mode, body.image, hint, parseMeal)
+    // Eine fotografierte Nährwerttabelle wird gleich richtig abgelesen
+    if (meal.kind === 'label') return json({ ...meal, label: await analyzeImage(cfg, 'label', body.image, '', parseLabel) })
     return json({ ...meal, items: await withFoods(meal, cfg, deps) })
   } catch (e) {
     const kind = e instanceof AiError ? e.kind : 'server'

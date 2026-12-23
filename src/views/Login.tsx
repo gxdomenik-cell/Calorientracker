@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAction } from '../app.tsx'
-import { Field, Panda } from '../components/ui.tsx'
+import { Field, LivePanda } from '../components/ui.tsx'
 import { AppError, callFunction, signIn } from '../lib/api.ts'
 
 export function Login() {
@@ -19,24 +19,26 @@ export function Login() {
   })
 
   return (
-    <main className="page login-page">
-      <div className="login-hero"><Panda /><h1>Panda Pax</h1></div>
-      <form className="form" key={String(register)} onSubmit={(e) => { e.preventDefault(); submit() }}>
-        {register && <Field label="Name"><input type="text" name="name" autoComplete="given-name" maxLength={40} {...bind('name')} /></Field>}
-        <Field label="E-Mail"><input type="email" name="email" autoComplete="username" autoCapitalize="none" inputMode="email" {...bind('email')} /></Field>
-        <Field label="Passwort" hint={register ? 'Mindestens 10 Zeichen' : undefined}>
-          <input type="password" name="password" autoComplete={register ? 'new-password' : 'current-password'} minLength={register ? 10 : undefined} {...bind('password')} />
-        </Field>
-        {register && <>
-          <Field label="Passwort wiederholen"><input type="password" name="password2" autoComplete="new-password" {...bind('again')} /></Field>
-          <Field label="Einladungscode"><input type="text" name="code" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} {...bind('code')} /></Field>
-          <p className="muted small">Ab 18 Jahren. Wer das Supabase-Projekt verwaltet, kann Einträge technisch einsehen. Fotos gehen zur Auswertung an Groq und werden nicht gespeichert.</p>
-        </>}
-        {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="button" disabled={busy}>{busy ? 'Moment …' : register ? 'Konto anlegen' : 'Anmelden'}</button>
-      </form>
-      <button type="button" className="link center" onClick={() => { setRegister(!register); setError(null) }}>{register ? 'Ich habe schon ein Konto' : 'Zum ersten Mal hier?'}</button>
-      {!register && <p className="muted small center">Passwort vergessen? Wende dich an Sandra.</p>}
+    <main className={`page login${register ? ' register' : ''}`}>
+      <section className="field-top"><h1>Panda<br />Pax</h1><LivePanda /></section>
+      <div className="sheet-top">
+        <form className="form" key={String(register)} onSubmit={(e) => { e.preventDefault(); submit() }}>
+          {register && <Field label="Name"><input type="text" name="name" autoComplete="given-name" maxLength={40} {...bind('name')} /></Field>}
+          <Field label="E-Mail"><input type="email" name="email" autoComplete="username" autoCapitalize="none" inputMode="email" {...bind('email')} /></Field>
+          <Field label="Passwort" hint={register ? 'Mindestens 10 Zeichen' : undefined}>
+            <input type="password" name="password" autoComplete={register ? 'new-password' : 'current-password'} minLength={register ? 10 : undefined} {...bind('password')} />
+          </Field>
+          {register && <>
+            <Field label="Passwort wiederholen"><input type="password" name="password2" autoComplete="new-password" {...bind('again')} /></Field>
+            <Field label="Einladungscode"><input type="text" name="code" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} {...bind('code')} /></Field>
+            <p className="small">Ab 16 Jahren. Wer das Supabase-Projekt verwaltet, kann Einträge technisch einsehen. Fotos gehen zur Auswertung an Groq und werden nicht gespeichert.</p>
+          </>}
+          {error && <p className="error" role="alert">{error}</p>}
+          <button type="submit" className="button" disabled={busy}>{busy ? 'Moment …' : register ? 'Konto anlegen' : 'Anmelden'}</button>
+        </form>
+        <button type="button" className="button quiet" onClick={() => { setRegister(!register); setError(null) }}>{register ? 'Ich habe schon ein Konto' : 'Neues Konto'}</button>
+        {!register && <p className="small center">Passwort vergessen? Frag Sandra.</p>}
+      </div>
     </main>
   )
 }

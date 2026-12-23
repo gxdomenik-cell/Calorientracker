@@ -11,7 +11,7 @@ export default defineConfig({
       registerType: 'prompt',
       manifest: {
         id: '/Calorientracker/', name: 'Panda Pax', short_name: 'Panda Pax', description: 'Ein ruhiges Tagebuch für dein Essen.',
-        lang: 'de', display: 'standalone', orientation: 'portrait', background_color: '#F7F6F5', theme_color: '#F7F6F5',
+        lang: 'de', display: 'standalone', orientation: 'portrait', background_color: '#C5DD95', theme_color: '#C5DD95',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -22,6 +22,7 @@ export default defineConfig({
       workbox: { globIgnores: ['**/*{cyrillic,greek,vietnamese}*'], globPatterns: ['**/*.{js,css,html,woff2,webp,svg,wasm}'], maximumFileSizeToCacheInBytes: 3_000_000 },
     }),
   ],
-  build: { target: 'es2022' },
+  // Bilder als eigene Dateien, damit der Start schnell bleibt
+  build: { target: 'es2022', assetsInlineLimit: 0 },
   test: { include: ['tests/**/*.test.{ts,tsx}'], testTimeout: 60_000, hookTimeout: 120_000 },
 })

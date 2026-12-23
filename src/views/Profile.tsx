@@ -1,13 +1,15 @@
-import { ChevronRight, Download, LogOut, Target as TargetIcon } from 'lucide-react'
-import { useState } from 'react'
+import { BookOpen, ChevronRight, FileDown, KeyRound, LogOut, ShieldCheck } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { useAction, useApp } from '../app.tsx'
-import { BrandHeader, Field } from '../components/ui.tsx'
+import { Picture } from '../components/Picture.tsx'
+import { Field, LivePanda, Sheet } from '../components/ui.tsx'
 import { AppError, changePassword, loadEntries, saveSettings, signOut } from '../lib/api.ts'
 import { entriesToCsv, shareFile } from '../lib/csv.ts'
 import { today } from '../lib/dates.ts'
 import { int } from '../lib/format.ts'
+import { GOAL_NAMES } from './Setup.tsx'
 
-function PasswordForm() {
+function PasswordForm({ onDone }: { onDone: () => void }) {
   const { toast } = useApp()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -20,8 +22,8 @@ function PasswordForm() {
         if (next.length < 10) throw new AppError('password', 'Das neue Passwort braucht mindestens 10 Zeichen.')
         if (next !== again) throw new AppError('password', 'Die beiden neuen Passwörter sind verschieden.')
         await changePassword(current, next)
-        setCurrent(''); setNext(''); setAgain('')
         toast('Passwort geändert')
+        onDone()
       })
     }}>
       <Field label="Aktuelles Passwort"><input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>
@@ -36,46 +38,57 @@ function PasswordForm() {
 export function Profile() {
   const { user, settings, setSettings, toast } = useApp()
   const [name, setName] = useState(settings.display_name ?? '')
+  const [open, setOpen] = useState<'password' | 'privacy' | 'sources' | null>(null)
   const saving = useAction()
   const exporting = useAction()
-  const goals = [settings.goal_kcal && `${int(settings.goal_kcal)} kcal`, settings.goal_protein && `${settings.goal_protein} g Eiweiß`,
-    settings.goal_carbs && `${settings.goal_carbs} g Kohlenhydrate`, settings.goal_fat && `${settings.goal_fat} g Fett`].filter(Boolean)
+  const goal = settings.goal_type && GOAL_NAMES[settings.goal_type]
   const trimmed = name.trim()
+  const saveName = () => {
+    if (trimmed === (settings.display_name ?? '')) return
+    saving.run(async () => {
+      await saveSettings(user, { display_name: trimmed || null })
+      setSettings({ ...settings, display_name: trimmed || null })
+      toast('Name gespeichert')
+    })
+  }
+  const row = (icon: ReactNode, text: string, onClick: () => void, busy = false) =>
+    <li><button type="button" disabled={busy} onClick={onClick}>{icon}<span>{text}</span><ChevronRight size={20} /></button></li>
   return (
-    <main className="page profile-page">
-      <BrandHeader />
-      <div className="title-row"><h1>Profil</h1></div>
-      <form className="card form" onSubmit={(e) => {
-        e.preventDefault()
-        saving.run(async () => {
-          await saveSettings(user, { display_name: trimmed || null })
-          setSettings({ ...settings, display_name: trimmed || null })
-          toast('Name gespeichert')
-        })
-      }}>
-        <Field label="Dein Name"><input value={name} maxLength={40} autoComplete="given-name" onChange={(e) => setName(e.target.value)} /></Field>
-        {trimmed !== (settings.display_name ?? '') && <button type="submit" className="button" disabled={saving.busy}>Speichern</button>}
+    <main className="page profile">
+      <section className="field-top">
+        <LivePanda />
+        <h1 className="visually-hidden">Profil</h1>
+        <input className="own-name" value={name} maxLength={40} autoComplete="given-name" placeholder="Dein Name" aria-label="Dein Name" enterKeyHint="done"
+          onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+      </section>
+      <div className="sheet-top">
         {saving.error && <p className="error" role="alert">{saving.error}</p>}
-      </form>
-      <ul className="card rows">
-        <li><a href="#/ziele"><TargetIcon size={22} /><span><strong>Tagesziele</strong><small>{goals.length ? goals.join(' · ') : 'Noch keine festgelegt'}</small></span><ChevronRight size={20} /></a></li>
-        <li><button type="button" disabled={exporting.busy} onClick={() => exporting.run(async () => {
-          const entries = await loadEntries('2000-01-01', '2100-01-01')
-          if (entries.length === 0) throw new AppError('empty', 'Es gibt noch keine Einträge.')
-          await shareFile(`panda-pax-${today()}.csv`, entriesToCsv(entries))
-        })}><Download size={22} /><span><strong>Meine Daten</strong><small>{exporting.busy ? 'Wird vorbereitet …' : 'Als Tabelle (CSV) speichern'}</small></span><ChevronRight size={20} /></button></li>
-      </ul>
-      {exporting.error && <p className="error" role="alert">{exporting.error}</p>}
-      <details className="card more"><summary>Passwort ändern</summary><PasswordForm /></details>
-      <details className="card more"><summary>Datenschutz</summary>
-        <p>Nur du siehst deine Einträge in der App. Wer das Supabase-Projekt verwaltet, kann sie technisch einsehen.</p>
+        <a className="goal-card" href="#/ziele"><Picture name={goal?.picture ?? 'balance'} size={76} />
+          <p><strong>{goal?.name ?? 'Mein Ziel'}</strong><span>{settings.goal_kcal ? `${int(settings.goal_kcal)} kcal am Tag` : 'Noch offen'}</span></p><ChevronRight size={22} /></a>
+        <ul className="rows">
+          {row(<FileDown size={22} />, exporting.busy ? 'Wird vorbereitet …' : 'Meine Daten als Tabelle', () => exporting.run(async () => {
+            const entries = await loadEntries('2000-01-01', '2100-01-01')
+            if (entries.length === 0) throw new AppError('empty', 'Es gibt noch keine Einträge.')
+            await shareFile(`panda-pax-${today()}.csv`, entriesToCsv(entries))
+          }), exporting.busy)}
+          {row(<KeyRound size={22} />, 'Passwort ändern', () => setOpen('password'))}
+          {row(<ShieldCheck size={22} />, 'Datenschutz', () => setOpen('privacy'))}
+          {row(<BookOpen size={22} />, 'Quellen', () => setOpen('sources'))}
+          {row(<LogOut size={22} />, 'Abmelden', () => signOut())}
+        </ul>
+        {exporting.error && <p className="error" role="alert">{exporting.error}</p>}
+      </div>
+      {open === 'password' && <Sheet title="Passwort ändern" onClose={() => setOpen(null)}><PasswordForm onDone={() => setOpen(null)} /></Sheet>}
+      {open === 'privacy' && <Sheet title="Datenschutz" onClose={() => setOpen(null)}>
+        <p>Nur du siehst deine Einträge und deine Körperdaten in der App. Wer das Supabase-Projekt verwaltet, kann sie technisch einsehen.</p>
         <p>Fotos gehen zur Auswertung an Groq und werden nicht gespeichert. Fotografiere keine Personen oder Dokumente mit.</p>
-      </details>
-      <details className="card more"><summary>Datenquellen</summary>
+        <p>Strichcodes und Markennamen werden bei Open Food Facts nachgeschlagen, ohne deinen Namen. Die Packungsbilder lädt dein Handy direkt von dort.</p>
+      </Sheet>}
+      {open === 'sources' && <Sheet title="Quellen" onClose={() => setOpen(null)}>
         <p>Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Lizenz: CC BY 4.0. Daten gekürzt und umformatiert.</p>
-        <p>Produktdaten: Open Food Facts, Open Database License (ODbL).</p>
-      </details>
-      <button type="button" className="button secondary" onClick={() => signOut()}><LogOut size={20} />Abmelden</button>
+        <p>Produktdaten: Open Food Facts, Open Database License (ODbL). Packungsbilder: Open Food Facts, CC BY-SA 3.0.</p>
+        <p>Essensbilder: Fluent Emoji von Microsoft, MIT-Lizenz.</p>
+      </Sheet>}
     </main>
   )
 }

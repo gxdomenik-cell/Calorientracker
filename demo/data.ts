@@ -1,0 +1,75 @@
+// Beispieldaten für die Testversion.
+import { addDays, today } from '../src/lib/dates.ts'
+import type { Icon, Meal } from '../src/lib/types.ts'
+import { nutrients, type Row, USER } from './server.ts'
+
+/** Zerlegt die Nährwerttabelle. Namen mit Komma stehen in Anführungszeichen. */
+export function parseFoods(csv: string): Row[] {
+  const [head, ...lines] = csv.trim().split(/\r?\n/)
+  const keys = head.split(',')
+  return lines.map((line) => {
+    const cells = [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) => m[1].replace(/^"|"$/g, '').replaceAll('""', '"'))
+    return Object.fromEntries(keys.map((k, i) => [k, k === 'code' || k === 'name' ? cells[i] : cells[i] ? Number(cells[i]) : null]))
+  })
+}
+
+type Dish = { name: string; icon: Icon; meal: Meal; time: string; items: [code: string, grams: number][] }
+const DISHES: Record<string, Dish> = {
+  porridge: { name: 'Beeren-Porridge', icon: 'bowl', meal: 'fruehstueck', time: '08:10', items: [['C133000', 60], ['F304100', 80], ['M141300', 150]] },
+  brot: { name: 'Käsebrot mit Ei', icon: 'bread', meal: 'fruehstueck', time: '07:45', items: [['B101000', 90], ['M402600', 40], ['E111100', 55]] },
+  skyr: { name: 'Skyr mit Banane', icon: 'dairy', meal: 'fruehstueck', time: '08:30', items: [['M710100', 250], ['F503100', 115], ['H210100', 15]] },
+  lachs: { name: 'Lachs-Bowl', icon: 'fish', meal: 'mittag', time: '12:40', items: [['T410100', 140], ['C352032', 200], ['F502100', 70]] },
+  haehnchen: { name: 'Hähnchen mit Reis', icon: 'meat', meal: 'mittag', time: '13:05', items: [['V416100', 180], ['C352032', 220]] },
+  apfel: { name: 'Apfel & Mandeln', icon: 'fruit', meal: 'snack', time: '16:00', items: [['F110100', 150], ['H210100', 30]] },
+  abendbrot: { name: 'Avocadobrot', icon: 'bread', meal: 'abend', time: '19:15', items: [['B121000', 100], ['F502100', 90], ['E111100', 110]] },
+}
+const WEEK = [['porridge', 'haehnchen', 'apfel', 'abendbrot'], ['brot', 'lachs', 'abendbrot'], ['skyr', 'haehnchen', 'apfel', 'lachs'], ['porridge', 'lachs', 'apfel'], ['brot', 'haehnchen', 'abendbrot', 'apfel']]
+
+/** Mahlzeiten der letzten Wochen in der Form, in der die App sie selbst speichert. */
+export function diary(foods: Row[]): Row[] {
+  const byCode = new Map(foods.map((f) => [f.code, f]))
+  return Array.from({ length: 24 }, (_, back) => {
+    const day = addDays(today(), -back)
+    const dishes = back === 0 ? ['porridge', 'apfel'] : back % 9 === 6 ? [] : WEEK[back % WEEK.length]
+    return dishes.flatMap((key) => {
+      const { name, icon, meal, time, items } = DISHES[key]
+      const group_id = crypto.randomUUID()
+      return items.map(([code, amount]) => {
+        const food = byCode.get(code)
+        if (!food) throw new Error(`Lebensmittel ${code} fehlt`)
+        const per = Object.fromEntries(Object.entries(food).filter(([k]) => k !== 'code' && k !== 'name').map(([k, v]) => [`${k}_100`, v]))
+        return { day, time, meal, name: food.name, amount, unit: 'g', ...per, source: 'bls', source_ref: code, group_id, group_name: name, icon }
+      })
+    })
+  }).flat()
+}
+
+const can = (barcode: string, name: string, kcal: number) => ({
+  barcode, name, brand: 'Monster', base_unit: 'ml', serving: null, size: 500, image: null, prepared: false, ...nutrients(kcal, 0, kcal / 4, 0),
+})
+export const PRODUCTS = [
+  can('5060639123582', 'Monster Pipeline Punch', 37), can('5056784902301', 'Monster Rio Punch', 30),
+  can('5060639127108', 'Monster Pacific Punch', 46), can('5060337500401', 'Monster Ultra White', 2),
+]
+const wrap = (meal_name: string, icon: Icon, items: Row[], hidden_fat_question: string | null = null) => ({ kind: 'food', is_food: true, meal_name, icon, items, hidden_fat_question })
+
+/** Abwechselnd eine Dose und ein Teller, gleich welches Foto kommt. */
+export function scan(turn: number, foods: Row[]) {
+  if (turn % 2 === 0) {
+    const [first] = PRODUCTS
+    return wrap('Monster Punch', 'drink', [{ name: 'Energy Drink', food_name: first.name, grams: 500, grams_min: 500, grams_max: 500, confidence: 'high', unit: 'ml',
+      source: 'product', source_ref: first.barcode, per100: nutrients(first.kcal, 0, first.carbs, 0), sure: false, products: PRODUCTS }])
+  }
+  const plate = ([['T410100', 150], ['C352032', 200], ['F502100', 60]] as const).map(([code, grams]) => {
+    const { code: _c, name, ...per100 } = foods.find((f) => f.code === code)!
+    return { name, food_name: name, grams, grams_min: grams * 0.8, grams_max: grams * 1.25, confidence: 'medium', unit: 'g', source: 'bls', source_ref: code, per100 }
+  })
+  return wrap('Lachs-Bowl', 'bowl', plate, 'Wurde beim Braten Öl verwendet?')
+}
+
+export const settings = (asked: boolean): Row => ({
+  user_id: USER, display_name: 'Mia', goal_kcal: null, goal_protein: null, goal_carbs: null, goal_fat: null,
+  goal_type: null, sex: null, birth_year: null, height_cm: null, weight_kg: null, target_kg: null, activity: null, pace: null,
+  ...(asked ? { goal_type: 'lose', sex: 'female', birth_year: Number(today().slice(0, 4)) - 30, height_cm: 168, weight_kg: 74, target_kg: 68, activity: 'light', pace: 0.5,
+    goal_kcal: 1480, goal_protein: 130, goal_carbs: 130, goal_fat: 49 } : {}),
+})

@@ -24,6 +24,12 @@ export default {
         if (error) throw new Error('foods')
         return data
       },
+      own: async () => {
+        const { data, error } = await admin.from('kz_products').select('barcode,name,brand,base_unit,serving,image:image_url,kcal,protein,carbs,fat,sugar,fiber,sat_fat,salt')
+          .eq('user_id', user).not('barcode', 'is', null).order('updated_at', { ascending: false }).limit(300)
+        if (error) throw new Error('products')
+        return data.map((p: Record<string, unknown>) => ({ ...p, size: null, prepared: false, own: true }))
+      },
     })
   })),
 }

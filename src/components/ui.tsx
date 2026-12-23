@@ -1,67 +1,89 @@
-import { ArrowLeft, Settings as Gear, X } from 'lucide-react'
+import { ChevronLeft, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { back } from '../lib/router.ts'
 import { parseNumber, plain } from '../lib/format.ts'
 import panda from '../assets/panda.webp'
 
-export function PandaHead({ size = 38 }: { size?: number }) {
-  return (
-    <svg width={size} height={size * 0.87} viewBox="0 0 86 75" aria-hidden="true">
-      <circle cx="14.5" cy="14.5" r="12.5" /><circle cx="71.5" cy="14.5" r="12.5" />
-      <path d="M43 5.5C64 5.5 82 19 82 42c0 20-17 29.5-39 29.5S4 62 4 42C4 19 22 5.5 43 5.5Z" fill="#fff" stroke="#0B0B0A" strokeWidth="4.6" />
-      <ellipse cx="26" cy="40" rx="8.7" ry="12" transform="rotate(38 26 40)" />
-      <ellipse cx="60" cy="40" rx="8.7" ry="12" transform="rotate(-38 60 40)" />
-      <path d="M43 47.5c4 0 6 1 6 3 0 2.3-3.4 5-6 5s-6-2.7-6-5c0-2 2-3 6-3Z" />
-      <path d="M43 55v2.5m-6 .5c1.5 2.6 4.7 2.6 6-.3 1.3 2.9 4.5 2.9 6 .3" fill="none" stroke="#0B0B0A" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 export function Panda({ className = '' }: { className?: string }) {
-  return <img src={panda} alt="" width={706} height={843} className={`panda ${className}`} draggable={false} />
+  return <img src={panda} alt="" width={560} height={669} className={`panda ${className}`} draggable={false} />
 }
 
-export function BrandHeader() {
+/** Lässt sich antippen und wackelt dann. */
+export function LivePanda() {
+  const [turn, setTurn] = useState(0)
   return (
-    <header className="brand">
-      <PandaHead />
-      <span className="brand-name">Panda Pax</span>
-      <a className="round-button" href="#/ziele" aria-label="Ziele einstellen"><Gear size={24} strokeWidth={1.9} /></a>
-    </header>
+    <button type="button" className="live-panda" aria-label="Panda antippen" onClick={() => { setTurn((n) => n + 1); navigator.vibrate?.(12) }}>
+      <Panda key={turn} className={turn ? 'wobble' : ''} />
+    </button>
   )
 }
 
 export function PageHeader({ title, fallback, children }: { title: string; fallback?: string; children?: ReactNode }) {
   return (
     <header className="page-header">
-      <button type="button" className="round-button" onClick={() => back(fallback)} aria-label="Zurück"><ArrowLeft size={22} /></button>
+      <button type="button" className="round-button" onClick={() => back(fallback)} aria-label="Zurück"><ChevronLeft size={26} strokeWidth={2.4} /></button>
       <h1>{title}</h1>
       {children}
     </header>
   )
 }
 
-export function Bar({ value, max, label }: { value: number; max: number; label: string }) {
-  const percent = Math.min(100, Math.max(0, (value / max) * 100))
+const JOINTS = Array.from({ length: 10 }, (_, i) => i * 36)
+/** Bambusstange als Tagesbalken. Von links wird abgebissen, rechts bleibt übrig, was man noch essen kann. */
+export function Cane({ left, label }: { left: number; label: string }) {
+  const share = Math.min(1, Math.max(0, left))
+  const id = useId()
   return (
-    <div className="bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
-      <span style={{ width: `${percent}%` }} />
-    </div>
+    <svg className="cane" viewBox="0 0 360 46" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((1 - share) * 100)}>
+      <defs>
+        <linearGradient id={`${id}a`} x2="0" y2="1"><stop stopColor="#9CC95C" /><stop offset=".45" stopColor="#6FA53A" /><stop offset="1" stopColor="#4C7F27" /></linearGradient>
+        <mask id={`${id}b`} maskUnits="userSpaceOnUse" x="-20" y="-30" width="420" height="90">
+          {/* Bissspuren an der linken Kante */}
+          <g className="bite" style={{ transform: `translateX(${(1 - share) * 360}px)` }}>
+            <rect x={share < 1 ? 0 : -20} y="-30" width="420" height="90" fill="#fff" />
+            {share < 1 && <><circle cx="0" cy="13" r="8" /><circle cx="1" cy="26" r="7" /><circle cx="-1" cy="37" r="7" /></>}
+          </g>
+        </mask>
+      </defs>
+      <g className="cane-ghost">{JOINTS.map((x) => <rect key={x} x={x + 1.5} y="11" width="33" height="26" rx="5" />)}</g>
+      {share > 0.005 && <g mask={`url(#${id}b)`}>
+        {JOINTS.map((x) => <rect key={x} x={x + 1.5} y="11" width="33" height="26" rx="5" fill={`url(#${id}a)`} />)}
+        {JOINTS.slice(1).map((x) => <rect key={x} x={x - 3} y="8" width="6" height="32" rx="3" fill="#3F6E1E" />)}
+        <path d="M324 9c4-14 16-20 32-19-3 13-14 21-32 19Zm-3 0c-7-9-18-12-31-8 5 9 17 13 31 8Z" fill="#4C7F27" />
+      </g>}
+    </svg>
   )
 }
 
-export function Ring({ share, children }: { share: number | null; children: ReactNode }) {
-  const r = 33
-  const length = 2 * Math.PI * r
-  const filled = Math.min(1, share ?? 0) * length
+/** Zählt sanft zur neuen Zahl. */
+export function useCount(value: number): number {
+  const [shown, setShown] = useState(value)
+  const from = useRef(value)
+  useEffect(() => {
+    const start = from.current
+    if (start === value || matchMedia('(prefers-reduced-motion: reduce)').matches) { from.current = value; setShown(value); return }
+    let frame = 0
+    const begin = performance.now()
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - begin) / 450))
+      from.current = t < 1 ? start + (value - start) * (1 - (1 - t) ** 3) : value
+      setShown(from.current)
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value])
+  return shown
+}
+
+/** Auswahl nebeneinander mit gleitender Markierung. */
+export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+  const index = options.findIndex(([v]) => v === value)
   return (
-    <span className="ring">
-      <svg viewBox="0 0 71 71" aria-hidden="true">
-        <circle cx="35.5" cy="35.5" r={r} className="ring-track" />
-        {filled > 0 && <circle cx="35.5" cy="35.5" r={r} className="ring-value" strokeDasharray={`${filled} ${length}`} transform="rotate(-90 35.5 35.5)" />}
-      </svg>
-      {children}
-    </span>
+    <div className="segments" role="group" aria-label={label} style={{ '--count': options.length, '--index': index } as React.CSSProperties}>
+      {index >= 0 && <span className="segment-mark" aria-hidden="true" />}
+      {options.map(([v, text]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>{text}</button>)}
+    </div>
   )
 }
 
@@ -96,7 +118,7 @@ export function Confirm({ title, text, action, onConfirm, onClose, busy }: {
     <Sheet title={title} onClose={onClose}>
       <p>{text}</p>
       <button type="button" className="button" onClick={onConfirm} disabled={busy}>{action}</button>
-      <button type="button" className="button secondary" onClick={onClose}>Abbrechen</button>
+      <button type="button" className="button quiet" onClick={onClose}>Abbrechen</button>
     </Sheet>
   )
 }
@@ -113,7 +135,7 @@ export function Notice({ children, onRetry }: { children: ReactNode; onRetry?: (
 export function Loading({ text }: { text: string }) {
   return (
     <div className="loading" role="status">
-      <div className="loading-stage"><Panda className="breathe" /></div>
+      <Panda className="breathe" />
       <p>{text}</p>
     </div>
   )

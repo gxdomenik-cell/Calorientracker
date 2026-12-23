@@ -118,9 +118,13 @@ export async function signOut() {
 
 export const isMember = async () => (await run(supabase.from('kz_members').select('user_id').limit(1))).length > 0
 
+const NO_SETTINGS: Settings = {
+  display_name: null, goal_kcal: null, goal_protein: null, goal_carbs: null, goal_fat: null,
+  goal_type: null, sex: null, birth_year: null, height_cm: null, weight_kg: null, target_kg: null, activity: null, pace: null,
+}
 export async function loadSettings(): Promise<Settings> {
-  const row = await run(supabase.from('kz_settings').select('display_name,goal_kcal,goal_protein,goal_carbs,goal_fat').maybeSingle())
-  return (row as Settings | null) ?? { display_name: null, goal_kcal: null, goal_protein: null, goal_carbs: null, goal_fat: null }
+  const row = await run(supabase.from('kz_settings').select(Object.keys(NO_SETTINGS).join(',')).maybeSingle())
+  return { ...NO_SETTINGS, ...(row as Settings | null) }
 }
 export const saveSettings = (user: string, values: Partial<Settings>) =>
   run(supabase.from('kz_settings').upsert({ user_id: user, ...values }))
@@ -147,7 +151,7 @@ export const deleteProduct = (id: string) => run(supabase.from('kz_products').de
 export async function saveProduct(user: string, p: ProductInput) {
   const row = {
     ...pickPer100(p), user_id: user, barcode: p.barcode, name: p.name, brand: p.brand, base_unit: p.base_unit,
-    serving: p.serving, source: p.source, updated_at: new Date().toISOString(),
+    serving: p.serving, source: p.source, image_url: p.image_url ?? null, updated_at: new Date().toISOString(),
   }
   if (p.barcode) await run(supabase.from('kz_products').upsert(row, { onConflict: 'user_id,barcode' }))
   else await run(supabase.from('kz_products').insert(row))
@@ -155,19 +159,26 @@ export async function saveProduct(user: string, p: ProductInput) {
 
 export interface OffProduct extends Per100 {
   barcode: string; name: string; brand: string | null; base_unit: 'g' | 'ml'; serving: number | null; prepared: boolean
+  size: number | null; image: string | null
+  /** Schon im eigenen Bestand. */
+  own?: boolean
 }
 export const lookupBarcode = (barcode: string) =>
   callFunction<{ found: false } | { found: true; product: OffProduct }>('kz-barcode', { barcode })
+export const searchBrands = async (search: string, signal?: AbortSignal) =>
+  (await callFunction<{ products: OffProduct[] }>('kz-barcode', { search }, { signal })).products
 
 // ---------- Foto ----------
 
 export interface MealScan {
+  kind: 'food' | 'label' | 'none'
   is_food: boolean
+  label?: LabelScan
   meal_name: string
   icon: Icon
   hidden_fat_question: string | null
   items: { name: string; food_name: string | null; grams: number; grams_min: number; grams_max: number; confidence: string
-    source: Source; source_ref: string | null; per100: Per100 | null }[]
+    unit: 'g' | 'ml'; source: Source; source_ref: string | null; per100: Per100 | null; sure?: boolean; products?: OffProduct[] }[]
 }
 export type LabelScan = { is_label: boolean; name: string | null; brand: string | null; base_unit: 'g' | 'ml' } & Per100
 

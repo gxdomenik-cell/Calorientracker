@@ -1,26 +1,50 @@
-import { Search, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { useApp, useData } from '../app.tsx'
-import { deleteProduct, loadProducts, messageOf, searchFoods } from '../lib/api.ts'
-import { itemFromFood, itemFromProduct } from '../lib/draft.ts'
-import { int } from '../lib/format.ts'
-import { EMPTY } from '../lib/nutrition.ts'
-import type { Food, Item, Product } from '../lib/types.ts'
+import { PencilLine, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
+import { useAction, useApp, useData } from '../app.tsx'
+import { AppError, deleteFavorite, deleteProduct, loadFavorites, loadProducts, messageOf, type OffProduct, searchBrands, searchFoods } from '../lib/api.ts'
+import { normalizeBarcode } from '../lib/barcode.ts'
+import { itemFromFood, itemFromProduct, productFromOff } from '../lib/draft.ts'
+import { int, NA } from '../lib/format.ts'
+import { findByCode } from '../lib/lookup.ts'
+import { EMPTY, iconFor, portion, total } from '../lib/nutrition.ts'
+import type { Favorite, Food, Icon, Item, Product } from '../lib/types.ts'
+import { FoodPicture } from './Picture.tsx'
 import { ProductForm } from './ProductForm.tsx'
 import { Confirm, Notice } from './ui.tsx'
 
 const flat = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
-export function FoodPicker({ onPick, start = '' }: { onPick: (item: Item) => void; start?: string }) {
+function Row({ name, sub, kcal, image, icon, onPick, onRemove }: {
+  name: string; sub?: string | null; kcal: number | null; image?: string | null; icon?: Icon; onPick: () => void; onRemove?: () => void
+}) {
+  return (
+    <li className="food-row">
+      <button type="button" onClick={onPick}>
+        <FoodPicture name={name} icon={icon} src={image} size={46} />
+        <strong>{name}{sub && <small>{sub}</small>}</strong>
+        <span>{kcal === null ? NA : <>{int(kcal)}<small> kcal</small></>}</span>
+      </button>
+      {onRemove && <button type="button" className="remove" aria-label={`${name} löschen`} onClick={onRemove}><Trash2 size={20} /></button>}
+    </li>
+  )
+}
+const Rows = ({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) =>
+  <section><div className="list-head"><h2>{title}</h2>{action}</div><ul className="food-list">{children}</ul></section>
+
+export function FoodPicker({ onPick, onFavorite, start = '' }: { onPick: (item: Item) => void; onFavorite?: (f: Favorite) => void; start?: string }) {
   const { changed, toast } = useApp()
   const [text, setText] = useState(start)
   const [state, setState] = useState<{ foods: Food[]; busy: boolean; error?: string; done: string }>({ foods: [], busy: false, done: '' })
-  const [creating, setCreating] = useState(false)
-  const [removing, setRemoving] = useState<Product | null>(null)
+  const [creating, setCreating] = useState<{ barcode: string | null; name: string } | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [removing, setRemoving] = useState<{ name: string; remove: () => Promise<unknown> } | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const input = useRef<HTMLInputElement>(null)
+  const [brands, setBrands] = useState<{ query: string; list: OffProduct[] } | null>(null)
+  const extra = useAction()
   const products = useData('products', loadProducts)
+  const favorites = useData('favorites', loadFavorites)
   const query = text.trim()
+  const code = normalizeBarcode(query)
 
   useEffect(() => {
     if (query.length < 2) {
@@ -40,46 +64,60 @@ export function FoodPicker({ onPick, start = '' }: { onPick: (item: Item) => voi
 
   if (creating) {
     return <ProductForm action="Übernehmen" onSubmit={(p) => onPick(itemFromProduct(p, true))}
-      initial={{ ...EMPTY, barcode: null, name: query, brand: null, base_unit: 'g', serving: null, source: 'manual' }} />
+      initial={{ ...EMPTY, barcode: creating.barcode, name: creating.name, brand: null, base_unit: 'g', serving: null, source: 'manual' }} />
   }
-  const own = (products.data ?? []).filter((p) => flat(`${p.name}${p.brand ?? ''}`).includes(flat(query))).slice(0, query ? 10 : 30)
+  const match = (s: string) => flat(s).includes(flat(query))
+  const own = (products.data ?? []).filter((p) => match(`${p.name}${p.brand ?? ''}`)).slice(0, query ? 10 : 30)
+  const liked = onFavorite ? (favorites.data ?? []).filter((f) => match(f.name)) : []
+  const edit = <button type="button" className="link" onClick={() => setEditing(!editing)}>{editing ? 'Fertig' : 'Bearbeiten'}</button>
+  const byCode = () => extra.run(async () => {
+    const found = await findByCode(code!)
+    if ('item' in found) return onPick(found.item)
+    setCreating({ barcode: found.code, name: found.product?.name ?? '' })
+    toast(found.product ? 'Hier fehlen Werte' : 'Noch nicht bekannt')
+  })
+  const byBrand = () => extra.run(async () => {
+    const list = await searchBrands(query)
+    if (list.length === 0) throw new AppError('empty', 'Keine Marke gefunden.')
+    setBrands({ query, list })
+  })
 
   return (
     <div className="picker">
       <div className="search-box">
         <Search size={22} aria-hidden="true" />
-        <input ref={input} type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Zum Beispiel Haferflocken" aria-label="Lebensmittel suchen"
+        <input type="search" value={text} onChange={(e) => { setText(e.target.value); extra.setError(null) }} placeholder="Name, Marke oder Strichcode" aria-label="Lebensmittel suchen"
           autoComplete="off" autoCorrect="off" enterKeyHint="search" autoFocus maxLength={80} />
       </div>
-      {own.length > 0 && <>
-        <h2 className="list-title">Deine Produkte</h2>
-        <ul className="card results">
-          {own.map((p) => (
-            <li key={p.id}>
-              <button type="button" onClick={() => onPick(itemFromProduct(p))}><span>{p.name}{p.brand && <small>{p.brand}</small>}</span><b>{p.kcal === null ? 'k. A.' : `${int(p.kcal)} kcal`}</b></button>
-              <button type="button" className="icon-button" aria-label={`${p.name} löschen`} onClick={() => setRemoving(p)}><Trash2 size={19} /></button>
-            </li>
-          ))}
-        </ul>
-      </>}
-      {query.length >= 2 && <>
-        <h2 className="list-title">Lebensmittel <small>je 100 g</small></h2>
-        {state.error && <Notice onRetry={() => setAttempt((n) => n + 1)}>{state.error}</Notice>}
-        {state.foods.length > 0 && <ul className="card results" aria-busy={state.busy}>
-          {state.foods.map((f) => (
-            <li key={f.code}><button type="button" onClick={() => onPick(itemFromFood(f))}><span>{f.name}</span><b>{f.kcal === null ? 'k. A.' : `${int(f.kcal)} kcal`}</b></button></li>
-          ))}
-        </ul>}
+      {code && <button type="button" className="button" disabled={extra.busy} onClick={byCode}><ScanBarcode size={21} />Strichcode suchen</button>}
+      {liked.length > 0 && <Rows title="Favoriten" action={edit}>
+        {liked.map((f) => <Row key={f.id} name={f.name} icon={f.items[0]?.icon ?? iconFor(f.items)} kcal={total(f.items.map((i) => portion(i.per100.kcal, i.amount))).value}
+          onPick={() => onFavorite!(f)} onRemove={editing ? () => setRemoving({ name: f.name, remove: () => deleteFavorite(f.id) }) : undefined} />)}
+      </Rows>}
+      {own.length > 0 && <Rows title="Deine Produkte" action={liked.length === 0 && edit}>
+        {own.map((p: Product) => <Row key={p.id} name={p.name} sub={p.brand} kcal={p.kcal} image={p.image_url} icon={p.base_unit === 'ml' ? 'drink' : 'other'}
+          onPick={() => onPick(itemFromProduct(p))} onRemove={editing ? () => setRemoving({ name: p.name, remove: () => deleteProduct(p.id) }) : undefined} />)}
+      </Rows>}
+      {state.error && <Notice onRetry={() => setAttempt((n) => n + 1)}>{state.error}</Notice>}
+      {query.length >= 2 && !code && <>
+        {state.foods.length > 0 && <Rows title="Lebensmittel" action={<small>je 100 g</small>}>
+          {state.foods.map((f) => <Row key={f.code} name={f.name} kcal={f.kcal} icon={iconFor([{ source: 'bls', source_ref: f.code, unit: 'g' }])} onPick={() => onPick(itemFromFood(f))} />)}
+        </Rows>}
         {state.busy && state.foods.length === 0 && <p className="empty" role="status">Suche läuft …</p>}
-        {!state.busy && !state.error && state.done === query && state.foods.length === 0 && <p className="empty">Nichts gefunden. Versuch ein anderes Wort oder trag die Werte selbst ein.</p>}
+        {!state.busy && !state.error && state.done === query && state.foods.length === 0 && own.length === 0 && <p className="empty">Nichts gefunden.</p>}
+        {brands?.query === query ? <Rows title="Marken" action={<small>je 100 g oder ml</small>}>
+          {brands.list.map((p) => <Row key={p.barcode} name={p.name} sub={p.brand} kcal={p.kcal} image={p.image} icon={p.base_unit === 'ml' ? 'drink' : 'other'}
+            onPick={() => onPick(itemFromProduct(productFromOff(p), true))} />)}
+        </Rows> : query.length >= 3 && <button type="button" className="button quiet" disabled={extra.busy} onClick={byBrand}><ShoppingBasket size={20} />{extra.busy ? 'Suche läuft …' : 'Marken suchen'}</button>}
       </>}
-      <button type="button" className="button secondary" onClick={() => setCreating(true)}>Selbst eintragen</button>
-      {removing && <Confirm title="Produkt löschen?" text={`„${removing.name}“ verschwindet aus deinen Produkten. Dein Tagebuch bleibt, wie es ist.`} action="Löschen"
+      {extra.error && <p className="error" role="alert">{extra.error}</p>}
+      <button type="button" className="button quiet" onClick={() => setCreating({ barcode: code, name: code ? '' : query })}><PencilLine size={20} />Selbst eintragen</button>
+      {removing && <Confirm title="Löschen?" text={`„${removing.name}“ verschwindet aus dieser Liste. Dein Tagebuch bleibt.`} action="Löschen"
         onClose={() => setRemoving(null)}
         onConfirm={() => {
-          const { id } = removing
+          const { remove } = removing
           setRemoving(null)
-          deleteProduct(id).then(() => { changed(); toast('Produkt gelöscht') }, (e) => toast(messageOf(e)))
+          remove().then(() => { changed(); toast('Gelöscht') }, (e) => toast(messageOf(e)))
         }} />}
     </div>
   )

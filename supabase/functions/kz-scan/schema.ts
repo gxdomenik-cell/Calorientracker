@@ -11,9 +11,10 @@ export interface VisionItem {
   grams: number; grams_min: number; grams_max: number
   confidence: 'low' | 'medium' | 'high'
   est: Per100 | null
+  pack: { brand: string; product: string; text: string; amount: number | null; unit: 'g' | 'ml' } | null
 }
 export interface VisionMeal {
-  is_food: boolean; meal_name: string; icon: (typeof ICONS)[number]; items: VisionItem[]; hidden_fat_question: string | null
+  kind: 'food' | 'label' | 'none'; is_food: boolean; meal_name: string; icon: (typeof ICONS)[number]; items: VisionItem[]; hidden_fat_question: string | null
 }
 
 export class InvalidAnswer extends Error {}
@@ -52,10 +53,21 @@ function per100(v: unknown): Per100 | null {
   }
 }
 
+function parsePack(v: unknown, drink: boolean): VisionItem['pack'] {
+  const o = obj(v)
+  const brand = text(o.brand, 60)
+  const product = text(o.product, 80)
+  if (!brand && !product) return null
+  return { brand, product, text: text(o.text, 200), amount: num(o.amount, 1, 3000), unit: o.unit === 'ml' || drink ? 'ml' : 'g' }
+}
+
 export function parseMeal(raw: Json): VisionMeal {
-  if (typeof raw.is_food !== 'boolean' || !Array.isArray(raw.items)) throw new InvalidAnswer('Felder fehlen')
+  const kind = (['food', 'label', 'none'] as const).find((k) => k === raw.kind)
+  if (!kind || !Array.isArray(raw.items)) throw new InvalidAnswer('Felder fehlen')
   const icon = ICONS.find((i) => i === raw.icon) ?? 'other'
-  const items = raw.is_food ? raw.items.slice(0, 20).map((entry): VisionItem => {
+  // Ist keine Menge aufgedruckt, fehlt oft auch die Einheit
+  const drink = icon === 'drink' && raw.items.length === 1
+  const items = kind === 'food' ? raw.items.slice(0, 20).map((entry): VisionItem => {
     const o = obj(entry)
     const name = text(o.name, 80)
     const grams = num(o.grams, 1, 3000)
@@ -69,10 +81,12 @@ export function parseMeal(raw: Json): VisionMeal {
       grams_max: Math.max(num(o.grams_max, 1, 3000) ?? grams, grams),
       confidence: (['low', 'medium', 'high'] as const).find((c) => c === o.confidence) ?? 'low',
       est: per100(o.est_per_100g),
+      pack: parsePack(o.pack, drink),
     }
   }) : []
   return {
-    is_food: raw.is_food && items.length > 0,
+    kind: kind === 'food' && items.length === 0 ? 'none' : kind,
+    is_food: items.length > 0,
     meal_name: text(raw.meal_name, 40) || 'Mahlzeit',
     icon,
     items,
