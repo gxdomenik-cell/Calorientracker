@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useApp, useData } from '../app.tsx'
-import { BrandHeader, Notice } from '../components/ui.tsx'
+import { Picture } from '../components/Picture.tsx'
+import { Notice, Segments, useCount } from '../components/ui.tsx'
 import { loadEntries } from '../lib/api.ts'
 import { addDays, addMonths, dateLong, dateShort, monthDays, monthName, range, today, weekdayShort, weekStart } from '../lib/dates.ts'
 import { grams, int } from '../lib/format.ts'
@@ -27,56 +28,55 @@ export function History() {
   const of = (d: string) => sums.find((s) => s.day === d)
   const chosen = picked && days.includes(picked) ? picked : null
   const mean = sums.length ? sums.reduce((a, d) => a + d.kcal, 0) / sums.length : 0
+  const shown = useCount(chosen ? of(chosen)?.kcal ?? 0 : mean)
   const move = (n: number) => { setPicked(null); setAnchor(mode === 'week' ? addDays(anchor, 7 * n) : addMonths(anchor, n)) }
   const isLast = days.includes(now)
+  const known = chosen ? of(chosen) !== undefined : sums.length > 0
 
   return (
-    <main className="page history-page">
-      <BrandHeader />
-      <div className="title-row"><h1>Verlauf</h1></div>
-      <div className="chips wide" role="group" aria-label="Zeitraum">
-        {([['week', 'Woche'], ['month', 'Monat']] as const).map(([m, label]) => (
-          <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setPicked(null) }}>{label}</button>
-        ))}
-      </div>
-      <section className="card chart-card">
-        <div className="period">
-          <button type="button" className="icon-button" onClick={() => move(-1)} aria-label="Früher"><ChevronLeft size={24} /></button>
-          <h2>{mode === 'week' ? `${dateShort(days[0])} – ${dateShort(days[6])}` : monthName(days[0])}</h2>
-          <button type="button" className="icon-button" onClick={() => move(1)} disabled={isLast} aria-label="Später"><ChevronRight size={24} /></button>
+    <main className="page history">
+      <section className="field-top">
+        <div className="title-row">
+          <h1>Verlauf</h1>
+          <Segments label="Zeitraum" value={mode} options={[['week', 'Woche'], ['month', 'Monat']]} onChange={(m) => { setMode(m); setPicked(null) }} />
         </div>
         <p className="chart-value" aria-live="polite">
-          {chosen ? <><strong>{of(chosen) ? `${int(of(chosen)!.kcal)} kcal` : 'Kein Eintrag'}</strong><span>{dateLong(chosen)}</span></>
-            : <><strong>{sums.length ? `${int(mean)} kcal` : 'Noch keine Einträge'}</strong><span>{sums.length ? 'Durchschnitt pro Tag' : 'in diesem Zeitraum'}</span></>}
+          <strong>{known ? int(shown) : '–'}</strong>
+          <span>{chosen ? `kcal am ${dateLong(chosen)}` : 'kcal im Schnitt'}</span>
         </p>
-        <div className="chart" role="group" aria-label="Kalorien pro Tag">
-          <span className="axis" style={{ bottom: '100%' }}>{int(max)}</span>
-          {goal !== null && <span className="goal-line" style={{ bottom: `${(goal / max) * 100}%` }}><i>Ziel</i></span>}
-          {days.map((d) => {
-            const kcal = of(d)?.kcal ?? 0
-            return (
-              <button key={d} type="button" className={d === chosen ? 'picked' : ''} aria-pressed={d === chosen} onClick={() => setPicked(d === chosen ? null : d)}
-                aria-label={`${dateLong(d)}: ${of(d) ? `${int(kcal)} kcal` : 'kein Eintrag'}`}>
-                <span style={{ height: `${(kcal / max) * 100}%` }} />
-              </button>
-            )
+        <div className="chart-box">
+          <div className={`chart ${mode}`} role="group" aria-label="Kalorien pro Tag" style={{ '--joint': `${(500 / max) * 100}cqh` } as React.CSSProperties}>
+            {goal !== null && <span className="goal-line" style={{ bottom: `${(goal / max) * 100}%` }}><i>Ziel</i></span>}
+            {days.map((d) => {
+              const kcal = of(d)?.kcal ?? 0
+              return (
+                <button key={d} type="button" aria-pressed={d === chosen} onClick={() => setPicked(d === chosen ? null : d)}
+                  aria-label={`${dateLong(d)}: ${of(d) ? `${int(kcal)} kcal` : 'kein Eintrag'}`}>
+                  <span style={{ height: `${(kcal / max) * 100}%` }} />
+                </button>
+              )
+            })}
+          </div>
+          <div className="chart-labels" aria-hidden="true">
+            {days.map((d, i) => <span key={d} className={d === now ? 'now' : ''}>{mode === 'week' ? weekdayShort(d) : i % 7 === 0 ? `${i + 1}.` : ''}</span>)}
+          </div>
+        </div>
+        <div className="period">
+          <button type="button" onClick={() => move(-1)} aria-label="Früher"><ChevronLeft size={24} strokeWidth={2.4} /></button>
+          <h2>{mode === 'week' ? `${dateShort(days[0])} – ${dateShort(days[6])}` : monthName(days[0])}</h2>
+          <button type="button" onClick={() => move(1)} disabled={isLast} aria-label="Später"><ChevronRight size={24} strokeWidth={2.4} /></button>
+        </div>
+      </section>
+      <div className="sheet-top">
+        {error && <Notice onRetry={retry}>{error}</Notice>}
+        <ul className="macros" aria-label={chosen ? 'Nährstoffe an diesem Tag' : 'Nährstoffe im Schnitt'}>
+          {([['Eiweiß', 'protein', 'friedegg'], ['Kohlenhydrate', 'carbs', 'bread'], ['Fett', 'fat', 'avocado']] as const).map(([name, key, pic]) => {
+            const text = chosen ? (of(chosen) ? grams(of(chosen)![key]) : '–') : sums.length ? grams(average(sums, key)) : '–'
+            return <li key={key}><Picture name={pic} size={44} /><strong className={text.length > 7 ? 'long' : ''}>{text}</strong><span>{name}</span></li>
           })}
-        </div>
-        <div className={`chart-labels${mode === 'month' ? ' many' : ''}`} aria-hidden="true">
-          {days.map((d, i) => <span key={d} className={d === now ? 'now' : ''}>{mode === 'week' ? weekdayShort(d) : i % 7 === 0 ? `${i + 1}.` : ''}</span>)}
-        </div>
-      </section>
-      {error && <Notice onRetry={retry}>{error}</Notice>}
-      <section className="card averages">
-        <h2>Durchschnitt pro Tag</h2>
-        <dl>
-          {([['Eiweiß', 'protein'], ['Kohlenhydrate', 'carbs'], ['Fett', 'fat']] as const).map(([name, key]) => (
-            <div key={key}><dt>{name}</dt><dd>{sums.length ? grams(average(sums, key)) : '–'}</dd></div>
-          ))}
-        </dl>
-        <p className="muted small">{sums.length === 1 ? 'Gezählt wird 1 Tag mit Einträgen.' : `Gezählt werden ${sums.length} Tage mit Einträgen.`}</p>
-      </section>
-      <a className="button secondary" href={`#/tagebuch?tag=${chosen ?? (isLast ? now : days[0])}`}>{chosen ? 'Diesen Tag im Tagebuch öffnen' : 'Zum Tagebuch'}</a>
+        </ul>
+        {chosen && <a className="button quiet" href={`#/heute${chosen === now ? '' : `?tag=${chosen}`}`}>Tag öffnen<ArrowRight size={20} /></a>}
+      </div>
     </main>
   )
 }

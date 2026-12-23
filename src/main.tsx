@@ -2,30 +2,32 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'r
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import { AppContext, type AppState } from './app.tsx'
-import { AddSheet } from './components/AddSheet.tsx'
 import { BottomNav } from './components/BottomNav.tsx'
-import { FoodPicker } from './components/FoodPicker.tsx'
-import { Loading, Notice, PageHeader } from './components/ui.tsx'
+import { Loading, Notice } from './components/ui.tsx'
 import { cache, foodsLoaded, importFoods, isMember, loadSettings, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
 import { today } from './lib/dates.ts'
-import { newDraft, setDraft } from './lib/draft.ts'
-import { go, type Target, targetOf, useRoute } from './lib/router.ts'
+import { setDraft } from './lib/draft.ts'
+import { go, targetOf, targetQuery, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
-import { Barcode } from './views/Barcode.tsx'
-import { Diary } from './views/Diary.tsx'
 import { EditMeal, NewMeal } from './views/Editor.tsx'
-import { Favorites } from './views/Favorites.tsx'
 import { Goals } from './views/Goals.tsx'
 import { History } from './views/History.tsx'
-import { Home } from './views/Home.tsx'
-import { Label } from './views/Label.tsx'
 import { Login } from './views/Login.tsx'
-import { Photo } from './views/Photo.tsx'
 import { Profile } from './views/Profile.tsx'
-import '@fontsource-variable/inter/wght.css'
+import { Scan } from './views/Scan.tsx'
+import { SearchFood } from './views/Search.tsx'
+import { Setup } from './views/Setup.tsx'
+import { Today } from './views/Today.tsx'
+import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
-const TABS = ['/heute', '/tagebuch', '/verlauf', '/profil']
+const TABS = ['/heute', '/verlauf', '/profil']
+/** Farbe hinter der Statusleiste des Handys. */
+const COLORS = { field: '#C5DD95', paper: '#FFFFFF', scan: '#10160B' }
+function paint(color: keyof typeof COLORS) {
+  document.documentElement.dataset.view = color
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', COLORS[color])
+}
 
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
@@ -52,7 +54,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const [settings, setSettings] = useState(initial)
   const [version, setVersion] = useState(0)
   const [message, setMessage] = useState<string | null>(null)
-  const [adding, setAdding] = useState<Target | null>(null)
+  const [later, setLater] = useState(() => cache.get(`${user}:later`) === true)
   const [day, setDay] = useState(today)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const foods = useFoods(user)
@@ -73,34 +75,30 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   }), [user, settings, version])
 
   const target = targetOf(params)
+  // Beim ersten Mal nach dem Ziel fragen. undefined heißt: noch nicht frisch vom Server geladen.
+  const asking = settings.goal_type === null && !later && (path === '/heute' || path === '/tagebuch')
+  const tab = asking ? null : path === '/tagebuch' ? '/heute' : TABS.find((t) => t === path) ?? null
+  useEffect(() => paint(path === '/scan' ? 'scan' : tab ? 'field' : 'paper'), [path, tab])
+
   const screen = () => {
+    if (asking) return <Setup first onLater={() => { cache.set(`${user}:later`, true); setLater(true) }} />
     if (path.startsWith('/eintrag/')) return <EditMeal key={path} id={path.slice(9)} />
     switch (path) {
-      case '/tagebuch': return <Diary day={target.day ?? day} onAdd={setAdding} />
       case '/verlauf': return <History />
       case '/profil': return <Profile />
       case '/ziele': return <Goals />
-      case '/foto': return <Photo target={target} />
-      case '/barcode': return <Barcode target={target} />
-      case '/etikett': return <Label target={target} params={params} />
-      case '/favoriten': return <Favorites target={target} />
+      case '/start': return <Setup />
+      case '/scan': return <Scan target={target} />
+      case '/suche': return <SearchFood target={target} />
       case '/mahlzeit': return <NewMeal />
-      case '/suche': return (
-        <main className="page sub-page">
-          <PageHeader title="Suchen" />
-          <FoodPicker onPick={(item) => { setDraft(newDraft(target, [item])); go('/mahlzeit') }} />
-        </main>
-      )
-      default: return <Home key={day} />
+      default: return <Today key={day} day={target.day ?? day} />
     }
   }
-  const tab = TABS.includes(path) ? path : path === '/' ? '/heute' : null
   return (
     <AppContext value={app}>
       {foods.state !== 'ok' && <div className="banner">{foods.state === 'loading' ? <p role="status">Lebensmittel werden einmalig geladen …</p> : <Notice onRetry={foods.start}>{foods.state}</Notice>}</div>}
       {screen()}
-      {tab && <BottomNav path={tab} onAdd={() => setAdding(path === '/tagebuch' && target.day ? { day: target.day } : {})} />}
-      {adding && <AddSheet target={adding} onClose={() => setAdding(null)} />}
+      {tab && <BottomNav path={tab} onScan={() => go(`/scan${tab === '/heute' && target.day !== day ? targetQuery({ day: target.day }) : ''}`)} />}
       <div className="toast-area" role="status" aria-live="polite">{message && <p className="toast">{message}</p>}</div>
     </AppContext>
   )
@@ -126,12 +124,12 @@ function SignedIn({ user }: { user: string }) {
   useEffect(() => { check() }, [check])
 
   if (access.state === 'ready') return <Screens key={JSON.stringify(access.settings)} user={user} initial={access.settings} />
-  if (access.state === 'loading') return <main className="page"><Loading text="Einen Moment …" /></main>
+  if (access.state === 'loading') return <main className="page sub"><Loading text="Einen Moment …" /></main>
   return (
-    <main className="page sub-page">
-      <h1 className="plain-title">{access.state === 'denied' ? 'Nicht freigeschaltet' : 'Keine Verbindung'}</h1>
+    <main className="page sub denied">
+      <h1>{access.state === 'denied' ? 'Nicht freigeschaltet' : 'Keine Verbindung'}</h1>
       {access.state === 'denied' ? <p>Dieses Konto darf Panda Pax nicht nutzen. Wende dich an Sandra.</p> : <Notice onRetry={() => { setAccess({ state: 'loading' }); check() }}>{access.message}</Notice>}
-      <button type="button" className="button secondary" onClick={() => signOut()}>Abmelden</button>
+      <button type="button" className="button quiet" onClick={() => signOut()}>Abmelden</button>
     </main>
   )
 }
@@ -143,6 +141,7 @@ updater.apply = () => { update(true) }
 function App() {
   const [user, setUser] = useState(storedUser)
   const [stale, setStale] = useState(false)
+  useEffect(() => { if (!user) paint('field') }, [user])
   useEffect(() => {
     updater.listener = setStale
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
