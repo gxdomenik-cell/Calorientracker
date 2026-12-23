@@ -43,6 +43,13 @@ Eine Kamera für alles. Einen Barcode liest das Handy selbst, sobald er im Bild 
 
 Beim Tippen sucht die App in zwei Listen gleichzeitig: 7.140 Lebensmittel ohne Marke aus dem Bundeslebensmittelschlüssel und 40.000 Markenprodukte, die in Deutschland verkauft werden. Tippfehler wie „Milca“ gleicht sie aus. „Weitere Marken suchen“ fragt zusätzlich direkt bei Open Food Facts nach.
 
+## So arbeiten die Rezepte
+
+- 48 Rezepte liegen in `src/data/recipes.ts`. Darin stehen nur Zutaten und Mengen, die Nährwerte kommen aus der Lebensmittelliste (BLS). Fehlt eine Zutat dort, fällt das Rezept weg, statt falsch zu rechnen.
+- Eigene Rezepte liegen in der Tabelle `kz_recipes`. Nur die Person, die sie angelegt hat, sieht sie.
+- Die Vorschläge (`src/lib/dishes.ts`) teilen die Kalorien, die vom Tag übrig sind, auf die offenen Mahlzeiten auf. Danach zählen Eiweiß, Ziel und Abwechslung: beim Abnehmen kommt Leichtes und Sättigendes zuerst, beim Zunehmen und Bulking Gehaltvolles, auch mit größerer Portion.
+- Eingetragen wird erst nach einem Blick auf die Seite „Prüfen“.
+
 ## Gut zu wissen
 
 - Die KI erkennt nur Lebensmittel und schätzt Mengen. Die Nährwerte kommen aus der Datenbank. Mengen immer prüfen, Öl und Nüsse besser wiegen.
