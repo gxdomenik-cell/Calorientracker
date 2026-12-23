@@ -1,5 +1,5 @@
 import { ArrowLeftRight, ChevronDown, Heart, MessageCircleQuestionMark, Minus, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
 import { FoodPicker } from '../components/FoodPicker.tsx'
 import { FoodPicture, Picture } from '../components/Picture.tsx'
@@ -107,7 +107,6 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
   const [sheet, setSheet] = useState<{ kind: 'pick'; replace?: string; query?: string } | { kind: 'item'; key: string } | { kind: 'when' | 'delete' | 'wrong' } | null>(null)
   const [fat, setFat] = useState<{ choice: number; key?: string } | null>(null)
   const [hint, setHint] = useState('')
-  const title = useRef<HTMLInputElement>(null)
   const { busy, error, setError, run } = useAction()
   const url = usePhotoUrl(draft.photo)
   const set = (patch: Partial<Draft>) => { setError(null); update((d) => ({ ...d, ...patch })) }
@@ -121,10 +120,9 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
   }
   const { items } = draft
   const swap = (next: Item) => {
-    // Heißt die Mahlzeit wie das Produkt, zieht der Name mit
-    const alone = items.length === 1
     setItems(items.map((i) => (i.key === next.key ? next : i)))
-    if (alone) { setRenamed(true); set({ name: next.name.slice(0, 120) }) }
+    // Besteht die neue Mahlzeit nur aus diesem Produkt, zieht der Name mit
+    if (items.length === 1 && !original) set({ name: defaultName([next]) })
   }
   const amountOf = (key: string) => (amount: number) => setItems(items.map((i) => (i.key === key ? { ...i, amount } : i)))
   const imageOf = (i: Item) => i.image ?? (i.source === 'product' && i.source_ref ? products.data?.find((p) => p.barcode === i.source_ref)?.image_url : null)
@@ -184,7 +182,7 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
         <button type="button" className="round-button" onClick={favorite} disabled={busy || problem !== null} aria-label="Als Favorit merken"><Heart size={22} strokeWidth={2.3} /></button>
       </PageHeader>
       <div className="editor-body">
-        <input ref={title} className="meal-name" value={draft.name} maxLength={120} aria-label="Name" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        <input className="meal-name" value={draft.name} maxLength={120} aria-label="Name" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
           onChange={(e) => { setRenamed(true); set({ name: e.target.value }) }} />
         <div className="meal-tools">
           <button type="button" className="pill" onClick={() => setSheet({ kind: 'when' })} aria-label={`${MEAL_NAMES[draft.meal]}, ${dayTitle(draft.day)} um ${draft.time} Uhr, ändern`}>
