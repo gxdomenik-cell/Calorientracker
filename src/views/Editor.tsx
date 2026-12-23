@@ -1,16 +1,18 @@
-import { ArrowLeftRight, Heart, Minus, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { useAction, useApp } from '../app.tsx'
-import { FoodIcon, ICON_NAMES, Tile } from '../components/FoodIcon.tsx'
+import { ArrowLeftRight, ChevronDown, Heart, MessageCircleQuestionMark, Minus, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAction, useApp, useData } from '../app.tsx'
 import { FoodPicker } from '../components/FoodPicker.tsx'
-import { Confirm, Field, Loading, Notice, NumberInput, PageHeader, Sheet } from '../components/ui.tsx'
-import { addFavorite, deleteGroup, loadFood, loadGroup, messageOf, saveMeal } from '../lib/api.ts'
-import { berlin } from '../lib/dates.ts'
-import { type Draft, getDraft, itemFromFood, setDraft } from '../lib/draft.ts'
-import { dec, grams, int, NA } from '../lib/format.ts'
+import { FoodPicture, Picture } from '../components/Picture.tsx'
+import { Confirm, Field, Loading, Notice, NumberInput, PageHeader, Segments, Sheet, useCount } from '../components/ui.tsx'
+import { addFavorite, deleteGroup, loadFood, loadGroup, loadProducts, messageOf, saveMeal } from '../lib/api.ts'
+import { berlin, dayTitle } from '../lib/dates.ts'
+import { type Draft, getDraft, itemFromFood, setAgain, setDraft, switchProduct } from '../lib/draft.ts'
+import { grams, int, NA } from '../lib/format.ts'
 import { defaultName, groupEntries, iconFor, looksWrong, per100Of, portion, total } from '../lib/nutrition.ts'
-import { go } from '../lib/router.ts'
-import { type Entry, ICONS, type Item, MEAL_NAMES, MEALS, type Source } from '../lib/types.ts'
+import { MEAL_PICTURES } from '../lib/pictures.ts'
+import { go, targetQuery } from '../lib/router.ts'
+import { type Entry, type Item, MEAL_NAMES, MEALS, type Source } from '../lib/types.ts'
+import { usePhotoUrl } from './Scan.tsx'
 
 const SOURCE_NAMES: Record<Source, string> = {
   bls: 'Datenbank (BLS)', product: 'Packungsangabe', ai_estimate: 'KI-Schätzung', manual: 'Eigene Angabe',
@@ -19,51 +21,95 @@ const SOURCE_NAMES: Record<Source, string> = {
 export const OIL_CODE = 'Q180000'
 const MAX_AMOUNT = 5000
 
-function ItemCard({ item, highlight, onChange, onReplace, onRemove }: {
-  item: Item; highlight: boolean; onChange: (amount: number) => void; onReplace: () => void; onRemove: () => void
-}) {
-  // Obergrenze des Reglers bleibt beim Ziehen stehen
-  const [top] = useState(() => Math.max(300, Math.ceil((Math.max(item.amount, item.range?.[1] ?? 0) * 2) / 100) * 100))
-  const { per100: p, amount, unit } = item
-  const kcal = portion(p.kcal, amount)
-  const step = (n: number) => onChange(Math.min(MAX_AMOUNT, Math.max(1, Math.round(amount + n))))
-  const macro = (name: string, v: number | null) => <span>{name} <b>{v === null ? NA : `${dec(portion(v, amount))} g`}</b></span>
+function Amount({ item, onChange }: { item: Item; onChange: (amount: number) => void }) {
+  const { amount, unit, name } = item
+  const step = unit === 'ml' ? 50 : amount <= 30 ? 5 : 10
+  const move = (dir: 1 | -1) => {
+    onChange(Math.min(MAX_AMOUNT, Math.max(1, (dir > 0 ? Math.floor(amount / step) + 1 : Math.ceil(amount / step) - 1) * step)))
+    navigator.vibrate?.(5)
+  }
   return (
-    <li className={`card item${highlight ? ' highlight' : ''}`} aria-label={item.name}>
-      {highlight && <p className="flag">Bitte Menge prüfen</p>}
-      <div className="item-head">
-        <span><strong>{item.name}</strong><small className={item.source === 'ai_estimate' ? 'estimate' : ''}>{SOURCE_NAMES[item.source]}{p.kcal !== null && ` · ${int(p.kcal)} kcal je 100 ${unit}`}</small></span>
-        <strong className="item-kcal">{kcal === null ? NA : `${int(kcal)} kcal`}</strong>
-      </div>
-      {p.kcal === null ? <p className="hint">Dazu gibt es keine Nährwerte. Bitte austauschen oder löschen.</p> : <>
-        <div className="amount">
-          <button type="button" className="step" onClick={() => step(-10)} aria-label="10 weniger"><Minus size={20} /></button>
-          <NumberInput label={`Menge ${item.name}`} value={amount || null} unit={unit} onChange={(n) => onChange(n === null ? 0 : Math.min(MAX_AMOUNT, n))} />
-          <button type="button" className="step" onClick={() => step(10)} aria-label="10 mehr"><Plus size={20} /></button>
-        </div>
-        <input type="range" min={1} max={top} value={Math.min(top, Math.max(1, amount))} aria-label={`Menge ${item.name} einstellen`} onChange={(e) => onChange(Number(e.target.value))}
-          style={{ '--fill': `${((Math.min(top, Math.max(1, amount)) - 1) / (top - 1)) * 100}%` } as React.CSSProperties} />
-        {item.range && item.range[0] < item.range[1] && <p className="muted">Geschätzt: {int(item.range[0])} bis {int(item.range[1])} {unit}</p>}
-        <p className="item-macros">{macro('Eiweiß', p.protein)}{macro('Kohlenh.', p.carbs)}{macro('Fett', p.fat)}</p>
-        {looksWrong(p) && <p className="hint">Werte bitte prüfen</p>}
-      </>}
-      <div className="item-actions">
-        <button type="button" onClick={onReplace}><ArrowLeftRight size={18} />Austauschen</button>
-        <button type="button" onClick={onRemove}><Trash2 size={18} />Löschen</button>
-      </div>
+    <div className="amount">
+      <button type="button" onClick={() => move(-1)} aria-label={`${name}: weniger`}><Minus size={18} strokeWidth={2.6} /></button>
+      <NumberInput label={`Menge ${name}`} value={amount || null} unit={unit} onChange={(n) => onChange(n === null ? 0 : Math.min(MAX_AMOUNT, n))} />
+      <button type="button" onClick={() => move(1)} aria-label={`${name}: mehr`}><Plus size={18} strokeWidth={2.6} /></button>
+    </div>
+  )
+}
+
+/** Kacheln mit den möglichen Sorten eines Produkts. */
+function Kinds({ item, onPick, onOther }: { item: Item; onPick: (i: Item) => void; onOther: () => void }) {
+  return (
+    <div className="kinds" role="group" aria-label="Sorte">
+      {item.choices!.map((p) => (
+        <button key={p.barcode} type="button" aria-pressed={p.barcode === item.source_ref} onClick={() => onPick(switchProduct(item, p))}>
+          <FoodPicture name={p.name} icon="drink" src={p.image} size={72} />
+          <strong>{p.name}</strong><small>{int(p.kcal ?? 0)} kcal je 100 {p.base_unit}</small>
+        </button>
+      ))}
+      <button type="button" className="other" onClick={onOther}><Picture name="plate" size={72} /><strong>Etwas anderes</strong></button>
+    </div>
+  )
+}
+
+function ItemRow({ item, image, check, onChange, onOpen, onSwitch, onReplace }: {
+  item: Item; image?: string | null; check: boolean; onChange: (amount: number) => void; onOpen: () => void; onSwitch: (i: Item) => void; onReplace: () => void
+}) {
+  const { per100: p, amount } = item
+  const kcal = portion(p.kcal, amount)
+  const flags = [item.source === 'ai_estimate' && 'KI-Schätzung', check && 'Menge prüfen', looksWrong(p) && 'Werte prüfen'].filter(Boolean)
+  return (
+    <li className="item" aria-label={item.name}>
+      <button type="button" className="item-open" onClick={onOpen} aria-label={`${item.name}, Einzelheiten`}>
+        <FoodPicture name={item.name} icon={item.unit === 'ml' ? 'drink' : iconFor([item])} src={image} size={54} />
+        <strong>{item.name}</strong>
+        <span>{kcal === null ? NA : <>{int(kcal)}<small> kcal</small></>}</span>
+      </button>
+      {p.kcal === null ? <button type="button" className="button compact" onClick={onReplace}><ArrowLeftRight size={18} />Austauschen</button>
+        : <div className="item-foot"><Amount item={item} onChange={onChange} />{flags.length > 0 && <small className="flag">{flags.join(', ')}</small>}</div>}
+      {item.choices && item.choices.length > 1 && !item.sure && <><h3>Welche Sorte ist es?</h3><Kinds item={item} onPick={onSwitch} onOther={onReplace} /></>}
     </li>
+  )
+}
+
+function ItemSheet({ item, image, onChange, onSwitch, onReplace, onRemove, onClose }: {
+  item: Item; image?: string | null; onChange: (amount: number) => void; onSwitch: (i: Item) => void; onReplace: () => void; onRemove: () => void; onClose: () => void
+}) {
+  const [whole] = useState(item.amount)
+  const { per100: p, amount, unit, range } = item
+  const values = [['Kalorien', p.kcal, 'kcal'], ['Eiweiß', p.protein, 'g'], ['Kohlenhydrate', p.carbs, 'g'], ['Fett', p.fat, 'g'], ['Zucker', p.sugar, 'g'], ['Salz', p.salt, 'g']] as const
+  const size = [['half', whole / 2], ['whole', whole], ['double', whole * 2]] as const
+  return (
+    <Sheet title={item.name} onClose={onClose}>
+      <div className="unknown"><FoodPicture name={item.name} src={image} size={112} />
+        <ul className="value-list">{values.map(([n, v, u]) => {
+          const part = portion(v, amount)
+          return <li key={n}><span>{n}</span><b>{part === null ? NA : u === 'kcal' ? `${int(part)} kcal` : grams(total([part]), 1)}</b></li>
+        })}</ul>
+      </div>
+      {whole > 1 && whole * 2 <= MAX_AMOUNT && <Segments label="Portion" value={size.find(([, n]) => Math.round(n) === amount)?.[0] ?? ('' as 'half')} options={[['half', 'Halb'], ['whole', 'Ganz'], ['double', 'Doppelt']]}
+        onChange={(v) => onChange(Math.max(1, Math.round(size.find(([k]) => k === v)![1])))} />}
+      <p className="source">{SOURCE_NAMES[item.source]}{range && range[0] < range[1] && `, geschätzt ${int(range[0])} bis ${int(range[1])} ${unit}`}</p>
+      {item.choices && item.choices.length > 1 && <Kinds item={item} onPick={onSwitch} onOther={onReplace} />}
+      <div className="pair">
+        <button type="button" className="button quiet" onClick={onReplace}><ArrowLeftRight size={19} />Austauschen</button>
+        <button type="button" className="button quiet" onClick={onRemove}><Trash2 size={19} />Löschen</button>
+      </div>
+    </Sheet>
   )
 }
 
 export function Editor({ initial, original }: { initial: Draft; original?: Entry[] }) {
   const { user, changed, toast } = useApp()
+  const products = useData('products', loadProducts)
   const [draft, update] = useState(initial)
   const [renamed, setRenamed] = useState(Boolean(original || initial.photo || initial.name !== defaultName(initial.items)))
-  const [picking, setPicking] = useState<{ replace?: string; query?: string } | null>(null)
-  const [choosingIcon, setChoosingIcon] = useState(false)
-  const [asking, setAsking] = useState(false)
+  const [sheet, setSheet] = useState<{ kind: 'pick'; replace?: string; query?: string } | { kind: 'item'; key: string } | { kind: 'when' | 'delete' | 'wrong' } | null>(null)
   const [fat, setFat] = useState<{ choice: number; key?: string } | null>(null)
+  const [hint, setHint] = useState('')
+  const title = useRef<HTMLInputElement>(null)
   const { busy, error, setError, run } = useAction()
+  const url = usePhotoUrl(draft.photo)
   const set = (patch: Partial<Draft>) => { setError(null); update((d) => ({ ...d, ...patch })) }
 
   // Entwurf überlebt den Wechsel zu einer anderen Ansicht
@@ -74,30 +120,40 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     set({ items, ...(renamed || items.length === 0 ? {} : { name: defaultName(items) }), ...(plate || items.length === 0 ? {} : { icon: iconFor(items) }) })
   }
   const { items } = draft
+  const swap = (next: Item) => {
+    // Heißt die Mahlzeit wie das Produkt, zieht der Name mit
+    const alone = items.length === 1
+    setItems(items.map((i) => (i.key === next.key ? next : i)))
+    if (alone) { setRenamed(true); set({ name: next.name.slice(0, 120) }) }
+  }
+  const amountOf = (key: string) => (amount: number) => setItems(items.map((i) => (i.key === key ? { ...i, amount } : i)))
+  const imageOf = (i: Item) => i.image ?? (i.source === 'product' && i.source_ref ? products.data?.find((p) => p.barcode === i.source_ref)?.image_url : null)
   const sum = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => total(items.map((i) => portion(i.per100[k], i.amount)))
+  const kcal = useCount(sum('kcal').value)
   const top = useMemo(() => {
     if (!initial.photo || items.length < 2) return null
     return items.reduce((a, b) => ((portion(b.per100.kcal, b.amount) ?? 0) > (portion(a.per100.kcal, a.amount) ?? 0) ? b : a)).key
   }, [items, initial.photo])
 
-  const problem = items.length === 0 ? 'Bitte füge mindestens ein Lebensmittel hinzu.'
-    : items.some((i) => i.per100.kcal === null) ? 'Bei einem Lebensmittel fehlen die Nährwerte. Bitte austauschen oder löschen.'
-    : items.some((i) => !(i.amount > 0)) ? 'Bitte trage bei jedem Lebensmittel eine Menge ein.'
+  const problem = items.length === 0 ? 'Bitte füge etwas hinzu.'
+    : items.some((i) => i.per100.kcal === null) ? 'Bei einem Lebensmittel fehlen die Werte.'
+    : items.some((i) => !(i.amount > 0)) ? 'Bitte trage überall eine Menge ein.'
     : !draft.day || !draft.time ? 'Bitte wähle Datum und Uhrzeit.' : null
+  const home = () => go(draft.day === berlin().day ? '/heute' : `/heute?tag=${draft.day}`, true)
 
   const save = () => run(async () => {
     await saveMeal(user, draft, original)
     setDraft(null)
     changed()
-    toast(original ? 'Änderungen gespeichert' : 'Gespeichert')
-    go(`/tagebuch${draft.day === berlin().day ? '' : `?tag=${draft.day}`}`, true)
+    toast('Gespeichert')
+    home()
   })
   const remove = () => run(async () => {
-    setAsking(false)
+    setSheet(null)
     await deleteGroup(draft.groupId!)
     changed()
     toast('Gelöscht')
-    go(`/tagebuch${draft.day === berlin().day ? '' : `?tag=${draft.day}`}`, true)
+    home()
   })
   const favorite = () => run(async () => {
     await addFavorite((draft.name.trim() || defaultName(items)).slice(0, 120), items.map(({ name, amount, unit, per100, source, source_ref }) => (
@@ -118,70 +174,87 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     setItems([...rest, item])
     setFat({ choice, key: item.key })
   })
+  const open = sheet?.kind === 'item' ? items.find((i) => i.key === sheet.key) : undefined
+  const replace = (i: Item) => setSheet({ kind: 'pick', replace: i.key, query: i.source === 'ai_estimate' || i.choices ? i.name : '' })
 
   return (
-    <main className="page sub-page has-action">
-      <PageHeader title={original ? 'Mahlzeit' : initial.photo ? 'Bitte prüfen' : 'Hinzufügen'}>
-        <button type="button" className="round-button" onClick={favorite} disabled={busy || problem !== null} aria-label="Als Favorit merken"><Heart size={22} /></button>
+    <main className={`page sub editor${url ? ' with-photo' : ''}`}>
+      {url && <img className="meal-photo" src={url} alt="Dein Foto" />}
+      <PageHeader title={original ? 'Mahlzeit' : 'Prüfen'}>
+        <button type="button" className="round-button" onClick={favorite} disabled={busy || problem !== null} aria-label="Als Favorit merken"><Heart size={22} strokeWidth={2.3} /></button>
       </PageHeader>
+      <div className="editor-body">
+        <input ref={title} className="meal-name" value={draft.name} maxLength={120} aria-label="Name" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+          onChange={(e) => { setRenamed(true); set({ name: e.target.value }) }} />
+        <div className="meal-tools">
+          <button type="button" className="pill" onClick={() => setSheet({ kind: 'when' })} aria-label={`${MEAL_NAMES[draft.meal]}, ${dayTitle(draft.day)} um ${draft.time} Uhr, ändern`}>
+            <Picture name={MEAL_PICTURES[draft.meal]} size={24} />{MEAL_NAMES[draft.meal]}, {draft.day === berlin().day ? draft.time : dayTitle(draft.day)}<ChevronDown size={18} strokeWidth={2.4} />
+          </button>
+          {draft.photo && <button type="button" className="pill" onClick={() => setSheet({ kind: 'wrong' })}><MessageCircleQuestionMark size={19} />Stimmt nicht?</button>}
+        </div>
 
-      <section className="card meal-meta">
-        <div className="name-row">
-          <button type="button" className="tile-button" onClick={() => setChoosingIcon(true)} aria-label={`Symbol ändern, jetzt ${ICON_NAMES[draft.icon]}`}><Tile icon={draft.icon} size={32} /></button>
-          <Field label="Name"><input value={draft.name} maxLength={120} onChange={(e) => { setRenamed(true); set({ name: e.target.value }) }} /></Field>
+        <ul className="sum" aria-label="Summe">
+          <li><strong>{int(kcal)}</strong><span>kcal</span></li>
+          <li><strong>{grams(sum('protein'))}</strong><span>Eiweiß</span></li>
+          <li><strong>{grams(sum('carbs'))}</strong><span>Kohlenh.</span></li>
+          <li><strong>{grams(sum('fat'))}</strong><span>Fett</span></li>
+        </ul>
+
+        {draft.fatQuestion && <section className="fat-question">
+          <p>{draft.fatQuestion}</p>
+          <div className="choices" role="group" aria-label="Zugesetztes Fett">
+            {([[0, 'Nein'], [5, '1 TL'], [10, '1 EL'], [20, '2 EL']] as const).map(([g, label]) => (
+              <button key={g} type="button" disabled={busy} aria-pressed={fat?.choice === g} onClick={() => chooseFat(g)}>{label}</button>
+            ))}
+          </div>
+        </section>}
+
+        <ul className="items">
+          {items.map((item) => (
+            <ItemRow key={item.key} item={item} image={imageOf(item)} check={item.key === top} onChange={amountOf(item.key)} onSwitch={swap}
+              onOpen={() => setSheet({ kind: 'item', key: item.key })} onReplace={() => replace(item)} />
+          ))}
+        </ul>
+        <button type="button" className="button quiet" onClick={() => setSheet({ kind: 'pick' })}><Plus size={21} strokeWidth={2.4} />Zutat</button>
+        {original && <button type="button" className="button quiet" onClick={() => setSheet({ kind: 'delete' })}><Trash2 size={19} />Löschen</button>}
+      </div>
+
+      <div className="action-bar">
+        {(error || (problem && items.length > 0)) && <p className="error" role="alert">{error ?? problem}</p>}
+        <button type="button" className="button" disabled={busy || problem !== null} onClick={save}>{busy ? 'Moment …' : original ? 'Speichern' : 'Ins Tagebuch'}</button>
+      </div>
+
+      {sheet?.kind === 'pick' && <Sheet title={sheet.replace ? 'Austauschen' : 'Zutat'} onClose={() => setSheet(null)}>
+        <FoodPicker start={sheet.query} onPick={(picked) => {
+          const old = items.find((i) => i.key === sheet.replace)
+          if (old) swap({ ...picked, key: old.key, id: old.id, amount: old.amount || picked.amount, range: old.range })
+          else setItems([...items, picked])
+          setSheet(null)
+        }} />
+      </Sheet>}
+      {open && <ItemSheet item={open} image={imageOf(open)} onClose={() => setSheet(null)} onChange={amountOf(open.key)} onSwitch={swap} onReplace={() => replace(open)}
+        onRemove={() => { setItems(items.filter((i) => i.key !== open.key)); setSheet(null) }} />}
+      {sheet?.kind === 'when' && <Sheet title="Wann?" onClose={() => setSheet(null)}>
+        <div className="meal-choice" role="group" aria-label="Mahlzeit">
+          {MEALS.map((m) => <button key={m} type="button" aria-pressed={draft.meal === m} onClick={() => set({ meal: m })}><Picture name={MEAL_PICTURES[m]} size={52} /><span>{MEAL_NAMES[m]}</span></button>)}
         </div>
-        <div className="chips" role="group" aria-label="Mahlzeit">
-          {MEALS.map((m) => <button key={m} type="button" aria-pressed={draft.meal === m} onClick={() => set({ meal: m })}>{MEAL_NAMES[m]}</button>)}
-        </div>
-        <div className="two">
+        <div className="pair">
           <Field label="Tag"><input type="date" value={draft.day} onChange={(e) => set({ day: e.target.value })} /></Field>
           <Field label="Uhrzeit"><input type="time" value={draft.time} onChange={(e) => set({ time: e.target.value })} /></Field>
         </div>
-      </section>
-
-      {draft.fatQuestion && <section className="card fat-question">
-        <p><strong>{draft.fatQuestion}</strong></p>
-        <div className="chips" role="group" aria-label="Zugesetztes Fett">
-          {[[0, 'Nein'], [5, '1 TL (5 g)'], [10, '1 EL (10 g)']].map(([g, label]) => (
-            <button key={g} type="button" disabled={busy} aria-pressed={fat?.choice === g} onClick={() => chooseFat(g as number)}>{label}</button>
-          ))}
-        </div>
-      </section>}
-
-      <ul className="items">
-        {items.map((item) => (
-          <ItemCard key={item.key} item={item} highlight={item.key === top}
-            onChange={(amount) => setItems(items.map((i) => (i.key === item.key ? { ...i, amount } : i)))}
-            onReplace={() => setPicking({ replace: item.key, query: item.source === 'ai_estimate' ? item.name : '' })}
-            onRemove={() => setItems(items.filter((i) => i.key !== item.key))} />
-        ))}
-      </ul>
-      <button type="button" className="add-meal" onClick={() => setPicking({})}><Plus size={24} /><span>Zutat hinzufügen</span></button>
-      {original && <button type="button" className="button secondary" onClick={() => setAsking(true)}><Trash2 size={19} />Mahlzeit löschen</button>}
-
-      <div className="action-bar">
-        <div className="action-sum" aria-live="polite">
-          <strong>{int(sum('kcal').value)} kcal</strong>
-          <small>E {grams(sum('protein'))} · K {grams(sum('carbs'))} · F {grams(sum('fat'))}</small>
-        </div>
-        <button type="button" className="button" disabled={busy || problem !== null} onClick={save}>{busy ? 'Moment …' : 'Speichern'}</button>
-        {(error || (problem && items.length > 0)) && <p className="error" role="alert">{error ?? problem}</p>}
-      </div>
-
-      {picking && <Sheet title={picking.replace ? 'Austauschen' : 'Zutat hinzufügen'} onClose={() => setPicking(null)}>
-        <FoodPicker start={picking.query} onPick={(picked) => {
-          setItems(picking.replace
-            ? items.map((i) => (i.key === picking.replace ? { ...picked, key: i.key, id: i.id, amount: i.amount || picked.amount, range: i.range } : i))
-            : [...items, picked])
-          setPicking(null)
-        }} />
+        <button type="button" className="button" onClick={() => setSheet(null)}>Fertig</button>
       </Sheet>}
-      {choosingIcon && <Sheet title="Symbol wählen" onClose={() => setChoosingIcon(false)}>
-        <div className="icon-grid">
-          {ICONS.map((i) => <button key={i} type="button" aria-pressed={draft.icon === i} onClick={() => { set({ icon: i }); setChoosingIcon(false) }}><FoodIcon icon={i} size={30} /><small>{ICON_NAMES[i]}</small></button>)}
-        </div>
+      {sheet?.kind === 'wrong' && draft.photo && <Sheet title="Was ist es?" onClose={() => setSheet(null)}>
+        <form className="form" onSubmit={(e) => {
+          e.preventDefault()
+          setAgain({ photo: draft.photo!, hint: hint.trim() })
+          go(`/scan${targetQuery({ day: draft.day, meal: draft.meal })}`, true)
+        }}>
+          <input value={hint} maxLength={300} autoFocus aria-label="Hinweis zum Foto" placeholder="Monster Pacific Punch, 500 ml" onChange={(e) => setHint(e.target.value)} />
+          <button type="submit" className="button" disabled={!hint.trim()}>Foto neu auswerten</button>
+        </form>
       </Sheet>}
-      {asking && <Confirm title="Mahlzeit löschen?" text={`„${draft.name}“ wird aus deinem Tagebuch entfernt.`} action="Löschen" onConfirm={remove} onClose={() => setAsking(false)} />}
+      {sheet?.kind === 'delete' && <Confirm title="Mahlzeit löschen?" text={`„${draft.name}“ wird aus deinem Tagebuch entfernt.`} action="Löschen" onConfirm={remove} onClose={() => setSheet(null)} />}
     </main>
   )
 }
@@ -208,10 +281,10 @@ export function EditMeal({ id }: { id: string }) {
       items: entries.map((e) => ({ key: e.id, id: e.id, name: e.name, amount: e.amount, unit: e.unit, per100: per100Of(e), source: e.source, source_ref: e.source_ref })),
     }} />
   }
-  if (!entries && !error) return <main className="page sub-page"><PageHeader title="Mahlzeit" /><Loading text="Wird geladen …" /></main>
   return (
-    <main className="page sub-page"><PageHeader title="Mahlzeit" />
-      {error ? <Notice onRetry={load}>{error}</Notice> : <p className="empty">Diese Mahlzeit gibt es nicht mehr.</p>}
+    <main className="page sub">
+      <PageHeader title="Mahlzeit" />
+      {entries ? <p className="empty">Diese Mahlzeit gibt es nicht mehr.</p> : error ? <Notice onRetry={load}>{error}</Notice> : <Loading text="Lädt …" />}
     </main>
   )
 }
