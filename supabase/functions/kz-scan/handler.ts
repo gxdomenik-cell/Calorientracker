@@ -29,7 +29,10 @@ async function findPacked(pack: NonNullable<VisionItem['pack']>, own: Product[],
   const contact = deps.env('KZ_CONTACT')
   let found = own
   let ranked = rankProducts(pack, own)
-  if (ranked.sure || !contact) return ranked
+  if (ranked.sure) return ranked
+  // Eine andere Sorte derselben Marke aus dem eigenen Bestand allein wäre irreführend
+  ranked = { list: [], sure: false }
+  if (!contact) return ranked
   let failed = 0
   for (const query of searchTexts(pack)) {
     try {

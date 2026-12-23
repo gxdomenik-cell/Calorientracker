@@ -71,7 +71,7 @@ describe('kz-scan', () => {
 
   it('kommt auch zurecht, wenn die Produktsuche ausfällt', async () => {
     const get = vi.fn(async (url: string) => (url.includes('groq') ? answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [can], hidden_fat_question: null }) : new Response('', { status: 503 })))
-    const { call, env } = setup([], { fetch: get as unknown as typeof fetch, own: async () => { throw new Error('db') }, candidates: async () => [] })
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch, own: async () => [mine('5060337500401', 'Monster Ultra White', 2)], candidates: async () => [] })
     env.KZ_CONTACT = 'test@example.com'
     const { status, body } = await call()
     expect(status).toBe(200)
