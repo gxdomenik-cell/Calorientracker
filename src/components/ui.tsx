@@ -28,15 +28,52 @@ export function PageHeader({ title, fallback, children }: { title: string; fallb
   )
 }
 
+const JOINTS = Array.from({ length: 10 }, (_, i) => i * 36)
 /** Bambusstange als Tagesbalken. Von links wird abgebissen, rechts bleibt übrig, was man noch essen kann. */
 export function Cane({ left, label }: { left: number; label: string }) {
   const share = Math.min(1, Math.max(0, left))
+  const id = useId()
   return (
-    <div className="cane" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((1 - share) * 100)}>
-      <span className="cane-ghost" />
-      {share > 0.005 && <span className={`cane-rest${share < 1 ? ' bitten' : ''}`} style={{ '--left': share } as React.CSSProperties}><i /></span>}
-    </div>
+    <svg className="cane" viewBox="0 0 360 46" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((1 - share) * 100)}>
+      <defs>
+        <linearGradient id={`${id}a`} x2="0" y2="1"><stop stopColor="#9CC95C" /><stop offset=".45" stopColor="#6FA53A" /><stop offset="1" stopColor="#4C7F27" /></linearGradient>
+        <mask id={`${id}b`} maskUnits="userSpaceOnUse" x="-20" y="-30" width="420" height="90">
+          {/* Bissspuren an der linken Kante */}
+          <g className="bite" style={{ transform: `translateX(${(1 - share) * 360}px)` }}>
+            <rect x={share < 1 ? 0 : -20} y="-30" width="420" height="90" fill="#fff" />
+            {share < 1 && <><circle cx="0" cy="13" r="8" /><circle cx="1" cy="26" r="7" /><circle cx="-1" cy="37" r="7" /></>}
+          </g>
+        </mask>
+      </defs>
+      <g className="cane-ghost">{JOINTS.map((x) => <rect key={x} x={x + 1.5} y="11" width="33" height="26" rx="5" />)}</g>
+      {share > 0.005 && <g mask={`url(#${id}b)`}>
+        {JOINTS.map((x) => <rect key={x} x={x + 1.5} y="11" width="33" height="26" rx="5" fill={`url(#${id}a)`} />)}
+        {JOINTS.slice(1).map((x) => <rect key={x} x={x - 3} y="8" width="6" height="32" rx="3" fill="#3F6E1E" />)}
+        <path d="M324 9c4-14 16-20 32-19-3 13-14 21-32 19Zm-3 0c-7-9-18-12-31-8 5 9 17 13 31 8Z" fill="#4C7F27" />
+      </g>}
+    </svg>
   )
+}
+
+/** Zählt sanft zur neuen Zahl. */
+export function useCount(value: number): number {
+  const [shown, setShown] = useState(value)
+  const from = useRef(value)
+  useEffect(() => {
+    const start = from.current
+    if (start === value || matchMedia('(prefers-reduced-motion: reduce)').matches) { from.current = value; setShown(value); return }
+    let frame = 0
+    const begin = performance.now()
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - begin) / 450))
+      from.current = t < 1 ? start + (value - start) * (1 - (1 - t) ** 3) : value
+      setShown(from.current)
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value])
+  return shown
 }
 
 /** Auswahl nebeneinander mit gleitender Markierung. */

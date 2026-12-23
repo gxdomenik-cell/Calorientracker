@@ -37,6 +37,13 @@ export const bmi = (kg: number, cm: number) => kg / (cm / 100) ** 2
 const kgAt = (value: number, cm: number) => value * (cm / 100) ** 2
 export const minHealthy = (cm: number) => Math.ceil(kgAt(18.5, cm) * 2) / 2
 
+/** Eiweiß nach Gewicht, bei hohem Gewicht nach dem Normalbereich, höchstens 35 % der Kalorien. Fett 30 %, der Rest Kohlenhydrate. */
+export function macros(kcal: number, { goal_type, weight_kg: kg, height_cm: cm }: FullBody) {
+  const protein = Math.round(Math.min(Math.min(kg, kgAt(27, cm)) * (goal_type === 'maintain' ? 1.4 : 1.8), (kcal * 0.35) / 4))
+  const fat = Math.round((kcal * 0.3) / 9)
+  return { protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)) }
+}
+
 export function plan(body: FullBody, year: number): Plan {
   const { sex, height_cm: cm, weight_kg: kg, goal_type: goal } = body
   const basal = 10 * kg + 6.25 * cm - 5 * (year - body.birth_year) + SEX[sex]
@@ -50,13 +57,8 @@ export function plan(body: FullBody, year: number): Plan {
   const limited = goal === 'lose' && raw < least - 5
   const pace = limited ? Math.max(0, ((need - kcal) * 7) / KCAL_PER_KG) : wanted
 
-  // Eiweiß nach Gewicht, bei hohem Gewicht nach dem Normalbereich gerechnet, höchstens 35 % der Kalorien
-  const base = Math.min(kg, kgAt(27, cm))
-  const protein = Math.round(Math.min(base * (goal === 'maintain' ? 1.4 : 1.8), (kcal * 0.35) / 4))
-  const fat = Math.round((kcal * 0.3) / 9)
-  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4))
   const distance = body.target_kg === null || goal === 'maintain' ? 0 : (body.target_kg - kg) * direction
-  return { kcal, protein, carbs, fat, basal: Math.round(basal), need: Math.round(need), pace, limited, weeks: distance > 0 && pace > 0.01 ? Math.ceil(distance / pace) : null }
+  return { kcal, ...macros(kcal, body), basal: Math.round(basal), need: Math.round(need), pace, limited, weeks: distance > 0 && pace > 0.01 ? Math.ceil(distance / pace) : null }
 }
 
 export function isFull(b: Body): b is FullBody {
