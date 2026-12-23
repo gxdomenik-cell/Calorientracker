@@ -22,6 +22,7 @@ import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
 const TABS = ['/heute', '/verlauf', '/profil']
+const PAGES = ['/ziele', '/start', '/scan', '/suche', '/mahlzeit']
 /** Farbe hinter der Statusleiste des Handys. */
 const COLORS = { field: '#C5DD95', paper: '#FFFFFF', scan: '#10160B' }
 function paint(color: keyof typeof COLORS) {
@@ -76,8 +77,8 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
 
   const target = targetOf(params)
   // Beim ersten Mal nach dem Ziel fragen. undefined heißt: noch nicht frisch vom Server geladen.
-  const asking = settings.goal_type === null && !later && (path === '/heute' || path === '/tagebuch')
-  const tab = asking ? null : path === '/tagebuch' ? '/heute' : TABS.find((t) => t === path) ?? null
+  const asking = settings.goal_type === null && !later && path === '/heute'
+  const tab = asking || PAGES.includes(path) || path.startsWith('/eintrag/') ? null : TABS.find((t) => t === path) ?? '/heute'
   useEffect(() => paint(path === '/scan' ? 'scan' : tab ? 'field' : 'paper'), [path, tab])
 
   const screen = () => {

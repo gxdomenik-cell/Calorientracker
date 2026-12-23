@@ -118,7 +118,7 @@ export function Confirm({ title, text, action, onConfirm, onClose, busy }: {
     <Sheet title={title} onClose={onClose}>
       <p>{text}</p>
       <button type="button" className="button" onClick={onConfirm} disabled={busy}>{action}</button>
-      <button type="button" className="button secondary" onClick={onClose}>Abbrechen</button>
+      <button type="button" className="button quiet" onClick={onClose}>Abbrechen</button>
     </Sheet>
   )
 }
