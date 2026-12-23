@@ -30,6 +30,12 @@ export default {
         if (error) throw new Error('products')
         return data.map((p: Record<string, unknown>) => ({ ...p, size: null, prepared: false, own: true }))
       },
+      catalog: async (query) => {
+        const { data, error } = await admin.rpc('kz_search_catalog', { q: query, max_rows: 25 })
+          .select('barcode,name,brand,base_unit,serving,size,image,tags,kcal,protein,carbs,fat,sugar,fiber,sat_fat,salt')
+        if (error) throw new Error('catalog')
+        return data.map((p: Record<string, unknown>) => ({ ...p, prepared: false }))
+      },
     })
   })),
 }

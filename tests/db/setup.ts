@@ -3,11 +3,12 @@ import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseFoods } from '../../supabase/functions/kz-import-foods/parse.ts'
+import { parseProducts } from '../../supabase/functions/kz-import-products/parse.ts'
 
 const root = join(import.meta.dirname, '../..')
 
 /** Lokale Kopie der Datenbank: Supabase-Rollen nachgebildet, danach alle echten Migrationen. */
-export async function createDb(options: { foods?: boolean } = {}) {
+export async function createDb(options: { foods?: boolean; products?: boolean } = {}) {
   const db = new PGlite({ extensions: { pg_trgm } })
   await db.exec(`
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
@@ -25,6 +26,12 @@ export async function createDb(options: { foods?: boolean } = {}) {
       `insert into public.kz_foods select * from jsonb_populate_recordset(null::public.kz_foods, $1::jsonb)`,
       [JSON.stringify(foods)],
     )
+  }
+  if (options.products) {
+    const wanted = /milka|milch|haribo|nutella|cola|skyr|brot|k-classic|m&m/i
+    const products = parseProducts(readFileSync(join(root, 'data/products.tsv'), 'utf8')).filter((p, i) => i % 40 === 0 || wanted.test(`${p.name} ${p.brand}`))
+    const keys = Object.keys(products[0]).join(', ')
+    await db.query(`insert into public.kz_catalog (${keys}) select ${keys} from jsonb_populate_recordset(null::public.kz_catalog, $1::jsonb)`, [JSON.stringify(products)])
   }
   return db
 }

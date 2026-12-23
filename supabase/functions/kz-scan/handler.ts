@@ -13,6 +13,8 @@ export interface ScanDeps {
   candidates: (terms: string[]) => Promise<Food[]>
   /** Produkte, die die Person schon einmal erfasst hat. */
   own: () => Promise<Product[]>
+  /** Bekannte Markenprodukte aus der eigenen Datenbank. */
+  catalog: (query: string) => Promise<Product[]>
   fetch: typeof fetch
   timeoutMs?: number
 }
@@ -25,27 +27,34 @@ function checkImage(image: unknown): 'ok' | 'type' | 'size' {
   return (image.length * 3) / 4 > MAX_BYTES ? 'size' : 'ok'
 }
 
-/** Sucht ein verpacktes Produkt, erst im eigenen Bestand, dann in der Produktdatenbank, dort genau und dann gröber. */
+/** Sucht ein verpacktes Produkt: im eigenen Bestand, in der Markenliste, dann bei Open Food Facts, dort genau und dann gröber. */
 async function findPacked(pack: NonNullable<VisionItem['pack']>, own: Product[], deps: ScanDeps): Promise<{ list: Product[]; sure: boolean }> {
   const contact = deps.env('KZ_CONTACT')
+  // Bei Getränken fehlt in der Datenbank oft die Einheit
+  const rank = (list: Product[]) => {
+    const ranked = rankProducts(pack, list)
+    return pack.unit === 'ml' ? { ...ranked, list: ranked.list.map((p) => ({ ...p, base_unit: 'ml' as const })) } : ranked
+  }
   let found = own
   let ranked = rankProducts(pack, own)
   if (ranked.sure) return ranked
+  const queries = searchTexts(pack)
+  const add = (list: Product[]) => { found = [...found, ...list.filter((p) => !found.some((f) => f.barcode === p.barcode))] }
+  const listed = queries.length ? await deps.catalog(queries[0]).catch(() => []) : []
+  add(listed)
   // Eine andere Sorte derselben Marke aus dem eigenen Bestand allein wäre irreführend
-  ranked = { list: [], sure: false }
-  if (!contact) return ranked
+  ranked = listed.length ? rank(found) : { list: [], sure: false }
+  if (!contact || ranked.sure) return ranked
   let failed = 0
-  for (const query of searchTexts(pack)) {
+  for (const query of queries) {
     try {
-      found = [...found, ...(await searchProducts(deps.fetch, contact, query)).filter((p) => !found.some((f) => f.barcode === p.barcode))]
+      add(await searchProducts(deps.fetch, contact, query))
     } catch {
       // Suche überlastet: noch einmal gröber versuchen, dann mit dem arbeiten, was da ist
       if (++failed > 1) break
       continue
     }
-    ranked = rankProducts(pack, found)
-    // Bei Getränken fehlt in der Datenbank oft die Einheit
-    if (pack.unit === 'ml') ranked.list = ranked.list.map((p) => ({ ...p, base_unit: 'ml' as const }))
+    ranked = rank(found)
     if (ranked.sure || ranked.list.length >= 5) break
   }
   return ranked
@@ -83,7 +92,7 @@ async function withFoods(meal: VisionMeal, cfg: AiConfig, deps: ScanDeps, typed 
       return {
         ...rest, grams: amount, grams_min: amount, grams_max: amount, unit: p.base_unit, source: 'product', source_ref: p.barcode,
         food_name: p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.name} (${p.brand})` : p.name,
-        per100: { kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt }, sure: found.sure, products: found.list,
+        per100: { kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt }, sure: found.sure, products: found.list.map(({ tags: _tags, ...rest }) => rest),
       }
     }
     const unit = pack?.unit ?? 'g'

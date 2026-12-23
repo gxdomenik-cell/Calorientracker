@@ -21,6 +21,7 @@ function setup(replies: (Response | Error)[], extra: Partial<ScanDeps> = {}) {
     release: vi.fn(async () => {}),
     candidates: vi.fn(async () => [RICE]),
     own: vi.fn(async () => [] as Product[]),
+    catalog: vi.fn(async (_q: string) => [] as Product[]),
     fetch: vi.fn(async () => {
       const next = replies.shift()
       if (!next) throw new Error('unerwarteter Aufruf')
@@ -67,6 +68,29 @@ describe('kz-scan', () => {
     expect(body.items[0]).toMatchObject({ source: 'product', source_ref: '5056784902301', sure: true, per100: { kcal: 30 } })
     expect(body.items[0].products[0].own).toBe(true)
     expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  const listed = (barcode: string, name: string, kcal: number, extra: Partial<Product> = {}): Product => ({ ...mine(barcode, name, kcal), own: undefined, size: 500, tags: 'energydrink', ...extra })
+  it('nimmt eine eindeutige Sorte aus der Markenliste, ohne Open Food Facts zu fragen', async () => {
+    const get = vi.fn(async () => answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [can], hidden_fat_question: null }))
+    const catalog = vi.fn(async (_q: string) => [listed('5056784902301', 'Monster Rio Punch', 30, { base_unit: 'g' }), listed('5060337500401', 'Monster Ultra White', 2)])
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch, catalog })
+    env.KZ_CONTACT = 'test@example.com'
+    const { body } = await call()
+    expect(catalog.mock.calls[0][0]).toContain('rio punch')
+    expect(body.items[0]).toMatchObject({ source: 'product', source_ref: '5056784902301', unit: 'ml', sure: true, per100: { kcal: 30 } })
+    expect(body.items[0].products[0]).not.toHaveProperty('tags')
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+  it('zeigt bei „Milka Schokolade“ die Sorten zur Wahl, auch wenn Open Food Facts ausfällt', async () => {
+    const bar = { ...can, name: 'Milka Schokolade', search_terms: ['Milchschokolade'], grams: 100, grams_min: 80, grams_max: 120, confidence: 'medium', pack: { brand: 'Milka', product: 'Schokolade', text: '', amount: null, unit: null } }
+    const get = vi.fn(async (url: string) => { if (url.includes('groq')) return answer({ kind: 'food', meal_name: 'Schokolade', icon: 'sweet', items: [bar], hidden_fat_question: null }); throw new Error('aus') })
+    const milka = (code: string, name: string, kcal: number, tags: string) => listed(code, name, kcal, { brand: 'Milka', base_unit: 'g', size: 100, tags })
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch, catalog: async () => [milka('7622202257124', 'Milka Alpenmilch', 539, 'schokolade'), milka('7622300356767', 'Choco Cookies', 496, 'keks'), milka('7622202265648', 'Weiße Schokolade', 534, 'schokolade')] })
+    env.KZ_CONTACT = 'test@example.com'
+    const { body } = await call({ mode: 'text', text: 'eine Tafel Milka Schokolade' })
+    expect(body.items[0]).toMatchObject({ source: 'product', source_ref: '7622202257124', grams: 100, sure: false })
+    expect(body.items[0].products.map((p: Product) => p.name).slice(0, 2)).toEqual(['Milka Alpenmilch', 'Weiße Schokolade'])
   })
 
   it('rechnet Getränke in ml, auch wenn keine Menge aufgedruckt ist', async () => {

@@ -1,5 +1,7 @@
 import csv from '../data/bls.csv?url'
+import tsv from '../data/products.tsv?url'
 import { fromBerlin } from '../src/lib/dates.ts'
+import { buildCatalog } from './catalog.ts'
 import { SUPABASE_URL } from './config.ts'
 import { daily, diary, favorites, parseFoods, PRODUCTS, read, scan, settings } from './data.ts'
 import { Memory, type Row, session, USER } from './server.ts'
@@ -20,14 +22,11 @@ class Demo extends Memory {
   async call(name: string, body: Row): Promise<unknown> {
     if (name === 'kz-scan') {
       await pause(1800)
-      if (body.mode === 'text') return read(String(body.text), this.tables.kz_foods, this.match)
+      if (body.mode === 'text') return read(String(body.text), this.tables.kz_foods, this.match, this.brands)
       return body.mode === 'label' ? { is_label: true, name: 'Beispielriegel', brand: null, base_unit: 'g', kcal: 410, protein: 8, carbs: 60, fat: 15, sugar: 22, fiber: null, sat_fat: 3, salt: 0.4 } : scan(this.scans++, this.tables.kz_foods)
     }
     await pause(500)
-    if (typeof body.search === 'string') {
-      const words = body.search.toLowerCase().split(/\s+/)
-      return { products: PRODUCTS.filter((p) => words.every((w) => p.name.toLowerCase().includes(w))) }
-    }
+    if (typeof body.search === 'string') return { products: [] }
     const product = PRODUCTS.find((p) => p.barcode === body.barcode)
     return { found: true, product: product ?? { ...PRODUCTS[0], barcode: body.barcode, name: 'Beispielprodukt', brand: null } }
   }
@@ -63,7 +62,8 @@ let running = false
 async function start(asked: boolean, kept?: Record<string, Row[]>) {
   if (running) return
   running = true
-  const foods = parseFoods(await (await real(csv)).text())
+  const [foods, brands] = await Promise.all([csv, tsv].map(async (url) => (await real(url)).text())).then(([a, b]) => [parseFoods(a), buildCatalog(b)] as const)
+  demo.brands = brands
   Object.assign(demo.tables, kept, { kz_foods: foods })
   if (!kept) {
     demo.tables.kz_settings = [settings(asked)]

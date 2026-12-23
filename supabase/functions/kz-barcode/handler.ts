@@ -1,5 +1,5 @@
 import { fail, json, missingSecret, notMember } from '../_shared/http.ts'
-import { normalizeProduct, OFF, offHeaders, PRODUCT_FIELDS, rankProducts, searchProducts } from '../_shared/off.ts'
+import { normalizeProduct, OFF, offHeaders, PRODUCT_FIELDS, rankSearch, searchProducts } from '../_shared/off.ts'
 
 export interface BarcodeDeps {
   env: (name: string) => string | undefined
@@ -28,8 +28,7 @@ export async function handleBarcode(req: Request, deps: BarcodeDeps): Promise<Re
     const query = body.search.replace(/\s+/g, ' ').trim().slice(0, 80)
     if (query.length < 3) return fail(400, 'search', 'Bitte gib mindestens drei Buchstaben ein.')
     try {
-      const { list } = rankProducts({ brand: '', product: query, text: '', amount: null }, await searchProducts(deps.fetch, contact, query, 9000))
-      return json({ products: list })
+      return json({ products: rankSearch(query, await searchProducts(deps.fetch, contact, query, 9000)) })
     } catch {
       return fail(504, 'off_timeout', 'Die Produktdatenbank antwortet gerade nicht.')
     }

@@ -389,6 +389,7 @@ input::placeholder, textarea::placeholder { color: #66705A; opacity: 1; }
 .search-box:focus-within { border-color: var(--ink); }
 .search-box input { flex: 1; height: 100%; padding: 0; border: 0; background: none; font-size: 18px; outline: 0; appearance: none; -webkit-appearance: none; }
 .list-head { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
+.more-rows { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; color: var(--soft); }
 .food-list .food-row { min-height: 62px; }
 .food-list .food-row > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 13px; min-height: 60px; text-align: left; }
 .food-list .food-row strong { font-size: 17px; -webkit-line-clamp: 3; }

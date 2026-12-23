@@ -10,6 +10,37 @@ import type { Entry } from '../../src/lib/types.ts'
 import { streak } from '../../src/lib/streak.ts'
 import { niceMax } from '../../src/views/History.tsx'
 import { entry } from '../../e2e/mock.ts'
+import { readFileSync } from 'node:fs'
+import { buildCatalog } from '../../demo/catalog.ts'
+import { arrange } from '../../src/lib/find.ts'
+import type { OffProduct } from '../../src/lib/api.ts'
+import type { Food } from '../../src/lib/types.ts'
+
+describe('Marken und Lebensmittel', () => {
+  const foods = (...names: string[]) => names.map((name) => ({ name }) as Food)
+  const products = (...list: [name: string, brand: string | null][]) => list.map(([name, brand]) => ({ name, brand }) as OffProduct)
+  it('stellt nach vorn, was gemeint ist', () => {
+    // Milka ist keine Milch
+    expect(arrange('Milka', foods('Milch', 'Milchreis'), products(['Alpenmilch', 'Milka']))).toEqual({ foods: [], brandsFirst: true })
+    expect(arrange('mil', foods('Milch'), products(['Alpenmilch', 'Milka']))).toMatchObject({ brandsFirst: true, foods: [{ name: 'Milch' }] })
+    expect(arrange('milka schokolade', foods('Schokolade'), products(['Alpenmilch', 'Milka']))).toMatchObject({ brandsFirst: true, foods: [{ name: 'Schokolade' }] })
+    expect(arrange('Skyr', foods('Skyr'), products(['Skyr', 'Danone'])).brandsFirst).toBe(false)
+    expect(arrange('Toffifee', foods('Toffee'), products(['Toffifee', 'Storck']))).toEqual({ foods: [], brandsFirst: true })
+  })
+  it('lässt Grundnahrungsmittel stehen, auch bei Tippfehlern und Alltagswörtern', () => {
+    expect(arrange('Nudeln', foods('Teigwaren'), products(['Nudeln', 'Barilla']))).toMatchObject({ brandsFirst: false, foods: [{ name: 'Teigwaren' }] })
+    expect(arrange('Bananne', foods('Banane'), products(['Banane', 'Chiquita']))).toMatchObject({ brandsFirst: false, foods: [{ name: 'Banane' }] })
+    expect(arrange('Reis', foods('Reis'), [])).toMatchObject({ brandsFirst: false, foods: [{ name: 'Reis' }] })
+  })
+  it('sucht in der Testversion wie in der echten App', () => {
+    const find = buildCatalog(readFileSync(new URL('../../data/products.tsv', import.meta.url), 'utf8'))
+    expect(find('Milka').slice(0, 3).map((p) => p.brand)).toEqual(['Milka', 'Milka', 'Milka'])
+    expect(find('Milka Alpenmilch')[0].name).toBe('Milka Alpenmilch')
+    expect(find('Milca')[0].brand).toBe('Milka')
+    expect(find('Nutela')[0].name).toContain('Nutella')
+    expect(find('xqzw')).toEqual([])
+  })
+})
 
 afterEach(() => { vi.useRealTimers() })
 

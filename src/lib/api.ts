@@ -164,6 +164,13 @@ export interface OffProduct extends Per100 {
   /** Schon im eigenen Bestand. */
   own?: boolean
 }
+/** Markenprodukte aus der eigenen Liste, schnell genug fürs Tippen. */
+export async function searchCatalog(text: string, signal?: AbortSignal): Promise<OffProduct[]> {
+  let query = supabase.rpc('kz_search_catalog', { q: text, max_rows: 25 })
+    .select('barcode,name,brand,base_unit,serving,size,image,kcal,protein,carbs,fat,sugar,fiber,sat_fat,salt')
+  if (signal) query = query.abortSignal(signal)
+  return ((await run(query)) as Omit<OffProduct, 'prepared'>[]).map((p) => ({ ...p, prepared: false }))
+}
 export const lookupBarcode = (barcode: string) =>
   callFunction<{ found: false } | { found: true; product: OffProduct }>('kz-barcode', { barcode })
 export const searchBrands = async (search: string, signal?: AbortSignal) =>

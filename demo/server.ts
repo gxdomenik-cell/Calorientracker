@@ -24,6 +24,8 @@ export abstract class Memory {
   abstract tables: Record<string, Row[]>
   /** Suche nach Lebensmitteln. */
   abstract match: (term: string) => Row[]
+  /** Suche nach Markenprodukten. */
+  brands: (query: string) => Row[] = () => []
 
   private filter(rows: Row[], params: URLSearchParams): Row[] {
     let out = rows
@@ -52,6 +54,7 @@ export abstract class Memory {
     if (table === 'rpc/kz_match_foods') {
       return { status: 200, body: this.match(String((body as { terms: string[] }).terms[0]).toLowerCase()) }
     }
+    if (table === 'rpc/kz_search_catalog') return { status: 200, body: this.brands(String((body as { q: string }).q)) }
     const rows: Row[] = table === 'kz_diary_days' ? [...new Set(this.tables.kz_entries.map((r) => r.day))].map((day) => ({ day })) : this.tables[table]
     if (method === 'GET') {
       const found = this.filter(rows, params)

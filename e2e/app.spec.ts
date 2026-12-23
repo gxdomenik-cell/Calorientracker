@@ -314,6 +314,26 @@ test('Strichcode im Galeriefoto: unbekanntes Produkt über die Nährwerttabelle 
   await expect(page.locator('.macros li').first()).toContainText('k. A.')
 })
 
+test('Marken erscheinen schon beim Tippen', async ({ page, server }) => {
+  const bar = (n: number, name: string) => ({ barcode: `762220225712${n}`, name, brand: 'Milka', base_unit: 'g', serving: 15, size: 90, image: null, ...per100(539, 6.5, 57, 31) })
+  server.brands = (q) => (/^milka/i.test(q) ? Array.from({ length: 10 }, (_, n) => bar(n, n ? `Sorte ${n}` : 'Alpenmilch')) : [])
+  server.functions['kz-barcode'] = () => ({ body: { products: [{ ...bar(0, 'Alpenmilch'), prepared: false }] } })
+  await page.goto('#/suche')
+  await page.getByLabel('Lebensmittel suchen').fill('Milka')
+  await expect(page.getByRole('heading', { name: 'Marken' })).toBeVisible()
+  await expect(page.locator('.food-row')).toHaveCount(6)
+  await page.getByRole('button', { name: '4 weitere' }).click()
+  await expect(page.locator('.food-row')).toHaveCount(10)
+  // Die Suche im Netz bringt hier nichts Neues
+  await page.getByRole('button', { name: 'Weitere Marken suchen' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Mehr Marken gibt es dazu nicht.')
+  await page.getByRole('button', { name: /Alpenmilch/ }).click()
+  await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
+  await expect(page.locator('.food-row')).toContainText('Alpenmilch')
+  expect(server.tables.kz_entries[0]).toMatchObject({ source: 'product', source_ref: '7622202257120', kcal_100: 539 })
+  expect(server.tables.kz_products[0]).toMatchObject({ barcode: '7622202257120', brand: 'Milka', source: 'off' })
+})
+
 test('Eigenes Lebensmittel eintragen und Marken suchen', async ({ page, server }) => {
   server.functions['kz-barcode'] = (b) => ({ body: { products: b.search === 'Omas Kuchen' ? [] : [{ barcode: '4006381333931', name: 'Skyr Natur', brand: 'Muster', base_unit: 'g', serving: null, size: 450, image: null, prepared: false, ...per100(63, 11, 4, 0.2) }] } })
   await page.goto('#/suche')
