@@ -205,3 +205,15 @@ test('Zurück bleibt in der App, auch wenn eine Seite direkt geöffnet wurde', a
   await page.goForward()
   await expect.poll(hash).toBe('#/verlauf')
 })
+
+test('Ein Tipp auf den Tag öffnet den Kalender des Handys', async ({ page }) => {
+  await page.addInitScript(() => { HTMLInputElement.prototype.showPicker = function () { (window as unknown as { shown: string }).shown = this.type } })
+  await page.goto('#/heute')
+  const box = (await page.getByRole('heading', { level: 1 }).boundingBox())!
+  // Über die ganze Breite, vom ersten Buchstaben bis zum Pfeil
+  for (const x of [box.x + 6, box.x + box.width - 6]) expect(await page.evaluate(([a, b]) => (document.elementFromPoint(a, b) as HTMLInputElement).type, [x, box.y + box.height / 2])).toBe('date')
+  await page.mouse.click(box.x + 6, box.y + box.height / 2)
+  expect(await page.evaluate(() => (window as unknown as { shown: string }).shown)).toBe('date')
+  await page.getByLabel('Anderen Tag wählen').fill('2026-12-01')
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/heute?tag=2026-12-01')
+})

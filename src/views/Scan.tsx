@@ -49,6 +49,8 @@ export function Scan({ target, mode }: { target: Target; mode: ScanMode }) {
   const camera = useRef<CameraHandle>(null)
   const finder = useRef<HTMLDivElement>(null)
   const [noCamera, setNoCamera] = useState<Trouble | null>(() => (liveBlocked() ? 'blocked' : null))
+  /** „Noch einmal versuchen“ hat auch nicht geholfen. */
+  const [tried, setTried] = useState(false)
   const [photo, setPhoto] = useState<Blob | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [unknown, setUnknown] = useState<Unknown | null>(null)
@@ -142,8 +144,8 @@ export function Scan({ target, mode }: { target: Target; mode: ScanMode }) {
       {!noCamera && !photo && <Camera ref={camera} area={finder} near={view === 'barcode'} paused={busy || unknown !== null || error !== null || view === 'tabelle'}
         onCode={byCode} onBlind={() => { if (view === 'barcode') setProblem('Barcodes lassen sich gerade nicht lesen. Tippe die Nummer bei „Suchen“ ein.') }} onError={noLive} />}
       {url && <img className="shot" src={url} alt="Dein Foto" />}
-      {still && <div className="camera-off"><Panda /><p>{TROUBLE[noCamera]}</p>
-        {noCamera !== 'missing' && <button type="button" className="link" onClick={() => { setLiveBlocked(false); setNoCamera(null) }}><RotateCw size={18} />Live-Bild noch einmal versuchen</button>}</div>}
+      {still && <div className="camera-off"><Panda /><p role="status">{tried && noCamera === 'blocked' ? 'Immer noch gesperrt. Erlaube die Kamera in den Einstellungen des Browsers oder nimm die Handykamera.' : TROUBLE[noCamera]}</p>
+        {noCamera !== 'missing' && !(tried && noCamera === 'blocked') && <button type="button" className="link" onClick={() => { setTried(true); setLiveBlocked(false); setNoCamera(null) }}><RotateCw size={18} />Live-Bild noch einmal versuchen</button>}</div>}
       {busy && url && <i className="scan-light" aria-hidden="true" />}
 
       <button type="button" className="glass-button dark close" onClick={() => (table ? (setTable(null), again()) : back())} aria-label="Schließen"><X size={24} /></button>

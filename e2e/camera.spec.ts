@@ -195,6 +195,7 @@ test('Ohne Live-Bild öffnet jeder Knopf gleich die Handykamera', async () => {
   const tries = await opened(page)
   await page.getByRole('button', { name: 'Live-Bild noch einmal versuchen' }).click()
   await expect.poll(() => opened(page)).toBe(tries + 1)
+  await expect(page.getByText('Immer noch gesperrt.')).toBeVisible()
   await close()
 })
 

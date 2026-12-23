@@ -100,8 +100,10 @@ strong, b { font-weight: 750; }
 
 /* Heute */
 .day-title { position: relative; }
-.day-title button { display: flex; align-items: center; gap: 4px; min-height: 48px; }
-.day-title input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.day-title h1 { display: flex; align-items: center; gap: 4px; min-height: 48px; }
+.day-title input { position: absolute; inset: 0; width: 100%; min-width: 0; height: 100%; padding: 0; opacity: 0; appearance: none; font-size: 16px; cursor: pointer; }
+.day-title input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
+.day-title:has(input:focus-visible) h1 { outline: 3px solid currentcolor; outline-offset: 3px; border-radius: 12px; }
 .streak { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px 0 10px; border-radius: 22px; background: rgb(255 255 255 / .86); color: var(--ink); font-size: 20px; font-weight: 750; }
 .week { display: flex; justify-content: space-between; margin: 4px -4px 0; padding-bottom: 164px; touch-action: pan-y; }
 .week button { width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0 4px; }
