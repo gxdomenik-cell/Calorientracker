@@ -83,6 +83,17 @@ export interface Item {
 export interface Favorite { id: string; name: string; items: FavoriteItem[] }
 export type FavoriteItem = Omit<Item, 'key' | 'id' | 'range' | 'product' | 'choices' | 'sure' | 'image'> & { icon?: Icon }
 
+/** Ein eigenes Rezept, so wie es gespeichert wird. */
+export interface OwnRecipe {
+  id: string
+  name: string
+  meals: Meal[]
+  portions: number
+  minutes: number | null
+  steps: string | null
+  items: FavoriteItem[]
+}
+
 export interface Settings extends Body {
   display_name: string | null
   goal_kcal: number | null

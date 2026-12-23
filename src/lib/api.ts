@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_KEY, SUPABASE_URL } from '../config.ts'
 import { berlin, fromBerlin } from './dates.ts'
 import { pickPer100 } from './nutrition.ts'
-import type { Entry, Favorite, FavoriteItem, Food, Icon, Item, Meal, Per100, Product, ProductInput, Settings, Source } from './types.ts'
+import type { Entry, Favorite, FavoriteItem, Food, Icon, Item, Meal, OwnRecipe, Per100, Product, ProductInput, Settings, Source } from './types.ts'
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { storageKey: 'kz-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -260,6 +260,25 @@ export async function saveMeal(user: string, draft: MealDraft, original: Entry[]
   if (gone.length) await run(supabase.from('kz_entries').delete().in('id', gone))
 }
 export const deleteGroup = (id: string) => run(supabase.from('kz_entries').delete().eq('group_id', id))
+
+// ---------- Rezepte ----------
+
+/** Nährwerte der Zutaten aus den mitgelieferten Rezepten. Sie ändern sich nicht, einmal je Start genügt. */
+let ingredients: Promise<Food[]> | null = null
+export const loadIngredients = (codes: string[]) => (ingredients ??= (async () => (await run(supabase.from('kz_foods').select('*').in('code', codes))) as Food[])()
+  .catch((e) => { ingredients = null; throw e }))
+
+export const loadRecipes = async () =>
+  (await run(supabase.from('kz_recipes').select('id,name,meals,portions,minutes,steps,items').order('name').limit(500))) as OwnRecipe[]
+export async function saveRecipe(user: string, { items, ...recipe }: Omit<OwnRecipe, 'items'> & { items: Item[] }) {
+  needOnline()
+  for (const item of items) if (item.product) await saveProduct(user, item.product)
+  await run(supabase.from('kz_recipes').upsert({
+    ...recipe, user_id: user, updated_at: new Date().toISOString(),
+    items: items.map(({ name, amount, unit, per100, source, source_ref }) => ({ name, amount, unit, per100: pickPer100(per100), source, source_ref })),
+  }))
+}
+export const deleteRecipe = (id: string) => run(supabase.from('kz_recipes').delete().eq('id', id))
 
 // ---------- Favoriten ----------
 
