@@ -40,6 +40,8 @@ function Snap({ onWay, hint, onHint }: { onWay: (way: Way) => void; hint: boolea
     onHint(true)
   }
   const close = () => { setOpen(false); setHot(-1) }
+  /** Schließt mit, sonst stünden die Tropfen noch offen, wenn jemand sofort wieder zurückgeht. */
+  const go = (way: Way) => { close(); onWay(way) }
 
   useLayoutEffect(() => {
     if (!alive) return
@@ -95,7 +97,7 @@ function Snap({ onWay, hint, onHint }: { onWay: (way: Way) => void; hint: boolea
           clearTimeout(timer.current)
           const pick = held.current ? wayAt(e) : -1
           setHot(-1)
-          if (pick >= 0) onWay(WAYS[pick].way)
+          if (pick >= 0) go(WAYS[pick].way)
         }}
         onPointerCancel={() => { clearTimeout(timer.current); setHot(-1) }}
         onContextMenu={(e) => { e.preventDefault(); clearTimeout(timer.current); held.current = true; show() }}
@@ -108,7 +110,7 @@ function Snap({ onWay, hint, onHint }: { onWay: (way: Way) => void; hint: boolea
         }}>{open ? <X size={28} strokeWidth={2.4} /> : <Camera size={27} strokeWidth={2.2} />}</button>
       {alive && <div ref={list} className="drops" role="group" aria-label="Wie möchtest du eintragen?">
         {WAYS.map(({ way, label, Icon }, i) => (
-          <button key={way} type="button" data-way={way} className={hot === i ? 'hot' : undefined} disabled={!open} onClick={() => onWay(way)}>
+          <button key={way} type="button" data-way={way} className={hot === i ? 'hot' : undefined} disabled={!open} onClick={() => go(way)}>
             <span>{label}</span><i><Icon size={27} strokeWidth={2.1} /></i>
           </button>
         ))}

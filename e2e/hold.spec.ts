@@ -47,15 +47,24 @@ test('Kamera-Knopf halten: vier Knöpfe steigen auf, jeder führt woandershin', 
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/tropfen.png` })
 
   for (const [name, hash] of [['Barcode', '#/scan?art=barcode'], ['Nährwerttabelle', '#/scan?art=tabelle'], ['KI-Scan', '#/scan'], ['Text', '#/text']]) {
-    if (!(await page.locator('.drops').count())) await hold(page)
+    if (name !== 'Barcode') await hold(page)
     await drop(page, name).click()
     await expect.poll(() => new URL(page.url()).hash).toBe(hash)
+    await expect(snap(page)).toHaveCount(0)
     await page.goBack()
     await expect(snap(page)).toBeVisible()
   }
   // In Ruhe sieht der Knopf aus wie vorher
   await expect(page.locator('.drops, .veil, .liquid')).toHaveCount(0)
   expect(await snap(page).boundingBox()).toEqual(rest)
+})
+
+test('Wer sofort zurückgeht, findet die Knöpfe geschlossen vor', async ({ page }) => {
+  await page.goto('')
+  await hold(page)
+  await page.evaluate(() => { document.querySelector<HTMLElement>('[data-way=text]')!.click(); history.back() })
+  await expect(page.locator('.drops, .veil, .liquid')).toHaveCount(0)
+  await expect(snap(page)).toHaveAttribute('aria-label', 'Essen hinzufügen')
 })
 
 test('Hochziehen und Loslassen wählt in einem Zug', async ({ page }) => {

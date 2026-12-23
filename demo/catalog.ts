@@ -13,7 +13,8 @@ export function buildCatalog(tsv: string) {
     return { row, brand: ` ${brand} ${brand.replaceAll(' ', '')} `, name: ` ${words(row.name)} `, tags: ` ${words(row.tags)} ` }
   })
   type Entry = (typeof rows)[number]
-  const plain = ({ rank: _r, tags: _t, ...p }: CatalogRow) => p
+  // Die Testversion darf keine fremden Bilder laden und zeigt stattdessen die gezeichneten
+  const plain = ({ rank: _r, tags: _t, ...p }: CatalogRow) => ({ ...p, image: null })
 
   const weigh = ({ brand, name, tags }: Entry, w: string) => {
     if (w.length < 3) return [brand, name, tags].some((s) => s.includes(` ${w} `)) ? (brand.includes(` ${w} `) ? 1.6 : 1.2) : 0
