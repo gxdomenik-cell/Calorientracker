@@ -37,7 +37,7 @@ export const favorites = (foods: Row[]): Row[] => ['skyr', 'lachs', 'abendbrot']
 
 /** Ein eigenes Rezept als Beispiel. */
 export const recipes = (foods: Row[]): Row[] => [{
-  id: crypto.randomUUID(), user_id: USER, name: 'Omas Kartoffelsuppe', meals: ['mittag', 'abend'], portions: 4, minutes: 40,
+  id: crypto.randomUUID(), user_id: USER, name: 'Omas Kartoffelsuppe', meals: ['mittag', 'abend'], portions: 4, minutes: 40, weight: 2100,
   steps: 'Gemüse schälen und würfeln.\nIn der Butter andünsten, mit 1 l Wasser aufgießen und 25 Minuten kochen.\nGrob stampfen, Schinken zugeben und abschmecken.',
   items: ([['K120100', 800], ['G620100', 200], ['G480100', 100], ['Q620000', 20], ['W424000', 150]] as const).map(([code, amount]) => {
     const { code: _code, name, ...per100 } = foods.find((f) => f.code === code)!

@@ -269,7 +269,7 @@ export const loadIngredients = (codes: string[]) => (ingredients ??= (async () =
   .catch((e) => { ingredients = null; throw e }))
 
 export const loadRecipes = async () =>
-  (await run(supabase.from('kz_recipes').select('id,name,meals,portions,minutes,steps,items').order('name').limit(500))) as OwnRecipe[]
+  (await run(supabase.from('kz_recipes').select('id,name,meals,portions,minutes,steps,weight,items').order('name').limit(500))) as OwnRecipe[]
 export async function saveRecipe(user: string, { items, ...recipe }: Omit<OwnRecipe, 'items'> & { items: Item[] }) {
   needOnline()
   for (const item of items) if (item.product) await saveProduct(user, item.product)

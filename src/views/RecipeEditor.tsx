@@ -8,8 +8,9 @@ import { MealTabs } from '../components/MealTabs.tsx'
 import { Confirm, Loading, Notice, NumberInput, PageHeader, Sheet, Stepper } from '../components/ui.tsx'
 import { deleteRecipe, loadProducts, saveRecipe } from '../lib/api.ts'
 import { berlin, suggestMeal } from '../lib/dates.ts'
-import { type Dish, perPortion, portionText } from '../lib/dishes.ts'
+import { type Dish, perPortion, portionText, rawWeight } from '../lib/dishes.ts'
 import { getRecipeDraft, type RecipeDraft, setRecipeDraft } from '../lib/draft.ts'
+import { plain } from '../lib/format.ts'
 import { iconFor, uid } from '../lib/nutrition.ts'
 import { go, type Target, targetQuery } from '../lib/router.ts'
 import { type Item, MEALS } from '../lib/types.ts'
@@ -18,6 +19,7 @@ const MAX_ITEMS = 60
 const draftOf = (dish: Dish): RecipeDraft => ({
   name: dish.name, meals: dish.meals, portions: dish.portions, minutes: dish.minutes, steps: dish.steps.join('\n'),
   items: dish.items.map(({ piece: _piece, ...i }) => ({ ...i, key: uid() })),
+  yield: dish.cooked ? dish.cooked / rawWeight(dish.items) : null,
 })
 
 /** Eigenes Rezept anlegen oder ändern. Ein mitgeliefertes Rezept wird dabei zur eigenen Kopie. */
@@ -26,7 +28,7 @@ function Form({ dish, target }: { dish?: Dish; target: Target }) {
   const key = dish?.id ?? 'neu'
   const [id] = useState(() => (dish?.own ? dish.id : crypto.randomUUID()))
   const [draft, update] = useState<RecipeDraft>(() => getRecipeDraft(key) ?? (dish ? draftOf(dish)
-    : { name: '', meals: [MEALS.find((m) => m === target.meal) ?? suggestMeal(berlin().time)], portions: 2, minutes: null, steps: '', items: [] }))
+    : { name: '', meals: [MEALS.find((m) => m === target.meal) ?? suggestMeal(berlin().time)], portions: 2, minutes: null, steps: '', items: [], yield: null }))
   const [sheet, setSheet] = useState<{ kind: 'pick'; replace?: string } | { kind: 'item'; key: string } | { kind: 'delete' } | null>(null)
   const products = useData('products', loadProducts)
   const { busy, error, setError, run } = useAction()
@@ -38,13 +40,15 @@ function Form({ dish, target }: { dish?: Dish; target: Target }) {
   const swap = (next: Item) => set({ items: items.map((i) => (i.key === next.key ? next : i)) })
   const open = sheet?.kind === 'item' ? items.find((i) => i.key === sheet.key) : undefined
   const one = perPortion(draft)
+  const raw = rawWeight(items)
+  const weight = draft.yield === null || raw <= 0 ? null : Math.max(1, Math.round(raw * draft.yield))
   const problem = !draft.name.trim() ? 'Wie heißt dein Rezept?'
     : items.length === 0 ? 'Bitte füge eine Zutat hinzu.'
     : items.some((i) => i.per100.kcal === null) ? 'Bei einer Zutat fehlen die Werte.'
     : items.some((i) => !(i.amount > 0)) ? 'Bitte trage überall eine Menge ein.' : null
 
   const save = () => run(async () => {
-    await saveRecipe(user, { id, name: draft.name.trim(), meals: draft.meals, portions: draft.portions, minutes: draft.minutes, steps: draft.steps.trim() || null, items })
+    await saveRecipe(user, { id, name: draft.name.trim(), meals: draft.meals, portions: draft.portions, minutes: draft.minutes, steps: draft.steps.trim() || null, weight, items })
     setRecipeDraft(null)
     changed()
     toast('Rezept gespeichert')
@@ -74,6 +78,7 @@ function Form({ dish, target }: { dish?: Dish; target: Target }) {
       <section className="card recipe-facts">
         <div><span>Reicht für</span><Stepper label="Reicht für" text={portionText(draft.portions)} value={draft.portions} max={20} onChange={(portions) => set({ portions })} /></div>
         <div><span>Dauert</span><NumberInput label="Dauer in Minuten" unit="min" placeholder="–" value={draft.minutes} onChange={(n) => set({ minutes: n === null || n < 1 ? null : Math.min(1440, Math.round(n)) })} /></div>
+        {raw > 0 && <div><span>Wiegt fertig gekocht</span><NumberInput label="Fertiges Gewicht in Gramm" unit="g" placeholder={plain(Math.round(raw))} value={weight} onChange={(n) => set({ yield: n === null || n < 1 ? null : Math.min(100000, Math.round(n)) / raw })} /></div>}
       </section>
       {items.length > 0 && <section className="card" aria-label="Je Portion"><h3>Je Portion</h3><Sum kcal={one.kcal} protein={one.protein} carbs={one.carbs} fat={one.fat} /></section>}
       <label className="card recipe-steps"><h2>Zubereitung</h2>

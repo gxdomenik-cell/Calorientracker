@@ -451,7 +451,11 @@ input::placeholder, textarea::placeholder { color: #66705A; opacity: 1; }
 .recipe-name { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 4px; }
 .recipe-name h2 { font-size: 28px; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .recipe-name .pill { flex: none; }
-.serving h3 { margin: 18px 0 9px; }
+.weigh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 10px; font-size: 18px; }
+.weigh .number-input { width: 132px; height: 52px; font-size: 20px; }
+.weigh.whole { margin: 12px 0 0; padding-top: 12px; border-top: 2px solid var(--mist); font-size: 17px; }
+.weigh.whole .number-input { height: 46px; font-size: 18px; }
+.weigh small { display: block; margin-top: 2px; color: var(--soft); font-weight: 450; }
 .stepper { display: flex; align-items: center; border-radius: 24px; background: var(--mist); }
 .stepper button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
 .stepper button:active { background: var(--mist-low); }

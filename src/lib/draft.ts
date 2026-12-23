@@ -12,7 +12,11 @@ export const getDraft = () => current
 export const setDraft = (d: Draft | null) => { current = d }
 
 /** Angefangenes Rezept, damit ein Tipp auf Zurück nichts wegwirft. Nur im Arbeitsspeicher. */
-export interface RecipeDraft { name: string; meals: Meal[]; portions: number; minutes: number | null; steps: string; items: Item[] }
+export interface RecipeDraft {
+  name: string; meals: Meal[]; portions: number; minutes: number | null; steps: string; items: Item[]
+  /** Fertiges Gewicht im Verhältnis zu den Zutaten. So stimmt es noch, wenn sich eine Menge ändert. */
+  yield: number | null
+}
 let recipe: { key: string; draft: RecipeDraft } | null = null
 export const getRecipeDraft = (key: string) => (recipe?.key === key ? recipe.draft : null)
 export const setRecipeDraft = (r: typeof recipe) => { recipe = r }

@@ -58,7 +58,7 @@ export function useCount(value: number): number {
 }
 
 /** Auswahl nebeneinander mit gleitender Markierung. */
-export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T | null; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
   const index = options.findIndex(([v]) => v === value)
   return (
     <div className="segments" role="group" aria-label={label} style={{ '--count': options.length, '--index': index } as React.CSSProperties}>

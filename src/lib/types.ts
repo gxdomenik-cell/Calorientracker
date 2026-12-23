@@ -91,6 +91,8 @@ export interface OwnRecipe {
   portions: number
   minutes: number | null
   steps: string | null
+  /** Gramm, die das fertige Gericht wiegt. Leer heißt: Summe der Zutaten. */
+  weight: number | null
   items: FavoriteItem[]
 }
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { INGREDIENTS, RECIPES } from '../../src/data/recipes.ts'
-import { budgetFor, builtIn, INGREDIENT_CODES, nextMeal, ownDish, perPortion, pieceText, portionText, scaled, servingOf, suggest } from '../../src/lib/dishes.ts'
+import { budgetFor, builtIn, dishWeight, INGREDIENT_CODES, nextMeal, ownDish, perPortion, pieceText, portionText, rawWeight, scaled, servingOf, suggest } from '../../src/lib/dishes.ts'
 import type { GoalType } from '../../src/lib/plan.ts'
 import { type Entry, type Food, type Meal, MEALS } from '../../src/lib/types.ts'
 import { pictureName, stillLife } from '../../src/lib/pictures.ts'
@@ -52,6 +52,17 @@ describe('Portionen', () => {
     expect(whole).toBeCloseTo(perPortion(dish).kcal.value, -1)
     expect(scaled(0.1, 1)).toBe(0.5)
   })
+  it('kennt ein plausibles Gewicht des fertigen Gerichts', () => {
+    for (const r of RECIPES) {
+      const dish = dishes.find((d) => d.id === r.id)!
+      const water = r.steps.join(' ').match(/(\d+) ml Wasser/)
+      const possible = rawWeight(dish.items) + Number(water?.[1] ?? 0) + 2 * ((r.items.reis ?? 0) + (r.items.nudeln ?? 0))
+      expect(dishWeight(dish), r.name).toBeLessThanOrEqual(possible)
+      expect(dishWeight(dish), r.name).toBeGreaterThan(possible * 0.7)
+      // Wo Wasser, Reis oder Nudeln dazukommen, reicht die Summe der Zutaten nicht
+      if (water || r.items.reis || r.items.nudeln) expect(r.cooked, r.name).toBeDefined()
+    }
+  })
   it('nennt Stück und Löffel nur, wenn es aufgeht', () => {
     expect(portionText(1.5)).toBe('1½ Portionen')
     expect(portionText(0.5)).toBe('½ Portion')
@@ -62,8 +73,10 @@ describe('Portionen', () => {
   })
   it('macht aus einem eigenen Rezept dieselbe Form, unbekannte Werte bleiben unbekannt', () => {
     const per100 = { kcal: 100, protein: null, carbs: 10, fat: 1, sugar: null, fiber: null, sat_fat: null, salt: null }
-    const dish = ownDish({ id: 'a', name: 'Suppe', meals: ['abend'], portions: 4, minutes: null, steps: 'Eins\n\n Zwei ', items: [{ name: 'Brühe', amount: 800, unit: 'ml', per100, source: 'manual', source_ref: null }] })
+    const dish = ownDish({ id: 'a', name: 'Suppe', meals: ['abend'], portions: 4, minutes: null, weight: null, steps: 'Eins\n\n Zwei ', items: [{ name: 'Brühe', amount: 800, unit: 'ml', per100, source: 'manual', source_ref: null }] })
     expect(dish.steps).toEqual(['Eins', 'Zwei'])
+    expect(dishWeight(dish)).toBe(800)
+    expect(dishWeight({ ...dish, cooked: 1300 })).toBe(1300)
     expect(perPortion(dish)).toMatchObject({ kcal: { value: 200 }, protein: { known: false } })
   })
 })

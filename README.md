@@ -48,6 +48,7 @@ Beim Tippen sucht die App in zwei Listen gleichzeitig: 7.140 Lebensmittel ohne M
 - 48 Rezepte liegen in `src/data/recipes.ts`. Darin stehen nur Zutaten und Mengen, die Nährwerte kommen aus der Lebensmittelliste (BLS). Fehlt eine Zutat dort, fällt das Rezept weg, statt falsch zu rechnen.
 - Eigene Rezepte liegen in der Tabelle `kz_recipes`. Nur die Person, die sie angelegt hat, sieht sie.
 - Die Vorschläge (`src/lib/dishes.ts`) teilen die Kalorien, die vom Tag übrig sind, auf die offenen Mahlzeiten auf. Danach zählen Eiweiß, Ziel und Abwechslung: beim Abnehmen kommt Leichtes und Sättigendes zuerst, beim Zunehmen und Bulking Gehaltvolles, auch mit größerer Portion.
+- Gegessen wird in Portionen oder in genauen Gramm. Die Gramm beziehen sich auf das fertige Gericht. Wie viel es wiegt, ist bei den mitgelieferten Rezepten geschätzt (`cooked`), bei eigenen lässt es sich eintragen (`weight`), sonst gilt die Summe der Zutaten.
 - Eingetragen wird erst nach einem Blick auf die Seite „Prüfen“.
 
 ## Gut zu wissen

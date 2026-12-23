@@ -15,6 +15,8 @@ export interface Dish {
   steps: string[]
   /** Mengen für alle Portionen zusammen. */
   items: DishItem[]
+  /** Gramm, die alles zusammen fertig gekocht wiegt, soweit bekannt. */
+  cooked?: number
   own: boolean
 }
 
@@ -33,12 +35,16 @@ export function builtIn(foods: Food[]): Dish[] {
   })
 }
 
-export const ownDish = (r: OwnRecipe): Dish => ({
-  ...r, icon: iconFor(r.items), own: true, steps: (r.steps ?? '').split('\n').map((s) => s.trim()).filter(Boolean),
+export const ownDish = ({ weight, ...r }: OwnRecipe): Dish => ({
+  ...r, cooked: weight ?? undefined, icon: iconFor(r.items), own: true, steps: (r.steps ?? '').split('\n').map((s) => s.trim()).filter(Boolean),
 })
 
 /** Kleine Mengen auf halbe Gramm, große auf ganze. */
 export const scaled = (amount: number, by: number) => { const n = amount * by; return n < 20 ? Math.max(0.5, Math.round(n * 2) / 2) : Math.round(n) }
+/** Summe der Zutaten in Gramm. */
+export const rawWeight = (items: Pick<DishItem, 'amount'>[]) => items.reduce((a, i) => a + i.amount, 0)
+/** So viel wiegt das fertige Gericht für alle Portionen. */
+export const dishWeight = (dish: Pick<Dish, 'items' | 'cooked'>) => dish.cooked ?? rawWeight(dish.items)
 /** Zutaten für eine Portion oder mehrere, bereit zum Eintragen. */
 export const servingOf = (dish: Dish, portions: number): Item[] => dish.items.map(({ piece: _piece, ...item }) => (
   { ...item, key: uid(), amount: scaled(item.amount, portions / dish.portions) }))
@@ -50,7 +56,7 @@ export function perPortion(dish: Pick<Dish, 'items' | 'portions'>) {
     const t = total(dish.items.map((i) => portion(i.per100[field], i.amount)))
     return { ...t, value: t.value / dish.portions }
   }
-  return { kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'), weight: dish.items.reduce((a, i) => a + i.amount, 0) / dish.portions }
+  return { kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'), weight: rawWeight(dish.items) / dish.portions }
 }
 
 const HALF = (n: number) => { const whole = Math.floor(n); return `${whole || n < 0.25 ? whole : ''}${n - whole >= 0.25 ? '½' : ''}` }
