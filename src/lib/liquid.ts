@@ -6,7 +6,7 @@ export interface Ball { y: number; r: number }
 
 const GAP = 74
 /** So weit reicht ein Hals, bevor er reißt. Kleiner als der Abstand in Ruhe, damit am Ende jeder Tropfen frei ist. */
-const REACH = 70
+const REACH = 66
 export const BUTTON: Ball = { y: 0, r: 30 }
 
 export const restY = (index: number) => 82 + index * GAP

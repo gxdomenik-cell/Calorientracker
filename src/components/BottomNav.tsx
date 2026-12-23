@@ -47,7 +47,7 @@ function Snap({ onWay, hint, onHint }: { onWay: (way: Way) => void; hint: boolea
     let last = 0
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const draw = (now: number) => {
-      const seconds = last ? Math.min(0.032, (now - last) / 1000) : 1 / 60
+      const seconds = last ? Math.min(0.032, Math.max(0, now - last) / 1000) : 1 / 60
       last = now
       if (calm) drops.current.forEach((d, i) => { d.p = open ? 1 : 0; d.v = 0; d.hot = hot === i ? 1 : 0 })
       const still = step(drops.current, open, hot, seconds)

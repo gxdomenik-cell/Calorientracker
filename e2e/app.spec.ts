@@ -272,9 +272,9 @@ test('Strichcode: bekanntes Produkt wird übernommen und gemerkt', async ({ page
   await page.goto('#/suche')
   const input = page.getByLabel('Lebensmittel suchen')
   await input.fill('4006381333932')
-  await expect(page.getByRole('button', { name: 'Strichcode suchen' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Barcode suchen' })).toHaveCount(0)
   await input.fill('4006381333931')
-  await page.getByRole('button', { name: 'Strichcode suchen' }).click()
+  await page.getByRole('button', { name: 'Barcode suchen' }).click()
   await expect(page.getByRole('textbox', { name: 'Menge Haferdrink (Muster)' })).toHaveValue('200')
   await expect(page.locator('.item-open')).toContainText('92 kcal')
   expect(server.tables.kz_products).toHaveLength(0)
@@ -287,7 +287,7 @@ test('Strichcode: bekanntes Produkt wird übernommen und gemerkt', async ({ page
   // Beim zweiten Mal kommt es aus dem eigenen Bestand
   await page.goto('#/suche')
   await input.fill('4006381333931')
-  await page.getByRole('button', { name: 'Strichcode suchen' }).click()
+  await page.getByRole('button', { name: 'Barcode suchen' }).click()
   await expect(page.locator('.item')).toContainText('Haferdrink')
   expect(server.calls).toHaveLength(1)
 })
@@ -660,7 +660,7 @@ test('Bekanntes mit einem Tipp eintragen und zurücknehmen', async ({ page, serv
 
   // Kamera und Handeingabe behalten Tag und Mahlzeit
   await page.getByRole('button', { name: 'Snack hinzufügen' }).click()
-  await page.getByRole('link', { name: 'Foto oder Strichcode' }).click()
+  await page.getByRole('link', { name: 'Foto oder Barcode' }).click()
   await expect(page).toHaveURL(/#\/scan\?tag=2026-12-21&mahlzeit=snack$/)
 })
 

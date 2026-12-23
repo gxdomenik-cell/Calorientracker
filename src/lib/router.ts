@@ -22,6 +22,16 @@ export function go(path: string, replace = false) {
   window.scrollTo(0, 0)
 }
 
+/** iPhones öffnen die Tastatur nur direkt nach einem Fingertipp. Dieses Feld hält sie offen, bis die nächste Ansicht ihr Textfeld übernimmt. */
+export function keepKeyboard() {
+  const field = document.createElement('input')
+  field.className = 'visually-hidden keyboard-bridge'
+  field.setAttribute('aria-hidden', 'true')
+  document.body.append(field)
+  field.focus({ preventScroll: true })
+  setTimeout(() => field.remove(), 1000)
+}
+
 /** Zurück, oder zum Ziel, falls die App direkt hier geöffnet wurde. */
 export function back(fallback = '/heute') {
   if (window.history.length > 1) window.history.back()

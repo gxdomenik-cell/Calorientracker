@@ -8,7 +8,7 @@ import { Loading, Notice } from './components/ui.tsx'
 import { cache, foodsLoaded, importFoods, isMember, loadSettings, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
 import { today } from './lib/dates.ts'
 import { setDraft } from './lib/draft.ts'
-import { go, targetOf, targetQuery, useRoute } from './lib/router.ts'
+import { go, keepKeyboard, targetOf, targetQuery, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
 import { Describe } from './views/Describe.tsx'
 import { EditMeal, NewMeal } from './views/Editor.tsx'
@@ -98,7 +98,10 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       {foods.state !== 'ok' && <div className="banner">{foods.state === 'loading' ? <p role="status">Lebensmittel werden einmalig geladen …</p> : <Notice onRetry={foods.start}>{foods.state}</Notice>}</div>}
       {screen()}
       {tab && <BottomNav path={tab} hint={hint} onHint={(used) => { setHint(false); if (used) cache.set(`${user}:held`, true) }}
-        onWay={(way) => go(`/${way === 'text' ? 'text' : 'scan'}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way === 'barcode' || way === 'tabelle' ? { art: way } : {})}`)} />}
+        onWay={(way) => {
+          if (way === 'text') keepKeyboard()
+          go(`/${way === 'text' ? 'text' : 'scan'}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way === 'barcode' || way === 'tabelle' ? { art: way } : {})}`)
+        }} />}
       <div className="toast-area" role="status" aria-live="polite">{message && <p className="toast">{message}</p>}</div>
     </AppContext>
   )

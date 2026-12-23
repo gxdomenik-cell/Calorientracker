@@ -34,13 +34,13 @@ export function Describe({ target }: { target: Target }) {
     <main className="page sub">
       <PageHeader title="Was gab es?">{target.day && <span className="pill">{dayTitle(target.day)}</span>}</PageHeader>
       <form className="form" onSubmit={(e) => { e.preventDefault(); send() }}>
+        <Panda className={`sitting${busy ? ' breathe' : ''}`} />
         <div className="card words">
           <textarea value={text} onChange={(e) => { setText(e.target.value); setProblem(null); if (state.step === 'error') reset() }} aria-label="Was gab es?" placeholder="2 Eier, ein Brot mit Butter und ein Glas Milch"
             maxLength={300} rows={4} autoFocus readOnly={busy} enterKeyHint="send" onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }} />
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         {busy ? <div className="card thinking" role="status">
-          <Panda className="breathe" />
           <span>{state.step === 'waiting' ? `Viel los, weiter in ${state.seconds} s` : 'Ich suche die Werte …'}</span>
           <button type="button" className="link" onClick={reset}>Abbrechen</button>
         </div> : <button type="submit" className="button" disabled={!text.trim()}>Weiter<ArrowRight size={21} /></button>}

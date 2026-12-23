@@ -1,7 +1,7 @@
 import csv from '../data/bls.csv?url'
 import { fromBerlin } from '../src/lib/dates.ts'
 import { SUPABASE_URL } from './config.ts'
-import { daily, diary, favorites, parseFoods, PRODUCTS, scan, settings } from './data.ts'
+import { daily, diary, favorites, parseFoods, PRODUCTS, read, scan, settings } from './data.ts'
 import { Memory, type Row, session, USER } from './server.ts'
 
 const ALIAS: Record<string, string> = { ei: 'hühnerei', eier: 'hühnerei', nudeln: 'teigwaren', pasta: 'teigwaren', spaghetti: 'teigwaren', brokkoli: 'broccoli', quark: 'speisequark' }
@@ -20,6 +20,7 @@ class Demo extends Memory {
   async call(name: string, body: Row): Promise<unknown> {
     if (name === 'kz-scan') {
       await pause(1800)
+      if (body.mode === 'text') return read(String(body.text), this.tables.kz_foods, this.match)
       return body.mode === 'label' ? { is_label: true, name: 'Beispielriegel', brand: null, base_unit: 'g', kcal: 410, protein: 8, carbs: 60, fat: 15, sugar: 22, fiber: null, sat_fat: 3, salt: 0.4 } : scan(this.scans++, this.tables.kz_foods)
     }
     await pause(500)
