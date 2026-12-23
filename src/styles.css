@@ -237,7 +237,7 @@ input::placeholder { color: #66705A; opacity: 1; }
 .loading .panda { width: 170px; }
 .banner { position: relative; z-index: 11; max-width: 480px; margin: 0 auto; padding: calc(var(--safe-top) + 8px) 14px 8px; }
 .banner > p { padding: 12px 16px; border-radius: 18px; background: var(--paper); }
-.toast-area { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--dock) + 14px); display: flex; justify-content: center; pointer-events: none; }
+.toast-area { position: fixed; z-index: 30; left: 16px; right: 16px; bottom: calc(var(--dock) + 14px); display: flex; justify-content: center; pointer-events: none; }
 .toast { padding: 13px 22px; border-radius: 25px; background: var(--ink); color: var(--paper); font-weight: 600; animation: pop .3s var(--spring); }
 @keyframes pop { from { transform: translateY(16px) scale(.9); opacity: 0; } }
 
