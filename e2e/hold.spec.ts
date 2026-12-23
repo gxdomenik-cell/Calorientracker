@@ -182,3 +182,26 @@ test('Barcode-Modus wertet kein Essen aus, Tabellen-Modus führt direkt zum Prod
   await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
   await expect(page.locator('.food-row')).toContainText('480 kcal')
 })
+
+test('Zurück bleibt in der App, auch wenn eine Seite direkt geöffnet wurde', async ({ page }) => {
+  const hash = () => new URL(page.url()).hash
+  for (const [path, button, home] of [['scan', 'Schließen', '#/heute'], ['suche', 'Zurück', '#/heute'], ['ziele', 'Zurück', '#/profil'], ['start', 'Zurück', '#/profil'], ['rezept/shakshuka/aendern', 'Zurück', '#/rezepte']]) {
+    // Etwas anderes davor im selben Tab, wie nach einem Link aus einer Nachricht
+    await page.goto('icon.svg')
+    await page.goto(`#/${path}`)
+    await page.getByRole('button', { name: button, exact: true }).click()
+    await expect.poll(hash).toBe(home)
+  }
+  // Von dort geht es wieder ganz normal vor und zurück, auch nach dem Umschalten in der Kamera
+  await page.goto('#/verlauf')
+  await page.reload()
+  await snap(page).click()
+  await page.getByRole('button', { name: 'Barcode', exact: true }).click()
+  await expect.poll(hash).toBe('#/scan?art=barcode')
+  await page.getByRole('button', { name: 'Tabelle', exact: true }).click()
+  await page.getByRole('button', { name: 'Schließen' }).click()
+  await expect.poll(hash).toBe('#/verlauf')
+  await page.goBack()
+  await page.goForward()
+  await expect.poll(hash).toBe('#/verlauf')
+})

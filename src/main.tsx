@@ -9,7 +9,7 @@ import { cache, foodsLoaded, importFoods, isMember, loadSettings, messageOf, sig
 import { today } from './lib/dates.ts'
 import { setDraft, setRecipeDraft } from './lib/draft.ts'
 import { openIfBlocked, watchCamera } from './lib/phone.ts'
-import { go, keepKeyboard, targetOf, targetQuery, useRoute } from './lib/router.ts'
+import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
 import { Describe } from './views/Describe.tsx'
 import { EditMeal, NewMeal } from './views/Editor.tsx'
@@ -146,6 +146,7 @@ function SignedIn({ user }: { user: string }) {
   )
 }
 
+trackSteps()
 const updater = { apply: () => {}, listener: (_ready: boolean) => {} }
 const update = registerSW({ onNeedRefresh: () => updater.listener(true) })
 updater.apply = () => { update(true) }
