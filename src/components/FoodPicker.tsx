@@ -128,13 +128,13 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
     <div className="picker">
       <div className="search-box">
         <Search size={22} aria-hidden="true" />
-        <input type="search" value={text} onChange={(e) => { setText(e.target.value); setEditing(false); extra.setError(null) }} placeholder="Name, Marke oder Strichcode" aria-label="Lebensmittel suchen"
+        <input type="search" value={text} onChange={(e) => { setText(e.target.value); setEditing(false); extra.setError(null) }} placeholder="Name, Marke oder Barcode" aria-label="Lebensmittel suchen"
           autoComplete="off" autoCorrect="off" enterKeyHint="search" autoFocus={!known} maxLength={80} />
       </div>
-      {code && <button type="button" className="button" disabled={extra.busy} onClick={byCode}><ScanBarcode size={21} />Strichcode suchen</button>}
+      {code && <button type="button" className="button" disabled={extra.busy} onClick={byCode}><ScanBarcode size={21} />Barcode suchen</button>}
       {known && !query && <>
         <div className="tiles ways">
-          <a className="card" href={known.scan}><i><Camera size={22} strokeWidth={2.2} /></i>Foto oder Strichcode</a>
+          <a className="card" href={known.scan}><i><Camera size={22} strokeWidth={2.2} /></i>Foto oder Barcode</a>
           <button type="button" className="card" onClick={create}><i><PencilLine size={22} strokeWidth={2.2} /></i>Selbst eintragen</button>
         </div>
         <Segments label="Listen" value={tab} options={[['recent', 'Zuletzt'], ['liked', 'Favoriten'], ['own', 'Produkte']]} onChange={(t) => { setChosen(t); setEditing(false) }} />

@@ -69,6 +69,15 @@ describe('Grenzen', () => {
     expect(await reserve(anna)).toBeNull()
     expect(await reserve(ben)).not.toBeNull()
   })
+  it('zählt geschriebene Mahlzeiten getrennt von Fotos', async () => {
+    const reserve = async (mode: string, limit: number) =>
+      (await db.query<{ r: number | null }>('select public.kz_reserve_scan($1, $2, $3) as r', [anna, mode, limit])).rows[0].r
+    expect(await reserve('label', 8)).toBeNull()
+    expect(await reserve('text', 2)).not.toBeNull()
+    expect(await reserve('text', 2)).not.toBeNull()
+    expect(await reserve('text', 2)).toBeNull()
+    await expect(reserve('sonst', 99)).rejects.toThrow()
+  })
   it('nimmt höchstens 4 Personen auf', async () => {
     const add = async (id: string) => (await db.query<{ r: boolean }>('select public.kz_add_member($1, 4) as r', [id])).rows[0].r
     expect(await add(await addUser(db, 'c@example.com', false))).toBe(true)

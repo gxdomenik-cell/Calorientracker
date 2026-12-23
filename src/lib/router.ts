@@ -30,8 +30,8 @@ export function back(fallback = '/heute') {
 
 /** Für welchen Tag und welche Mahlzeit etwas hinzugefügt wird, steht in der Adresse. */
 export interface Target { day?: string; meal?: string }
-export const targetQuery = (t: Target) => {
-  const q = new URLSearchParams()
+export const targetQuery = (t: Target, extra: Record<string, string> = {}) => {
+  const q = new URLSearchParams(extra)
   if (t.day) q.set('tag', t.day)
   if (t.meal) q.set('mahlzeit', t.meal)
   return q.size ? `?${q}` : ''

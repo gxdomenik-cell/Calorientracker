@@ -97,8 +97,8 @@ export function Profile() {
       {open === 'password' && <Sheet title="Passwort ändern" onClose={() => setOpen(null)}><PasswordForm onDone={() => setOpen(null)} /></Sheet>}
       {open === 'privacy' && <Sheet title="Datenschutz" onClose={() => setOpen(null)}>
         <p>Nur du siehst deine Einträge und deine Körperdaten in der App. Wer das Supabase-Projekt verwaltet, kann sie technisch einsehen.</p>
-        <p>Fotos gehen zur Auswertung an Groq und werden nicht gespeichert. Fotografiere keine Personen oder Dokumente mit.</p>
-        <p>Strichcodes und Markennamen werden bei Open Food Facts nachgeschlagen, ohne deinen Namen. Die Packungsbilder lädt dein Handy direkt von dort.</p>
+        <p>Fotos und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Fotos werden nicht gespeichert. Fotografiere keine Personen oder Dokumente mit.</p>
+        <p>Barcodes und Markennamen werden bei Open Food Facts nachgeschlagen, ohne deinen Namen. Die Packungsbilder lädt dein Handy direkt von dort.</p>
       </Sheet>}
       {open === 'sources' && <Sheet title="Quellen" onClose={() => setOpen(null)}>
         <p>Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Lizenz: CC BY 4.0. Daten gekürzt und umformatiert.</p>

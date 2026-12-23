@@ -185,6 +185,9 @@ export type LabelScan = { is_label: boolean; name: string | null; brand: string 
 
 export const scanMeal = (image: string, hint: string, signal: AbortSignal) =>
   callFunction<MealScan>('kz-scan', { mode: 'meal', image, hint }, { signal })
+/** Dasselbe Ergebnis wie bei einem Foto, nur aus einem geschriebenen Satz. */
+export const readMeal = (text: string, signal: AbortSignal) =>
+  callFunction<MealScan>('kz-scan', { mode: 'text', text }, { signal })
 export const scanLabel = (image: string, signal: AbortSignal) =>
   callFunction<LabelScan>('kz-scan', { mode: 'label', image }, { signal })
 

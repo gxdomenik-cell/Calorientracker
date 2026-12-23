@@ -1,6 +1,6 @@
 # Panda Pax
 
-Ein ruhiges Ernährungstagebuch für vier Personen. Essen fotografieren, Strichcode vor die Kamera halten oder suchen, Menge prüfen, speichern.
+Ein ruhiges Ernährungstagebuch für vier Personen. Essen fotografieren, Barcode vor die Kamera halten oder suchen, Menge prüfen, speichern.
 
 App: https://gxdomenik-cell.github.io/Calorientracker/
 
