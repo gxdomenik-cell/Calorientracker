@@ -373,7 +373,14 @@ test.describe('Startfragen', () => {
     await expect(page.locator('.path')).toContainText('68 kg, 16. März')
     await page.getByRole('button', { name: /^Gemütlich/ }).click()
     await expect(page.locator('.outlook')).toContainText('1.760 kcal am Tag')
+    // Zügig ist ein Kilo pro Woche, aber nie unter der Untergrenze. Das steht dann dabei.
+    await expect(page.getByRole('button', { name: /^Zügig/ })).toContainText('1 kg pro Woche')
+    await page.getByRole('button', { name: /^Zügig/ }).click()
+    await expect(page.locator('.outlook')).toContainText('1.200 kcal am Tag')
+    await expect(page.locator('.limit')).toHaveText('Weniger als 1.200 kcal wäre nicht gesund. Das sind etwa 760 g pro Woche.')
+    if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/zuegig.png` }) }
     await page.getByRole('button', { name: /^Ausgewogen/ }).click()
+    await expect(page.locator('.limit')).toHaveCount(0)
     await page.getByRole('button', { name: 'Weiter' }).click()
     await expect(page.getByRole('textbox', { name: 'Kalorien' })).toHaveValue('1480')
     await page.getByText('So ist das gerechnet').click()

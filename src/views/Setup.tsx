@@ -155,12 +155,13 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
         <div className="paces" role="group" aria-label="Tempo">
           {paces.map((n, i) => (
             <button key={n} type="button" aria-pressed={body.pace === n} onClick={() => { answer({ pace: n }); navigator.vibrate?.(8) }}>
-              <Picture name={PACE_NAMES[i][1]} size={64} /><strong>{PACE_NAMES[i][0]}</strong><small>{dec(n * 1000)} g pro Woche</small>
+              <Picture name={PACE_NAMES[i][1]} size={64} /><strong>{PACE_NAMES[i][0]}</strong><small>{n < 1 ? `${dec(n * 1000)} g` : `${dec(n)} kg`} pro Woche</small>
             </button>
           ))}
         </div>
         {until && <Path from={body.weight_kg!} to={body.target_kg!} until={until} share={ready.weeks! / slowest} />}
         <p className="outlook" aria-live="polite"><strong>{int(shown)} kcal</strong> am Tag{until && <span className="visually-hidden">, {dec(body.target_kg)} kg bis {until}</span>}</p>
+        {ready.limited && <p className="limit" role="status">Weniger als {int(ready.kcal)} kcal wäre nicht gesund.{ready.pace >= 0.01 && ` Das sind etwa ${dec(Math.round(ready.pace * 100) * 10)} g pro Woche.`}</p>}
       </>}
       {step === 'result' && ready && values && <>
         <div className="result-hero"><Panda /><NumberInput label="Kalorien" unit="kcal" value={values.kcal}

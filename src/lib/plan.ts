@@ -31,7 +31,7 @@ const FACTOR: Record<Activity, number> = { low: 1.2, light: 1.375, medium: 1.55,
 /** Darunter sollte niemand ohne ärztliche Begleitung essen. */
 export const FLOOR: Record<Sex, number> = { female: 1200, male: 1500, neutral: 1350 }
 const KCAL_PER_KG = 7700
-export const PACES: Record<GoalType, number[]> = { lose: [0.25, 0.5, 0.75], maintain: [], gain: [0.1, 0.25, 0.4] }
+export const PACES: Record<GoalType, number[]> = { lose: [0.25, 0.5, 1], maintain: [], gain: [0.1, 0.25, 0.4] }
 
 export const bmi = (kg: number, cm: number) => kg / (cm / 100) ** 2
 const kgAt = (value: number, cm: number) => value * (cm / 100) ** 2
@@ -51,8 +51,8 @@ export function plan(body: FullBody, year: number): Plan {
   const wanted = goal === 'maintain' ? 0 : body.pace ?? PACES[goal][1]
   const direction = goal === 'lose' ? -1 : 1
   const raw = need + (direction * wanted * KCAL_PER_KG) / 7
-  // Nie unter die Untergrenze und höchstens 30 % unter dem Bedarf, im Wachstum unter 18 höchstens 15 %
-  const least = Math.min(need, Math.max(FLOOR[sex], need * (year - body.birth_year < 18 ? 0.85 : 0.7)))
+  // Nie unter die Untergrenze, im Wachstum unter 18 außerdem höchstens 15 % unter dem Bedarf
+  const least = Math.min(need, year - body.birth_year < 18 ? Math.max(FLOOR[sex], need * 0.85) : FLOOR[sex])
   const kcal = Math.round((goal === 'lose' ? Math.max(raw, least) : raw) / 10) * 10
   const limited = goal === 'lose' && raw < least - 5
   const pace = limited ? Math.max(0, ((need - kcal) * 7) / KCAL_PER_KG) : wanted

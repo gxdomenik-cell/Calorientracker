@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type FullBody, plan, targetRange, tooThin } from '../../src/lib/plan.ts'
+import { FLOOR, type FullBody, PACES, plan, targetRange, tooThin } from '../../src/lib/plan.ts'
 
 const base: FullBody = { goal_type: 'maintain', sex: 'female', birth_year: 1996, height_cm: 168, weight_kg: 68, target_kg: null, activity: 'light', pace: null }
 
@@ -19,8 +19,20 @@ describe('Tagesziel', () => {
     expect(p.limited).toBe(true)
     expect(p.pace).toBeLessThan(0.15)
     expect(p.weeks).toBeGreaterThan(35)
-    // Höchstens 30 % unter dem Bedarf
-    expect(plan({ ...base, goal_type: 'lose', target_kg: 60, pace: 0.75 }, 2026).kcal).toBeGreaterThanOrEqual(1360)
+  })
+  it('rechnet zügig mit einem Kilo pro Woche', () => {
+    // Bedarf 3117, minus 1100 am Tag
+    const man: FullBody = { ...base, goal_type: 'lose', sex: 'male', weight_kg: 100, height_cm: 185, target_kg: 90, activity: 'medium', pace: PACES.lose[2] }
+    expect(plan(man, 2026)).toMatchObject({ need: 3117, kcal: 2020, pace: 1, weeks: 10, limited: false })
+  })
+  it('macht mit jeder Stufe einen Unterschied, solange die Untergrenze Platz lässt', () => {
+    for (const weight_kg of [65, 74, 90, 120]) for (const sex of ['female', 'male', 'neutral'] as const) {
+      const [slow, middle, fast] = PACES.lose.map((pace) => plan({ ...base, goal_type: 'lose', sex, weight_kg, pace }, 2026))
+      expect(slow.kcal).toBeGreaterThan(middle.kcal)
+      if (middle.kcal > FLOOR[sex]) expect(fast.kcal).toBeLessThan(middle.kcal)
+      expect(fast.kcal).toBeGreaterThanOrEqual(FLOOR[sex])
+      if (fast.limited) expect(fast.kcal).toBe(FLOOR[sex])
+    }
   })
   it('nimmt unter 18 Jahren langsamer ab', () => {
     const teen: FullBody = { ...base, goal_type: 'lose', birth_year: 2010, target_kg: 62, pace: 0.75 }
