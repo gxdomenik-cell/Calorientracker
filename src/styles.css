@@ -276,7 +276,7 @@ input::placeholder, textarea::placeholder { color: #66705A; opacity: 1; }
 
 /* Scannen */
 .scan { position: fixed; inset: 0; background: #10160B; color: #fff; overflow: hidden; }
-.scan.no-camera { background: var(--field); color: var(--ink); }
+.scan.no-camera { display: flex; flex-direction: column; background: var(--field); color: var(--ink); }
 .camera-view, .shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .shot { object-fit: contain; animation: snap .25s; }
 @keyframes snap { from { filter: brightness(3); } }
@@ -311,10 +311,13 @@ input::placeholder, textarea::placeholder { color: #66705A; opacity: 1; }
 @keyframes line { from { transform: translateY(-46px); } to { transform: translateY(46px); } }
 .scan-title.fades { animation: fade 1s 3.5s forwards; }
 @keyframes fade { to { opacity: 0; } }
-.camera-off { position: absolute; inset: 0 24px 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; font-size: 20px; font-weight: 600; }
-.camera-off .panda { width: min(210px, 26dvh); }
+.camera-off { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(6px, 2dvh, 18px); padding: calc(var(--safe-top) + 16px) 24px 12px; text-align: center; font-size: clamp(17px, 2.6dvh, 20px); font-weight: 600; }
+/* Der Panda gibt nach, wenn das Handy klein ist, der Text nie */
+.camera-off .panda { flex: 0 1 auto; min-height: 0; width: min(210px, 26dvh); object-fit: contain; }
+.camera-off p, .camera-off .link { flex: none; }
 .camera-off .link { display: flex; align-items: center; gap: 8px; }
 .scan-foot { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto; padding: 0 16px calc(max(var(--safe-bottom), 14px) + 14px); }
+.no-camera .scan-foot { position: relative; flex: none; width: 100%; }
 .scan-keys { display: flex; align-items: center; justify-content: space-around; }
 .shutter { position: relative; display: grid; place-items: center; width: 82px; height: 82px; border-radius: 50%; background: #fff; color: var(--ink); box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 7px var(--ink); transition: transform .18s var(--spring); cursor: pointer; }
 .shutter:active { transform: scale(.88); }
