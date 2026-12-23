@@ -160,6 +160,8 @@ export async function saveProduct(user: string, p: ProductInput) {
 export interface OffProduct extends Per100 {
   barcode: string; name: string; brand: string | null; base_unit: 'g' | 'ml'; serving: number | null; prepared: boolean
   size: number | null; image: string | null
+  /** Schon im eigenen Bestand. */
+  own?: boolean
 }
 export const lookupBarcode = (barcode: string) =>
   callFunction<{ found: false } | { found: true; product: OffProduct }>('kz-barcode', { barcode })

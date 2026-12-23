@@ -11,6 +11,8 @@ export interface ScanDeps {
   reserve: (mode: Mode, limit: number) => Promise<number | null>
   release: (id: number) => Promise<void>
   candidates: (terms: string[]) => Promise<Food[]>
+  /** Produkte, die die Person schon einmal erfasst hat. */
+  own: () => Promise<Product[]>
   fetch: typeof fetch
   timeoutMs?: number
 }
@@ -22,17 +24,20 @@ function checkImage(image: unknown): 'ok' | 'type' | 'size' {
   return (image.length * 3) / 4 > MAX_BYTES ? 'size' : 'ok'
 }
 
-/** Sucht ein verpacktes Produkt in der Produktdatenbank, erst genau, dann gröber. */
-async function findPacked(pack: NonNullable<VisionItem['pack']>, deps: ScanDeps): Promise<{ list: Product[]; sure: boolean }> {
+/** Sucht ein verpacktes Produkt, erst im eigenen Bestand, dann in der Produktdatenbank, dort genau und dann gröber. */
+async function findPacked(pack: NonNullable<VisionItem['pack']>, own: Product[], deps: ScanDeps): Promise<{ list: Product[]; sure: boolean }> {
   const contact = deps.env('KZ_CONTACT')
-  let found: Product[] = []
-  let ranked: { list: Product[]; sure: boolean } = { list: [], sure: false }
-  if (!contact) return ranked
+  let found = own
+  let ranked = rankProducts(pack, own)
+  if (ranked.sure || !contact) return ranked
+  let failed = 0
   for (const query of searchTexts(pack)) {
     try {
       found = [...found, ...(await searchProducts(deps.fetch, contact, query)).filter((p) => !found.some((f) => f.barcode === p.barcode))]
     } catch {
-      break // Suche überlastet: mit dem arbeiten, was da ist
+      // Suche überlastet: noch einmal gröber versuchen, dann mit dem arbeiten, was da ist
+      if (++failed > 1) break
+      continue
     }
     ranked = rankProducts(pack, found)
     // Bei Getränken fehlt in der Datenbank oft die Einheit
@@ -45,7 +50,8 @@ async function findPacked(pack: NonNullable<VisionItem['pack']>, deps: ScanDeps)
 const amountOf = (item: VisionItem, p: Product | undefined) => item.pack?.amount ?? p?.size ?? item.grams
 
 async function withFoods(meal: VisionMeal, cfg: AiConfig, deps: ScanDeps) {
-  const packed = await Promise.all(meal.items.map((item, i) => (item.pack && i < 3 ? findPacked(item.pack, deps) : null)))
+  const own = meal.items.some((i) => i.pack) ? await deps.own().catch(() => []) : []
+  const packed = await Promise.all(meal.items.map((item, i) => (item.pack && i < 3 ? findPacked(item.pack, own, deps) : null)))
   const open = meal.items.map((_, i) => !packed[i]?.list.length)
   let candidates: Food[][] = meal.items.map(() => [])
   let codes: (string | null)[] = meal.items.map(() => null)

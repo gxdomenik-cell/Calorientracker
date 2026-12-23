@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { handleScan, type Food, type ScanDeps } from '../../supabase/functions/kz-scan/handler.ts'
+import type { Product } from '../../supabase/functions/_shared/off.ts'
 
 const JPEG = '/9j/' + 'A'.repeat(400)
 const RICE: Food = { code: 'C352032', name: 'Reis poliert, gekocht', kcal: 117, protein: 3.3, carbs: 24.8, fat: 0.35, sugar: 0.1, fiber: null, sat_fat: 0.04, salt: 0.02 }
@@ -19,6 +20,7 @@ function setup(replies: (Response | Error)[], extra: Partial<ScanDeps> = {}) {
     reserve: vi.fn(async () => 7 as number | null),
     release: vi.fn(async () => {}),
     candidates: vi.fn(async () => [RICE]),
+    own: vi.fn(async () => [] as Product[]),
     fetch: vi.fn(async () => {
       const next = replies.shift()
       if (!next) throw new Error('unerwarteter Aufruf')
@@ -53,6 +55,28 @@ describe('kz-scan', () => {
     nutriments: { 'energy-kcal_100g': kcal, proteins_100g: 0, carbohydrates_100g: kcal / 4, fat_100g: 0 }, image_front_small_url: 'https://images.openfoodfacts.org/images/products/1/front.200.jpg' })
   const shop = [off('5060517885526', 'Monster Pipeline Punch', 37), off('5056784902301', 'Monster Energy Rio Punch', 30), off('5056784902264', 'Monster Rio Punch', 30), off('5060639127108', 'Pacific Punch', 36), off('5060337500401', 'Ultra White', 2)]
   const messy = [off('5060639123582', 'PUNCH MONSTER', 38, 'xx:Monster'), off('5060639123575', 'Punch Monster', 30), off('5060639123568', 'Monster Mega Punch', 200), ...shop]
+
+  const mine = (barcode: string, name: string, kcal: number): Product => ({ barcode, name, brand: 'Monster', base_unit: 'ml', serving: 500, size: null, image: null, prepared: false, own: true,
+    kcal, protein: 0, carbs: kcal / 4, fat: 0, sugar: null, fiber: null, sat_fat: null, salt: null })
+
+  it('findet ein schon gescanntes Produkt im eigenen Bestand, ganz ohne Produktsuche', async () => {
+    const get = vi.fn(async () => answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [can], hidden_fat_question: null }))
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch, own: async () => [mine('5060337500401', 'Monster Ultra White', 2), mine('5056784902301', 'Monster Rio Punch', 30)] })
+    env.KZ_CONTACT = 'test@example.com'
+    const { body } = await call()
+    expect(body.items[0]).toMatchObject({ source: 'product', source_ref: '5056784902301', sure: true, per100: { kcal: 30 } })
+    expect(body.items[0].products[0].own).toBe(true)
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('kommt auch zurecht, wenn die Produktsuche ausfällt', async () => {
+    const get = vi.fn(async (url: string) => (url.includes('groq') ? answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [can], hidden_fat_question: null }) : new Response('', { status: 503 })))
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch, own: async () => { throw new Error('db') }, candidates: async () => [] })
+    env.KZ_CONTACT = 'test@example.com'
+    const { status, body } = await call()
+    expect(status).toBe(200)
+    expect(body.items[0]).toMatchObject({ source: 'ai_estimate', name: 'Monster Energy Rio Punch', grams: 500, unit: 'ml', per100: { kcal: 47 } })
+  })
 
   it('liest die Dose und nimmt die Werte der richtigen Sorte', async () => {
     const urls: string[] = []

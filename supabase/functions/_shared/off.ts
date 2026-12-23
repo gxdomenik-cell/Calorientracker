@@ -60,13 +60,16 @@ export function normalizeProduct(barcode: string, product: Json) {
     prepared: set.preparation === 'prepared',
   }
 }
-export type Product = ReturnType<typeof normalizeProduct>
+/** own: stammt aus dem eigenen Bestand der Person. */
+export type Product = ReturnType<typeof normalizeProduct> & { own?: boolean }
 
 export interface Seen { brand: string; product: string; text: string; amount: number | null }
 
 const words = (s: string) => s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replaceAll('ß', 'ss').split(/[^a-z0-9]+/).filter((w) => w.length > 1)
 /** Sagen nichts über die Sorte aus. */
 const GENERIC = new Set(['energy', 'drink', 'drinks', 'getrank', 'the', 'and', 'und', 'mit', 'der', 'die', 'das', 'original', 'company', 'gmbh', 'marke', 'produkt', 'ml', 'neu', 'new', 'von', 'taste', 'geschmack', 'flavour', 'flavor'])
+/** Mengen wie 250 oder 300ml. */
+const NUMBER = /^\d+(ml|cl|l|g|kg)?$/
 /** Mit oder ohne Zucker ist der größte Unterschied zwischen zwei Sorten. */
 const DIET = /\b(zero|ultra|light|lite|diet|zuckerfrei|sugarfree|sugar free|no sugar|ohne zucker|absolutely)\b/
 
@@ -87,7 +90,8 @@ const best = (word: string, list: string[]) => list.reduce((m, w) => Math.max(m,
 export function searchTexts(seen: Seen): string[] {
   const brand = words(seen.brand).filter((w) => !GENERIC.has(w)).slice(0, 2)
   const kind = words(seen.product).filter((w) => !GENERIC.has(w) && !brand.includes(w)).slice(0, 4)
-  const rough = kind.length > 1 ? [...kind.slice(-1), ...kind.slice(0, 1)].map((w) => [...brand, w]) : []
+  const core = kind.filter((w) => !DIET.test(w) && w !== 'sugar' && w !== 'zucker')
+  const rough = kind.length > 1 ? [...core.slice(-1), ...core.slice(0, 1)].map((w) => [...brand, w]) : []
   const all = [[...brand, ...kind], ...rough, brand.length ? brand : kind.slice(0, 2)]
   return [...new Set(all.map((l) => l.join(' ')).filter(Boolean))].slice(0, 4)
 }
@@ -105,23 +109,23 @@ export function rankProducts(seen: Seen, products: Product[]): { list: Product[]
     const name = words(p.name)
     const own = words(p.brand ?? '')
     const hit = kind.length ? kind.reduce((a, w) => a + best(w, name), 0) / kind.length : 0
-    const extra = name.filter((w) => !GENERIC.has(w) && !own.includes(w) && best(w, printed) === 0).length
+    const extra = name.filter((w) => !GENERIC.has(w) && !NUMBER.test(w) && !own.includes(w) && best(w, printed) === 0).length
     const brandHit = brand.length === 0 || brand.some((w) => best(w, [...name, ...own]) > 0)
     // "Punch Monster" verrät nicht, welche Sorte es ist
     const vague = hit < 0.9 && extra === 0 ? 0.2 : 0
     const score = hit - vague - Math.min(extra, 4) * 0.12 - (brandHit ? 0 : 0.8) - (diet === DIET.test(p.name.toLowerCase()) ? 0 : 0.5)
       + (seen.amount !== null && p.size === seen.amount ? 0.1 : 0) + (p.protein !== null && p.carbs !== null && p.fat !== null ? 0.08 : 0) + (p.image ? 0.06 : 0)
-    return { p, score, hit, brandHit }
+    return { p, score: p.own ? score + 0.1 : score, hit, brandHit, extra }
   }).filter((s) => s.brandHit || s.hit >= 0.7).sort((a, b) => b.score - a.score)
 
   // Dieselbe Sorte steht oft mehrfach in der Datenbank
   const list: typeof scored = []
   for (const s of scored) {
-    const key = (x: Product) => words(x.name).filter((w) => !GENERIC.has(w) && !words(x.brand ?? '').includes(w)).sort().join(' ')
+    const key = (x: Product) => words(x.name).filter((w) => !GENERIC.has(w) && !brand.includes(w) && !NUMBER.test(w)).sort().join(' ')
     if (!list.some((o) => key(o.p) === key(s.p))) list.push(s)
   }
   const [first, second] = list
-  const sure = Boolean(first && first.brandHit && first.hit >= 0.9 && (!second || first.score - second.score >= 0.1 || Math.abs(first.p.kcal! - second.p.kcal!) <= 5))
+  const sure = Boolean(first && first.brandHit && first.hit >= 0.9 && first.extra === 0 && (!second || first.score - second.score >= 0.1 || Math.abs(first.p.kcal! - second.p.kcal!) <= 5))
   return { list: list.slice(0, 6).map((s) => s.p), sure }
 }
 

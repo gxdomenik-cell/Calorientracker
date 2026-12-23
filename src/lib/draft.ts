@@ -32,12 +32,12 @@ export const itemsFromFavorite = (f: Favorite): Item[] =>
 
 /** Kleine Packungen trinkt oder isst man meist ganz, große nicht. */
 const wholePack = (p: OffProduct) => (p.size !== null && p.size <= (p.base_unit === 'ml' ? 500 : 100) ? p.size : null)
-export const productFromOff = ({ prepared: _p, size: _s, image, ...p }: OffProduct): ProductInput =>
+export const productFromOff = ({ prepared: _p, size: _s, own: _o, image, ...p }: OffProduct): ProductInput =>
   ({ ...p, serving: wholePack({ ...p, prepared: _p, size: _s, image }) ?? p.serving, image_url: image, source: 'off' })
 
 /** Andere Sorte wählen, Menge behalten. */
 export const switchProduct = (item: Item, p: OffProduct): Item => ({
-  ...itemFromProduct(productFromOff(p), true), key: item.key, id: item.id, amount: item.amount, choices: item.choices, sure: true,
+  ...itemFromProduct(productFromOff(p), !p.own), key: item.key, id: item.id, amount: item.amount, choices: item.choices, sure: true,
 })
 
 export const itemsFromScan = (scan: MealScan): Item[] => scan.items.map((i) => {
