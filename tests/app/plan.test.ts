@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FLOOR, type FullBody, PACES, perMonth, plan, targetRange, tooThin } from '../../src/lib/plan.ts'
+import { FLOOR, type FullBody, LOWEST, PACES, perMonth, plan, targetRange, tooThin } from '../../src/lib/plan.ts'
 
 const base: FullBody = { goal_type: 'maintain', sex: 'female', birth_year: 1996, height_cm: 168, weight_kg: 68, target_kg: null, activity: 'light', pace: null }
 
@@ -13,12 +13,17 @@ describe('Tagesziel', () => {
     expect(plan({ ...base, goal_type: 'lose', target_kg: 63, pace: 0.5 }, 2026)).toMatchObject({ kcal: 1400, weeks: 10, limited: false })
     expect(plan({ ...base, goal_type: 'gain', target_kg: 72, pace: 0.25 }, 2026)).toMatchObject({ kcal: 2230, weeks: 16 })
   })
-  it('geht nie unter die Untergrenze und rechnet die Dauer dann ehrlich', () => {
-    const p = plan({ ...base, height_cm: 158, weight_kg: 55, target_kg: 50, birth_year: 1966, goal_type: 'lose', activity: 'low', pace: 0.75 }, 2026)
-    expect(p.kcal).toBe(1200)
-    expect(p.limited).toBe(true)
-    expect(p.pace).toBeLessThan(0.15)
-    expect(p.weeks).toBeGreaterThan(35)
+  it('rechnet auch unter dem gesunden Wert weiter, meldet es aber', () => {
+    // Bedarf 2034, minus 1100 am Tag
+    const woman: FullBody = { ...base, goal_type: 'lose', weight_kg: 74, target_kg: 68 }
+    expect(plan({ ...woman, pace: 1 }, 2026)).toMatchObject({ need: 2034, kcal: 930, pace: 1, weeks: 6, unhealthy: true, limited: false })
+    expect(plan({ ...woman, pace: 0.5 }, 2026)).toMatchObject({ kcal: 1480, unhealthy: false, limited: false })
+  })
+  it('geht nie unter 800 kcal und rechnet die Dauer dann ehrlich', () => {
+    // Bedarf 1292
+    const p = plan({ ...base, height_cm: 158, weight_kg: 55, target_kg: 50, birth_year: 1966, goal_type: 'lose', activity: 'low', pace: 1 }, 2026)
+    expect(p).toMatchObject({ kcal: LOWEST, unhealthy: true, limited: true, weeks: 12 })
+    expect(p.pace).toBeCloseTo(0.447, 3)
   })
   it('rechnet zügig mit einem Kilo pro Woche', () => {
     // Bedarf 3117, minus 1100 am Tag
@@ -34,21 +39,23 @@ describe('Tagesziel', () => {
     // 6 Kilo mit 3 Kilo im Monat dauern zwei Monate
     expect(bulk[2].weeks).toBe(9)
   })
-  it('macht mit jeder Stufe einen Unterschied, solange die Untergrenze Platz lässt', () => {
+  it('macht mit jeder Stufe einen Unterschied', () => {
     for (const weight_kg of [65, 74, 90, 120]) for (const sex of ['female', 'male', 'neutral'] as const) {
       const [slow, middle, fast] = PACES.lose.map((pace) => plan({ ...base, goal_type: 'lose', sex, weight_kg, pace }, 2026))
       expect(slow.kcal).toBeGreaterThan(middle.kcal)
-      if (middle.kcal > FLOOR[sex]) expect(fast.kcal).toBeLessThan(middle.kcal)
-      expect(fast.kcal).toBeGreaterThanOrEqual(FLOOR[sex])
-      if (fast.limited) expect(fast.kcal).toBe(FLOOR[sex])
+      expect(fast.kcal).toBeLessThan(middle.kcal)
+      expect(fast.kcal).toBeGreaterThanOrEqual(LOWEST)
+      expect(fast.unhealthy).toBe(fast.kcal < FLOOR[sex] - 5)
     }
   })
-  it('nimmt unter 18 Jahren langsamer ab', () => {
-    const teen: FullBody = { ...base, goal_type: 'lose', birth_year: 2010, target_kg: 62, pace: 0.75 }
-    const p = plan(teen, 2026)
-    expect(p.limited).toBe(true)
-    expect(p.kcal / p.need).toBeCloseTo(0.85, 2)
-    expect(plan({ ...teen, birth_year: 2008 }, 2026).kcal).toBeLessThan(p.kcal)
+  it('unterscheidet auch unter 18 Jahren, aber nie unter dem gesunden Mindestwert', () => {
+    const teen: FullBody = { ...base, goal_type: 'lose', sex: 'male', birth_year: 2009, height_cm: 180, weight_kg: 110, target_kg: 80, activity: 'light', pace: null }
+    const [slow, middle, fast] = PACES.lose.map((pace) => plan({ ...teen, pace }, 2026))
+    // Bedarf 2949
+    expect([slow.kcal, middle.kcal, fast.kcal]).toEqual([2670, 2400, 1850])
+    expect([slow.unhealthy, middle.unhealthy, fast.unhealthy]).toEqual([false, true, true])
+    expect(fast).toMatchObject({ pace: 1, weeks: 30, limited: false })
+    expect(plan({ ...teen, weight_kg: 70, target_kg: 65, pace: 1 }, 2026)).toMatchObject({ kcal: FLOOR.male, unhealthy: true, limited: true })
   })
 
   it('verteilt die Kalorien vollständig auf die Nährstoffe', () => {
@@ -56,7 +63,7 @@ describe('Tagesziel', () => {
       const p = plan({ ...base, goal_type, weight_kg, activity, pace: 0.25 }, 2026)
       expect(Math.abs(p.protein * 4 + p.carbs * 4 + p.fat * 9 - p.kcal)).toBeLessThan(12)
       expect(p.carbs).toBeGreaterThan(50)
-      expect(p.kcal).toBeGreaterThanOrEqual(1200)
+      expect(p.kcal).toBeGreaterThanOrEqual(LOWEST)
     }
   })
   it('rechnet bei Untergewicht kein Abnehmen und erlaubt kein zu niedriges Wunschgewicht', () => {

@@ -73,7 +73,9 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
   const index = steps.indexOf(step)
   // Grenzen der Zahl, die gerade im Feld steht und nicht passt
   const [wrong, setWrong] = useState<string | null>(null)
-  const answer = (patch: Partial<Body>) => { setOwn(null); setError(null); setBody((b) => ({ ...b, ...patch })) }
+  // Bestätigt, dass das Ziel nicht gesund ist. Gilt nur für genau diese Angaben
+  const [agreed, setAgreed] = useState(false)
+  const answer = (patch: Partial<Body>) => { setOwn(null); setError(null); setAgreed(false); setBody((b) => ({ ...b, ...patch })) }
 
   const [low, high] = targetRange(body)
   const goal = body.goal_type
@@ -90,6 +92,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
     window.scrollTo(0, 0)
   }
   const next = () => {
+    if (step === 'pace' && ready?.unhealthy && !agreed) return setError('Bitte bestätige das zuerst.')
     if (!wrong) return leave(steps[index + 1])
     // Das Feld springt sichtbar auf die letzte gültige Zahl zurück
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -162,7 +165,11 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
         </div>
         {until && <Path from={body.weight_kg!} to={body.target_kg!} until={until} share={ready.weeks! / slowest} />}
         <p className="outlook" aria-live="polite"><strong>{int(shown)} kcal</strong> am Tag{until && <span className="visually-hidden">, {dec(body.target_kg)} kg bis {until}</span>}</p>
-        {ready.limited && <p className="limit" role="status">Weniger als {int(ready.kcal)} kcal wäre nicht gesund.{ready.pace >= 0.01 && ` Das sind etwa ${dec(Math.round(ready.pace * 100) * 10)} g pro Woche.`}</p>}
+        {ready.limited && <p className="limit" role="status">Tiefer rechnet die App nicht.{ready.pace >= 0.01 && ` Das sind etwa ${dec(Math.round(ready.pace * 100) * 10)} g pro Woche.`}</p>}
+        {ready.unhealthy && <label className="agree">
+          <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setError(null) }} />
+          <span><strong>Das ist nicht gesund.</strong><small>Ich weiß das und möchte es trotzdem.</small></span>
+        </label>}
       </>}
       {step === 'result' && ready && values && <>
         <div className="result-hero"><Panda /><NumberInput label="Kalorien" unit="kcal" value={values.kcal}
@@ -179,7 +186,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
             <li><span>mit deiner Bewegung</span><b>{int(ready.need)} kcal</b></li>
             <li><span>{goal === 'lose' ? 'zum Abnehmen weniger' : goal === 'gain' ? 'zum Zunehmen mehr' : goal === 'bulk' ? 'zum Bulken mehr' : 'zum Halten gleich viel'}</span><b>{ready.kcal >= ready.need ? '+' : '−'}{int(Math.abs(ready.kcal - ready.need))} kcal</b></li>
           </ul>
-          {ready.limited && <p>Weniger wäre nicht gesund, darum dauert es etwas länger.</p>}
+          {ready.limited && <p>Tiefer rechnet die App nicht, darum dauert es länger.</p>}
           <p>Formel nach Mifflin-St Jeor, eine Schätzung. Nicht geeignet in der Schwangerschaft, in der Stillzeit oder bei Krankheit.</p>
         </details>
       </>}

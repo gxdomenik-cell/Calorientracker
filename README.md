@@ -26,7 +26,7 @@ Schlüssel gehören nur dorthin, nie in dieses öffentliche Repo. Suche und Tage
 1. Grundumsatz nach Mifflin-St Jeor aus Geschlecht, Alter, Größe und Gewicht.
 2. Mal Bewegung: 1,2 / 1,375 / 1,55 / 1,725.
 3. Abnehmen zieht ab, Zunehmen legt etwas drauf (100 bis 400 g pro Woche), Bulking deutlich mehr (2 bis 3 kg pro Monat), Halten bleibt gleich. Ein Kilo entspricht 7.700 kcal, das Tempo ist wählbar.
-4. Grenzen: nie unter 1.200 (Frau), 1.500 (Mann) oder 1.350 kcal (divers), unter 18 Jahren außerdem höchstens 15 % unter dem Bedarf. Greift eine Grenze, zeigt die App das tatsächliche Tempo. Bei Untergewicht wird kein Abnehmen berechnet.
+4. Unter 1.200 (Frau), 1.500 (Mann) oder 1.350 kcal (divers) muss man bestätigen, dass das nicht gesund ist, unter 18 Jahren schon ab 15 % unter dem Bedarf. Tiefer als 800 kcal rechnet die App nicht, unter 18 nicht tiefer als die drei Werte oben. Dann zeigt sie das tatsächliche Tempo. Bei Untergewicht wird kein Abnehmen berechnet.
 5. Eiweiß 1,8 g je Kilo (Halten 1,4 g), Fett 30 % der Kalorien, der Rest Kohlenhydrate. Alles lässt sich überschreiben.
 
 ## So arbeitet der Scan
