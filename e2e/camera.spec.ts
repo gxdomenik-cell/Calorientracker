@@ -161,12 +161,13 @@ test('Ohne Live-Bild öffnet jeder Knopf gleich die Handykamera', async () => {
   const chooser = () => page.waitForEvent('filechooser', { timeout: 5000 })
   const jpg = async (svg: Buffer) => ({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: await sharp(svg).flatten().jpeg().toBuffer() })
 
-  // Beim ersten Mal weiß die App noch nicht Bescheid, die Handykamera öffnet sich trotzdem mit demselben Tipp
-  let next = chooser()
+  // Beim ersten Mal versucht die App das Live-Bild und zeigt dann den Knopf für die Handykamera. Danach weiß sie Bescheid
   await snap(page).tap()
-  await next
   await expect(page.getByText('Das Live-Bild ist hier gesperrt.')).toBeVisible()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/kamera-gesperrt.png` })
+  let next = chooser()
+  await page.getByRole('button', { name: 'Foto machen' }).click()
+  await next
   await page.getByRole('button', { name: 'Schließen' }).click()
 
   for (const [way, button] of [['KI-Scan', 'Foto machen'], ['Nährwerttabelle', 'Tabelle fotografieren'], ['Barcode', 'Barcode fotografieren']] as const) {

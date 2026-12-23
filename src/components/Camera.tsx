@@ -17,8 +17,7 @@ interface Props {
   onCode: (code: string) => void
   /** Strichcodes lassen sich gerade nicht lesen. */
   onBlind: () => void
-  /** asked: Die Person wurde gefragt, der Browser hat nicht von sich aus abgelehnt. */
-  onError: (trouble: Trouble, asked: boolean) => void
+  onError: (trouble: Trouble) => void
 }
 
 const WANTED: (MediaTrackConstraints | true)[] = [
@@ -64,7 +63,6 @@ export function Camera(props: Props) {
     const connect = async () => {
       if (opening) return
       opening = true
-      const since = performance.now()
       try {
         const next = await openCamera()
         if (!active) return next.getTracks().forEach((t) => t.stop())
@@ -79,7 +77,7 @@ export function Camera(props: Props) {
       } catch (e) {
         if (!active) return
         const name = e instanceof DOMException ? e.name : ''
-        latest.current.onError(refused(e) ? 'blocked' : ['NotReadableError', 'AbortError'].includes(name) ? 'busy' : 'missing', performance.now() - since > 700)
+        latest.current.onError(refused(e) ? 'blocked' : ['NotReadableError', 'AbortError'].includes(name) ? 'busy' : 'missing')
       } finally {
         opening = false
       }

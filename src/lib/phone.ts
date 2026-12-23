@@ -1,18 +1,11 @@
 // Die Kamera des Handys als Ersatz, wo der Browser kein Live-Bild erlaubt. Sie öffnet sich nur direkt nach einem Fingertipp.
+/** Erst nach einem echten Versuch gesetzt. Eine Vorabfrage beim Browser meldet auch dann „gesperrt“, wenn die Person noch gar nicht gefragt wurde. */
 let blocked = false
 let field: HTMLInputElement | null = null
 let receive: ((photo: File) => void) | null = null
 
 export const liveBlocked = () => blocked
 export const setLiveBlocked = (b: boolean) => { blocked = b }
-
-/** Fragt den Browser, ob die Kamera für diese Seite schon gesperrt ist. */
-export function watchCamera() {
-  navigator.permissions?.query({ name: 'camera' as PermissionName }).then((status) => {
-    blocked ||= status.state === 'denied'
-    status.addEventListener('change', () => { blocked = status.state === 'denied' })
-  }).catch(() => {})
-}
 
 /** Wer die Fotos bekommt. Gibt eine Funktion zum Abmelden zurück. */
 export function onPhonePhoto(fn: (photo: File) => void) {

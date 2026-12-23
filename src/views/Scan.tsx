@@ -132,13 +132,7 @@ export function Scan({ target, mode }: { target: Target; mode: ScanMode }) {
   const arrived = useRef(analyze)
   arrived.current = analyze
   useEffect(() => onPhonePhoto((file) => arrived.current(file)), [])
-  const noLive = (trouble: Trouble, asked: boolean) => {
-    setNoCamera(trouble)
-    if (trouble === 'busy') return
-    setLiveBlocked(true)
-    // Sofort abgelehnt heißt: Niemand wurde gefragt. Der Tipp von eben zählt noch, also gleich die Handykamera öffnen
-    if (!asked && !photo) openIfBlocked()
-  }
+  const noLive = (trouble: Trouble) => { setNoCamera(trouble); setLiveBlocked(trouble !== 'busy') }
 
   if (form) return (
     <main className="page sub">

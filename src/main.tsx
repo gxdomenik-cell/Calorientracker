@@ -8,7 +8,7 @@ import { Loading, Notice } from './components/ui.tsx'
 import { cache, foodsLoaded, importFoods, isMember, loadSettings, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
 import { today } from './lib/dates.ts'
 import { setDraft, setRecipeDraft } from './lib/draft.ts'
-import { openIfBlocked, watchCamera } from './lib/phone.ts'
+import { openIfBlocked } from './lib/phone.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
 import { Describe } from './views/Describe.tsx'
@@ -60,7 +60,6 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const [hint, setHint] = useState(() => cache.get(`${user}:held`) !== true)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const foods = useFoods(user)
-  useEffect(watchCamera, [])
 
   // Nach Mitternacht oder nach längerer Pause den Tag und die Daten auffrischen
   useEffect(() => {
