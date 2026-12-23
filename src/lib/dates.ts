@@ -48,6 +48,8 @@ const format = (options: Intl.DateTimeFormatOptions) => {
   return (day: string) => f.format(utc(day))
 }
 export const weekdayShort = (day: string) => format({ weekday: 'short' })(day).replace('.', '')
+/** Ein Buchstabe, für die schmale Wochenleiste. */
+export const weekdayLetter = (day: string) => weekdayShort(day)[0]
 export const dateLong = format({ weekday: 'long', day: 'numeric', month: 'long' })
 export const dateShort = format({ day: 'numeric', month: 'short' })
 export const monthName = format({ month: 'long', year: 'numeric' })

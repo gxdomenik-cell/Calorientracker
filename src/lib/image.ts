@@ -1,4 +1,4 @@
-export const MAX_SIDE = 1280
+export const MAX_SIDE = 1440
 const MAX_BASE64 = 2_600_000
 
 function toBase64(blob: Blob): Promise<string> {

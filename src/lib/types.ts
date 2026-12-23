@@ -1,3 +1,6 @@
+import type { OffProduct } from './api.ts'
+import type { Body } from './plan.ts'
+
 export const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'fiber', 'sat_fat', 'salt'] as const
 export type Nutrient = (typeof NUTRIENTS)[number]
 /** Werte je 100 g oder 100 ml. null heißt: nicht bekannt, nie 0. */
@@ -53,6 +56,8 @@ export type ProductInput = {
   base_unit: Unit
   serving: number | null
   source: 'off' | 'label' | 'manual'
+  /** Packungsbild bei Open Food Facts, nie ein eigenes Foto. */
+  image_url?: string | null
 } & Per100
 export type Product = ProductInput & { id: string; updated_at: string }
 
@@ -67,14 +72,18 @@ export interface Item {
   source: Source
   source_ref: string | null
   range?: [number, number]
+  /** Mögliche Sorten aus dem Foto. sure: eindeutig gelesen. */
+  choices?: OffProduct[]
+  sure?: boolean
+  image?: string | null
   /** Wird beim Speichern in den eigenen Bestand übernommen. */
   product?: ProductInput
 }
 
 export interface Favorite { id: string; name: string; items: FavoriteItem[] }
-export type FavoriteItem = Omit<Item, 'key' | 'id' | 'range' | 'product'> & { icon?: Icon }
+export type FavoriteItem = Omit<Item, 'key' | 'id' | 'range' | 'product' | 'choices' | 'sure' | 'image'> & { icon?: Icon }
 
-export interface Settings {
+export interface Settings extends Body {
   display_name: string | null
   goal_kcal: number | null
   goal_protein: number | null

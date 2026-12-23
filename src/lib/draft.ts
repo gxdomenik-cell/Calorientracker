@@ -1,20 +1,15 @@
+import type { MealDraft, MealScan, OffProduct } from './api.ts'
 import { berlin, suggestMeal } from './dates.ts'
-import { defaultName, iconFor, pickPer100, uid } from './nutrition.ts'
-import type { MealDraft, OffProduct } from './api.ts'
+import { defaultName, EMPTY, iconFor, pickPer100, uid } from './nutrition.ts'
 import type { Target } from './router.ts'
 import { type Favorite, type Food, type Icon, type Item, MEALS, type Meal, type Product, type ProductInput } from './types.ts'
 
-/** Noch nicht gespeicherte Mahlzeit. Lebt nur im Arbeitsspeicher. */
-export interface Draft extends MealDraft { photo?: boolean; fatQuestion?: string | null }
+/** Noch nicht gespeicherte Mahlzeit. Lebt nur im Arbeitsspeicher, auch das Foto. */
+export interface Draft extends MealDraft { photo?: Blob; fatQuestion?: string | null }
 
 let current: Draft | null = null
 export const getDraft = () => current
 export const setDraft = (d: Draft | null) => { current = d }
-
-/** Das gewählte Foto liegt nur hier und wird nach der Auswertung verworfen. */
-let photo: Blob | null = null
-export const setPhoto = (f: Blob | null) => { photo = f }
-export const takePhoto = () => { const f = photo; photo = null; return f }
 
 export function newDraft(target: Target, items: Item[], name?: string, icon?: Icon): Draft {
   const now = berlin()
@@ -29,10 +24,27 @@ export const itemFromFood = (f: Food): Item => ({
 export const itemFromProduct = (p: ProductInput | Product, save = false): Item => ({
   key: uid(), name: p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.name} (${p.brand})` : p.name,
   amount: p.serving ?? 100, unit: p.base_unit, per100: pickPer100(p),
-  source: p.source === 'manual' ? 'manual' : 'product', source_ref: p.barcode, product: save ? p : undefined,
+  source: p.source === 'manual' ? 'manual' : 'product', source_ref: p.barcode, product: save ? p : undefined, image: p.image_url,
 })
 
 export const itemsFromFavorite = (f: Favorite): Item[] =>
   f.items.map(({ icon: _icon, ...i }) => ({ ...i, key: uid(), per100: pickPer100(i.per100) }))
 
-export const productFromOff = ({ prepared: _p, ...p }: OffProduct): ProductInput => ({ ...p, source: 'off' })
+/** Kleine Packungen trinkt oder isst man meist ganz, große nicht. */
+const wholePack = (p: OffProduct) => (p.size !== null && p.size <= (p.base_unit === 'ml' ? 500 : 100) ? p.size : null)
+export const productFromOff = ({ prepared: _p, size: _s, image, ...p }: OffProduct): ProductInput =>
+  ({ ...p, serving: wholePack({ ...p, prepared: _p, size: _s, image }) ?? p.serving, image_url: image, source: 'off' })
+
+/** Andere Sorte wählen, Menge behalten. */
+export const switchProduct = (item: Item, p: OffProduct): Item => ({
+  ...itemFromProduct(productFromOff(p), true), key: item.key, id: item.id, amount: item.amount, choices: item.choices, sure: true,
+})
+
+export const itemsFromScan = (scan: MealScan): Item[] => scan.items.map((i) => {
+  const base: Item = {
+    key: uid(), name: i.food_name ?? i.name, amount: Math.round(i.grams), unit: i.unit ?? 'g',
+    per100: i.per100 ?? EMPTY, source: i.source, source_ref: i.source_ref, range: [i.grams_min, i.grams_max],
+  }
+  const [first] = i.products ?? []
+  return first ? { ...switchProduct({ ...base, choices: i.products }, first), sure: i.sure } : base
+})
