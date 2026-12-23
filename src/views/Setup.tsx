@@ -70,6 +70,8 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
   const { busy, error, setError, run } = useAction()
   const steps = stepsFor(body)
   const index = steps.indexOf(step)
+  // Grenzen der Zahl, die gerade im Feld steht und nicht passt
+  const [wrong, setWrong] = useState<string | null>(null)
   const answer = (patch: Partial<Body>) => { setOwn(null); setError(null); setBody((b) => ({ ...b, ...patch })) }
 
   const [low, high] = targetRange(body)
@@ -81,10 +83,19 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
       answer({ target_kg: goal === 'gain' ? Math.min(high, Math.round(kg) + 3) : Math.max(low, Math.round(kg) - 5) })
     }
     if (next === 'pace' && !paces.includes(body.pace ?? -1)) answer({ pace: paces[1] })
+    setWrong(null)
+    setError(null)
     setStep(next)
     window.scrollTo(0, 0)
   }
-  const next = () => leave(steps[index + 1])
+  const next = () => {
+    if (!wrong) return leave(steps[index + 1])
+    // Das Feld springt sichtbar auf die letzte gültige Zahl zurück
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    setError(wrong)
+    setWrong(null)
+  }
+  const limits = (text: string) => (w: boolean) => { setError(null); setWrong(w ? text : null) }
   // Nach einer Auswahl kurz zeigen, was getippt wurde, dann von allein weiter
   const [auto, setAuto] = useState(0)
   useEffect(() => {
@@ -131,15 +142,15 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
 
       {step === 'goal' && <div className="choices-list">{GOALS.map(([v, name, pic]) => <Choice key={v} active={goal === v} picture={pic} title={name} text={v === 'gain' ? 'Bulking' : undefined} onClick={() => pick({ goal_type: v })} />)}</div>}
       {step === 'sex' && <div className="choices-list">{SEXES.map(([v, name, icon]) => <Choice key={v} active={body.sex === v} icon={icon} title={name} onClick={() => pick({ sex: v })} />)}</div>}
-      {step === 'age' && <Ruler key="age" label="Alter" unit="Jahre" min={18} max={99} step={1} value={year - body.birth_year!} onChange={(n) => answer({ birth_year: year - Math.round(n) })} />}
-      {step === 'height' && <Ruler key="height" label="Größe" unit="cm" min={120} max={230} step={1} value={body.height_cm!} onChange={(n) => answer({ height_cm: n })} />}
-      {step === 'weight' && <Ruler key="weight" label="Gewicht" unit="kg" min={35} max={250} step={0.5} value={body.weight_kg!} onChange={(n) => answer({ weight_kg: n })} />}
+      {step === 'age' && <Ruler key="age" label="Alter" unit="Jahre" min={18} max={99} step={1} value={year - body.birth_year!} onChange={(n) => answer({ birth_year: year - Math.round(n) })} onWrong={limits('Die Berechnung gilt von 18 bis 99 Jahren.')} />}
+      {step === 'height' && <Ruler key="height" label="Größe" unit="cm" min={120} max={230} step={1} value={body.height_cm!} onChange={(n) => answer({ height_cm: n })} onWrong={limits('Bitte gib 120 bis 230 cm ein.')} />}
+      {step === 'weight' && <Ruler key="weight" label="Gewicht" unit="kg" min={35} max={250} step={0.5} value={body.weight_kg!} onChange={(n) => answer({ weight_kg: n })} onWrong={limits('Bitte gib 35 bis 250 kg ein.')} />}
       {step === 'thin' && <>
         <p className="lead">Bei deiner Größe ist das Gewicht schon niedrig. Such dir ein anderes Ziel aus, oder sprich mit deiner Ärztin oder deinem Arzt.</p>
         <div className="choices-list">{GOALS.slice(1).map(([v, name, pic]) => <Choice key={v} active={false} picture={pic} title={name} onClick={() => { answer({ goal_type: v }); leave('activity') }} />)}</div>
       </>}
       {step === 'activity' && <div className="choices-list">{ACTIVITIES.map(([v, name, text, pic]) => <Choice key={v} active={body.activity === v} picture={pic} title={name} text={text} onClick={() => pick({ activity: v })} />)}</div>}
-      {step === 'target' && <Ruler key="target" label="Wunschgewicht" unit="kg" min={low} max={high} step={0.5} value={body.target_kg!} onChange={(n) => answer({ target_kg: n })} />}
+      {step === 'target' && <Ruler key="target" label="Wunschgewicht" unit="kg" min={low} max={high} step={0.5} value={body.target_kg!} onChange={(n) => answer({ target_kg: n })} onWrong={limits(`Bitte gib ${dec(low)} bis ${dec(high)} kg ein.`)} />}
       {step === 'pace' && ready && <>
         <div className="paces" role="group" aria-label="Tempo">
           {paces.map((n, i) => (

@@ -344,6 +344,14 @@ test.describe('Startfragen', () => {
     await expect(page.locator('.dock')).toHaveCount(0)
     await page.getByRole('button', { name: 'Abnehmen' }).click()
     await page.getByRole('button', { name: 'Frau' }).click()
+    // Zu jung: Es wird nicht heimlich mit einer anderen Zahl gerechnet
+    await page.getByRole('textbox', { name: 'Alter' }).fill('15')
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    await expect(page.getByRole('alert')).toHaveText('Die Berechnung gilt von 18 bis 99 Jahren.')
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/alter.png` })
+    await expect(page.getByRole('textbox', { name: 'Alter' })).toHaveValue('30')
+    await page.getByRole('textbox', { name: 'Alter' }).fill('31')
+    await expect(page.getByRole('alert')).toHaveCount(0)
     await page.getByRole('textbox', { name: 'Alter' }).fill('30')
     await page.getByRole('button', { name: 'Weiter' }).click()
     await page.getByRole('textbox', { name: 'Größe' }).fill('168')
@@ -411,6 +419,8 @@ test.describe('Startfragen', () => {
     await page.getByRole('button', { name: 'Übernehmen' }).click()
     await expect.poll(() => server.tables.kz_settings[0].goal_kcal).toBe(3000)
     expect(server.tables.kz_settings[0]).toMatchObject({ goal_type: 'gain', target_kg: 58, pace: 0.25 })
+    // Erst nach dem Speichern wechselt die App selbst zur Startseite
+    await expect(page.locator('.hero-number')).toHaveText('3.000kcal übrig')
 
     await page.goto('#/start')
     await answer('Gewicht halten', '78')

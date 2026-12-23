@@ -4,8 +4,10 @@ import { NumberInput } from './ui.tsx'
 const GAP = 11
 
 /** Maßband zum Wischen. Die Zahl darüber lässt sich auch eintippen. */
-export function Ruler({ label, unit, value, min, max, step, onChange }: {
+export function Ruler({ label, unit, value, min, max, step, onChange, onWrong }: {
   label: string; unit: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void
+  /** Meldet, ob gerade eine Zahl außerhalb der Grenzen im Feld steht. */
+  onWrong: (wrong: boolean) => void
 }) {
   const band = useRef<HTMLDivElement>(null)
   const own = useRef(false)
@@ -27,7 +29,11 @@ export function Ruler({ label, unit, value, min, max, step, onChange }: {
 
   return (
     <div className="ruler">
-      <div className="ruler-value"><NumberInput label={label} value={value} unit={unit} onChange={(n) => { if (n !== null && n >= min && n <= max) onChange(n) }} /></div>
+      <div className="ruler-value"><NumberInput label={label} value={value} unit={unit} onChange={(n) => {
+        const fits = n !== null && n >= min && n <= max
+        if (fits) onChange(n)
+        onWrong(!fits)
+      }} /></div>
       <div ref={band} className="ruler-band" role="slider" tabIndex={0} aria-label={`${label} wischen`} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={`${value} ${unit}`}
         onKeyDown={(e) => {
           const n = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0
@@ -35,7 +41,7 @@ export function Ruler({ label, unit, value, min, max, step, onChange }: {
         }}
         onScroll={(e) => {
           const next = fit(min + Math.round(e.currentTarget.scrollLeft / GAP) * step)
-          if (Math.abs(next - fit(value)) >= step / 2) { own.current = true; onChange(next); navigator.vibrate?.(3) }
+          if (Math.abs(next - fit(value)) >= step / 2) { own.current = true; onWrong(false); onChange(next); navigator.vibrate?.(3) }
         }}>
         <div className="ruler-ticks" style={{ width: count * GAP + 1, '--gap': `${GAP}px`, '--major': `${GAP * major}px`, '--shift': `${GAP * shift}px` } as React.CSSProperties}>
           {Array.from({ length: Math.floor((count - shift) / major) + 1 }, (_, i) => <span key={i} style={{ left: (shift + i * major) * GAP }}>{first + i * major * step}</span>)}
