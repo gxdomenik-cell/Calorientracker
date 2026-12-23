@@ -31,7 +31,14 @@ Schlüssel gehören nur dorthin, nie in dieses öffentliche Repo. Suche und Tage
 
 ## So arbeitet der Scan
 
-Eine Kamera für alles. Einen Barcode liest das Handy selbst, sobald er im Bild ist. Der Auslöser schickt das Foto zur Auswertung. Hält man den Kamera-Knopf gedrückt, steigen vier Knöpfe auf: KI-Scan, Barcode, Nährwerttabelle und Text.
+Eine Kamera mit drei Arten, die sich darin umschalten lassen. Hält man den Kamera-Knopf gedrückt, führen vier Knöpfe direkt dorthin: KI-Scan, Barcode, Nährwerttabelle und Text.
+
+- **KI-Scan:** Der Auslöser schickt das Foto zur Auswertung. Große Barcodes liest das Handy nebenbei selbst.
+- **Barcode:** Das Handy liest von allein, aber nur, was im kleinen Viereck liegt.
+- **Tabelle:** Der Auslöser schickt nur den Rahmen zur Auswertung.
+- Erlaubt der Browser kein Live-Bild, öffnet derselbe Knopf die Kamera des Handys.
+
+Was dabei herauskommt:
 
 - **Packung:** Die KI liest Marke und Sorte ab. Gesucht wird erst in den eigenen Produkten, dann in der Markenliste, dann bei Open Food Facts. Ist die Sorte nicht eindeutig, stehen mehrere zur Wahl.
 - **Teller:** Die KI nennt Zutaten und schätzt Gramm, die Nährwerte kommen aus dem Bundeslebensmittelschlüssel.

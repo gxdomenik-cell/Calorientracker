@@ -126,7 +126,8 @@ export function Scan({ target, mode }: { target: Target; mode: ScanMode }) {
   const busy = reading || lookup.busy || state.step === 'working' || state.step === 'waiting'
   const error = lookup.error ?? (state.step === 'error' ? state.message : problem)
   const again = () => { reset(); setProblem(null); lookup.setError(null); setPhoto(null) }
-  const switchTo = (next: ScanMode) => { again(); setTable(null); go(scanPath(target, next), true) }
+  // Andere Art gewählt: Alte Meldungen und Fotos gehören nicht mehr dazu, die Kamera läuft weiter
+  useEffect(() => { again(); setTable(null) }, [mode])
   /** Fotos aus der Handykamera, die sich schon mit dem Tipp auf den Knopf geöffnet hat. */
   const arrived = useRef(analyze)
   arrived.current = analyze
@@ -176,7 +177,7 @@ export function Scan({ target, mode }: { target: Target; mode: ScanMode }) {
           {!told && view !== 'barcode' && <p className="scan-note"><span>Fotos gehen zur Auswertung an Groq und werden nicht gespeichert. Bitte ohne Personen.</span>
             <button type="button" onClick={() => { cache.set(`${user}:told`, true); setTold(true) }}>Okay</button></p>}
           {!table && <div className="scan-modes" role="group" aria-label="Was möchtest du scannen?">
-            {MODES.map(([m, label, Icon]) => <button key={m} type="button" aria-pressed={m === mode} onClick={() => m !== mode && switchTo(m)}><Icon size={19} strokeWidth={2.3} />{label}</button>)}
+            {MODES.map(([m, label, Icon]) => <button key={m} type="button" aria-pressed={m === mode} onClick={() => m !== mode && go(scanPath(target, m), true)}><Icon size={19} strokeWidth={2.3} />{label}</button>)}
           </div>}
           {noCamera ? <div className="scan-still">
             <button type="button" className="button" onClick={openPhoneCamera}><CameraIcon size={22} />{view === 'barcode' ? 'Barcode fotografieren' : view === 'tabelle' ? 'Tabelle fotografieren' : 'Foto machen'}</button>
