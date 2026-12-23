@@ -373,14 +373,29 @@ test.describe('Startfragen', () => {
     await expect(page.locator('.path')).toContainText('68 kg, 16. März')
     await page.getByRole('button', { name: /^Gemütlich/ }).click()
     await expect(page.locator('.outlook')).toContainText('1.760 kcal am Tag')
-    // Zügig ist ein Kilo pro Woche, aber nie unter der Untergrenze. Das steht dann dabei.
+    await expect(page.locator('.agree')).toHaveCount(0)
+    // Zügig ist ein Kilo pro Woche. Ist das nicht gesund, muss man es bestätigen.
     await expect(page.getByRole('button', { name: /^Zügig/ })).toContainText('1 kg pro Woche')
     await page.getByRole('button', { name: /^Zügig/ }).click()
-    await expect(page.locator('.outlook')).toContainText('1.200 kcal am Tag')
-    await expect(page.locator('.limit')).toHaveText('Weniger als 1.200 kcal wäre nicht gesund. Das sind etwa 760 g pro Woche.')
-    if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/zuegig.png` }) }
-    await page.getByRole('button', { name: /^Ausgewogen/ }).click()
+    await expect(page.locator('.outlook')).toContainText('930 kcal am Tag')
+    await expect(page.locator('.path')).toContainText('68 kg, 2. Feb.')
     await expect(page.locator('.limit')).toHaveCount(0)
+    const agree = page.getByRole('checkbox', { name: /Das ist nicht gesund/ })
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    await expect(page.getByRole('alert')).toHaveText('Bitte bestätige das zuerst.')
+    await agree.check()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/zuegig.png` }) }
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    await expect(page.getByRole('textbox', { name: 'Kalorien' })).toHaveValue('930')
+    await page.getByRole('button', { name: 'Zurück' }).click()
+    await expect(agree).toBeChecked()
+    await page.getByRole('button', { name: /^Ausgewogen/ }).click()
+    await expect(agree).toHaveCount(0)
+    // Die Bestätigung gilt nur für die Angaben, zu denen sie gegeben wurde
+    await page.getByRole('button', { name: /^Zügig/ }).click()
+    await expect(agree).not.toBeChecked()
+    await page.getByRole('button', { name: /^Ausgewogen/ }).click()
     await page.getByRole('button', { name: 'Weiter' }).click()
     await expect(page.getByRole('textbox', { name: 'Kalorien' })).toHaveValue('1480')
     await page.getByText('So ist das gerechnet').click()
@@ -392,6 +407,32 @@ test.describe('Startfragen', () => {
       activity: 'light', pace: 0.5, goal_kcal: 1480, goal_protein: 130, goal_carbs: 130, goal_fat: 49 })
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Heute' })).toBeVisible()
+  })
+
+  test('Mit 17 Jahren macht jedes Tempo einen Unterschied', async ({ page, server }) => {
+    Object.assign(server.tables.kz_settings[0], { goal_type: 'lose', sex: 'male', birth_year: 2009, height_cm: 180, weight_kg: 110, target_kg: 80, activity: 'light', pace: 0.5 })
+    await page.setViewportSize({ width: 360, height: 640 })
+    await page.goto('')
+    await page.goto('#/start')
+    await page.getByRole('button', { name: /^Abnehmen/ }).click()
+    await page.getByRole('button', { name: 'Mann', exact: true }).click()
+    for (const q of ['Wie alt', 'Wie groß', 'Was wiegst']) { await expect(page.getByRole('heading', { name: q })).toBeVisible(); await page.getByRole('button', { name: 'Weiter' }).click() }
+    await page.getByRole('button', { name: /^Etwas/ }).click()
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    for (const [name, kcal, agree] of [['Gemütlich', '2.670', 0], ['Ausgewogen', '2.400', 1], ['Zügig', '1.850', 1]] as const) {
+      await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+      await expect(page.locator('.outlook')).toContainText(`${kcal} kcal am Tag`)
+      await expect(page.locator('.agree')).toHaveCount(agree)
+      await expect(page.locator('.limit')).toHaveCount(0)
+    }
+    await expect(page.locator('.path')).toContainText('80 kg, 20. Juli')
+    // Auf einem kleinen Handy verdeckt nichts den Haken
+    await page.getByRole('checkbox').click()
+    if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/siebzehn.png` }) }
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    await page.getByRole('button', { name: 'Übernehmen' }).click()
+    await expect(page.locator('.hero-number')).toContainText('1.850')
+    expect(server.tables.kz_settings[0]).toMatchObject({ pace: 1, goal_kcal: 1850 })
   })
 
   test('Bulking: eigenes Ziel mit 2 bis 3 Kilo im Monat', async ({ page, server }) => {

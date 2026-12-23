@@ -315,6 +315,10 @@ input::placeholder { color: #66705A; opacity: 1; }
 .goal-fields { margin: 0; }
 .goal-fields .number-input { width: 132px; }
 .limit { margin-top: 6px; text-align: center; color: var(--soft); }
+.agree { display: flex; align-items: center; gap: 16px; min-height: 72px; margin-top: 16px; padding: 12px 20px; border-radius: 24px; background: var(--mist); cursor: pointer; }
+.agree input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--ink); }
+.agree span { display: flex; flex-direction: column; gap: 1px; }
+.agree strong { font-size: 18px; }
 .how { margin-top: 20px; }
 .how summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; list-style: none; cursor: pointer; }
 .how summary::-webkit-details-marker { display: none; }
