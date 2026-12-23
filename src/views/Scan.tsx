@@ -136,11 +136,11 @@ export function Scan({ target }: { target: Target }) {
           {!told && <p className="scan-note"><span>Fotos gehen zur Auswertung an Groq und werden nicht gespeichert. Bitte ohne Personen.</span>
             <button type="button" onClick={() => { cache.set(`${user}:told`, true); setTold(true) }}>Okay</button></p>}
           <div className="scan-keys">
-            <FileButton label="Aus der Galerie" className="glass-button dark big" onPhoto={(f) => analyze(f)}><Images size={25} /></FileButton>
+            <FileButton label="Aus der Galerie" className="glass-button dark big" onPhoto={(f) => analyze(f)}><Images size={25} /><small>Galerie</small></FileButton>
             {noCamera ? <FileButton label="Fotografieren" className="shutter" capture onPhoto={(f) => analyze(f)}><CameraIcon size={30} /></FileButton>
               : <button type="button" className="shutter" aria-label="Fotografieren" onClick={() => camera.current?.shoot().then((b) => b && analyze(b))} />}
-            {table ? <button type="button" className="glass-button dark big" aria-label="Werte eintippen" onClick={() => openForm(table)}><PencilLine size={25} /></button>
-              : <a className="glass-button dark big" href={`#/suche${targetQuery(target)}`} aria-label="Suchen"><Search size={25} /></a>}
+            {table ? <button type="button" className="glass-button dark big" aria-label="Werte eintippen" onClick={() => openForm(table)}><PencilLine size={25} /><small>Eintippen</small></button>
+              : <a className="glass-button dark big" href={`#/suche${targetQuery(target)}`} aria-label="Suchen"><Search size={25} /><small>Suchen</small></a>}
           </div>
         </>}
       </div>

@@ -16,6 +16,7 @@ const FILES = {
   honey: '1f36f', milk: '1f95b', coffee: '2615', tea: '1f375', juice: '1f9c3', soda: '1f964', beer: '1f37a', wine: '1f377', water: '1f4a7', plate: '1f37d-fe0f',
   fish: '1f41f', jar: '1fad9',
   feather: '1fab6', balance: '2696-fe0f', muscle: '1f4aa', couch: '1f6cb-fe0f', shoe: '1f45f', bike: '1f6b2', weights: '1f3cb-fe0f', snail: '1f40c', turtle: '1f422', rabbit: '1f407', leopard: '1f406',
+  fire: '1f525', trophy: '1f3c6', calendar: '1f4c5', target: '1f3af', sun: '2600-fe0f', moon: '1f319', cloud: '2601-fe0f',
 }
 const from = process.argv[2]
 await mkdir('src/assets/food', { recursive: true })

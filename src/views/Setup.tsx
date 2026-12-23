@@ -4,7 +4,7 @@ import { useAction, useApp } from '../app.tsx'
 import { Picture } from '../components/Picture.tsx'
 import { Ruler } from '../components/Ruler.tsx'
 import { NumberInput, Panda, useCount } from '../components/ui.tsx'
-import { AppError, cache, saveSettings } from '../lib/api.ts'
+import { AppError, cache, saveDaily, saveSettings } from '../lib/api.ts'
 import { addDays, dateShort, today } from '../lib/dates.ts'
 import { dec, int } from '../lib/format.ts'
 import { type Activity, type Body, type GoalType, isFull, macros, PACES, perMonth, plan, type Sex, targetRange, tooThin } from '../lib/plan.ts'
@@ -46,7 +46,7 @@ function Path({ from, to, share, until }: { from: number; to: number; share: num
   const curve = `M12 ${y0} C${12 + (x - 12) * 0.45} ${y0} ${12 + (x - 12) * 0.5} ${y1} ${x} ${y1}`
   return (
     <svg className="path" viewBox="0 0 350 170" aria-hidden="true">
-      <path d={`${curve} L${x} 142 L12 142 Z`} fill="var(--mist)" />
+      <path d={`${curve} L${x} 142 L12 142 Z`} fill="#DCE7C6" />
       <path d={curve} fill="none" stroke="var(--cane)" strokeWidth="9" strokeLinecap="round" />
       <circle cx="12" cy={y0} r="9" fill="var(--ink)" />
       <text x="4" y={y0 + (from > to ? -18 : 32)}>{dec(from)} kg</text>
@@ -125,6 +125,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
       goal_kcal: Math.round(kcal), goal_protein: protein ? Math.round(protein) : null, goal_carbs: carbs ? Math.round(carbs) : null, goal_fat: fat ? Math.round(fat) : null,
     }
     await saveSettings(user, row)
+    await saveDaily(user, today(), { weight_kg: body.weight_kg! })
     setSettings({ ...settings, ...row })
     cache.set(`${user}:later`, true)
     toast('Ziel gespeichert')
@@ -163,8 +164,10 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
             </button>
           ))}
         </div>
+        <section className="card outlook-card">
         {until && <Path from={body.weight_kg!} to={body.target_kg!} until={until} share={ready.weeks! / slowest} />}
         <p className="outlook" aria-live="polite"><strong>{int(shown)} kcal</strong> am Tag{until && <span className="visually-hidden">, {dec(body.target_kg)} kg bis {until}</span>}</p>
+        </section>
         {ready.limited && <p className="limit" role="status">Tiefer rechnet die App nicht.{ready.pace >= 0.01 && ` Das sind etwa ${dec(Math.round(ready.pace * 100) * 10)} g pro Woche.`}</p>}
         {ready.unhealthy && <label className="agree">
           <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setError(null) }} />
@@ -174,7 +177,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
       {step === 'result' && ready && values && <>
         <div className="result-hero"><Panda /><NumberInput label="Kalorien" unit="kcal" value={values.kcal}
           onChange={(kcal) => setOwn(kcal && isFull(body) ? { kcal, ...macros(kcal, body) } : { ...values, kcal })} /></div>
-        <div className="result-macros">
+        <div className="card result-macros">
           {([['Eiweiß', 'protein', 'friedegg'], ['Kohlenhydrate', 'carbs', 'bread'], ['Fett', 'fat', 'avocado']] as const).map(([name, key, pic]) => (
             <label key={key}><Picture name={pic} size={44} /><span>{name}</span><NumberInput value={values[key]} unit="g" onChange={(n) => setOwn({ ...values, [key]: n })} /></label>
           ))}

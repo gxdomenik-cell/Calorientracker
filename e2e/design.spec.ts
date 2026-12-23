@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { entry, expect, test } from './mock.ts'
 
 const SHOTS = process.env.SHOTS
@@ -14,28 +15,50 @@ test.beforeEach(async ({ page, server }) => {
   ] as never
 })
 
+/** Texte, die breiter sind als der erlaubte Anteil ihres Kastens. */
+const tooWide = (page: Page, text: string, frame: string, share: number) => page.locator(text).evaluateAll((list, [frame, share]) => list.flatMap((el) => {
+  const range = document.createRange()
+  range.selectNodeContents(el)
+  const [inner, outer] = [range.getBoundingClientRect().width, el.closest(frame)!.getBoundingClientRect().width * share]
+  return inner > outer ? [`${el.textContent}: ${Math.round(inner)} > ${Math.round(outer)}`] : []
+}), [frame, share] as const)
+
+for (const [time, look, sky] of [['07:30', 'morgen', '#FFD9B5'], ['14:00', 'tag', '#B5DDF2'], ['18:30', 'abend', '#F6B08F'], ['23:15', 'nacht', '#1C2C4C']] as const) {
+  test(`Der Himmel passt zur Uhrzeit ${time}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(`${day}T${time}:00+01:00`))
+    await page.goto('')
+    await expect(page.locator('html')).toHaveAttribute('data-time', look)
+    await expect(page.locator('meta[name=theme-color]')).toHaveAttribute('content', sky)
+    await expect(page.locator('.day-title')).toHaveCSS('color', look === 'nacht' ? 'rgb(255, 255, 255)' : 'rgb(20, 28, 14)')
+    await page.goto('#/verlauf')
+    await expect(page.locator('meta[name=theme-color]')).toHaveAttribute('content', '#EDF1E3')
+  })
+}
+
 for (const width of [360, 390, 430]) {
   test(`Alle Seiten passen bei ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('')
     await expect(page.getByRole('heading', { name: 'Heute' })).toBeVisible()
     await expect(page.locator('.hero-number')).toHaveText('1.070kcal übrig')
-    await expect(page.locator('.macros li').first()).toContainText('28 g')
-    await expect(page.locator('.meal h2')).toHaveText(['Frühstück', 'Snack', 'Mittagessen'])
-    await expect(page.locator('.empty-meals button')).toHaveText(['Abendessen'])
+    await expect(page.locator('.macros li').first()).toHaveText('92 / 120 gEiweiß')
+    await expect(page.locator('.macros .ring-fill[opacity="1"]')).toHaveCount(3)
+    await expect(page.locator('.meal h2')).toHaveText(['Frühstück', 'Mittagessen', 'Snack'])
+    await expect(page.locator('.meal-empty')).toHaveText(['Abendessen'])
+    await expect(page.locator('.side')).toHaveText(['1.430gegessen', '2.500Ziel'])
     await expect(page.locator('.week [aria-pressed=true]')).toHaveText('D22')
-    // Ein Tipp auf die Zahl zeigt, was schon gegessen ist
-    await page.locator('.hero-number').click()
-    await expect(page.locator('.hero-number')).toHaveText('1.430kcal gegessen')
-    await expect(page.locator('.macros li').first()).toContainText('92 g')
     await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '57')
 
-    // Der Panda sitzt auf der Stange und verdeckt die Zahl nicht
+    // Der Panda sitzt auf der Karte und verdeckt weder die Woche noch den Ring
     const box = async (s: string) => (await page.locator(s).first().boundingBox())!
-    const panda = await box('.hero .panda')
-    const number = await page.locator('.hero-number strong').evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right })
-    expect(number).toBeLessThanOrEqual(panda.x + panda.width * 0.08)
-    expect(Math.abs(panda.y + panda.height - (await box('.cane-ghost')).y)).toBeLessThan(10)
+    const panda = await box('.scene .panda')
+    const card = await box('.balance')
+    expect(panda.y + panda.height - card.y).toBeGreaterThan(2)
+    expect(panda.y + panda.height).toBeLessThan((await box('.ring')).y)
+    expect(panda.y).toBeGreaterThan((await box('.week .mini-ring')).y + 40)
+    expect(await tooWide(page, '.hero-number strong', '.ring', 0.72)).toEqual([])
+    expect(await tooWide(page, '.macros strong, .macros span', '.macros li', 1)).toEqual([])
+    expect(await tooWide(page, '.side strong, .side span', '.side', 1)).toEqual([])
 
     for (const path of ['heute', 'verlauf', 'profil', 'ziele', 'suche', 'start', 'scan']) {
       await page.goto(`#/${path}`)
@@ -49,6 +72,7 @@ for (const width of [360, 390, 430]) {
         return !el.closest('.chart, .week') && (b.height + extra < 44 || b.width + extra < 44) && !el.closest('.segments')
       }).map((el) => `${el.className} ${el.textContent}`))
       expect(small, path).toEqual([])
+      if (path === 'suche') expect(await tooWide(page, '.meal-tabs span', '.meal-tabs button', 1)).toEqual([])
       if (SHOTS) { await page.waitForTimeout(200); await page.screenshot({ path: `${SHOTS}/${path}-${width}.png` }) }
     }
   })
@@ -61,14 +85,12 @@ for (const [name, kcal] of [['Maximiliane-Charlotte von der Lind', 12345], ['Ber
     server.tables.kz_entries = [entry({ day, name: `Viel ${'Donaudampfschifffahrt'.repeat(3)}`, time: '12:00', kcal, protein: null, carbs: 10, fat: 3 }),
       entry({ day, name: 'Mehr', time: '12:10', kcal: 0, protein: 62, carbs: 10, fat: 3 })] as never
     await page.goto('')
-    await expect(page.locator('.macros li').first()).toContainText('höchst. 58 g')
     if (kcal > 2500) await expect(page.locator('.hero-number')).toHaveText('9.845kcal drüber')
-    await page.locator('.hero-number').click()
     await expect(page.locator('.macros li').first()).toContainText('mind. 62 g')
-    await expect(page.locator('.hero-number strong')).toHaveText(kcal > 2500 ? '12.345' : '1.430')
-    const right = await page.locator('.hero-number strong').evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right })
-    const panda = (await page.locator('.hero .panda').boundingBox())!
-    expect(right).toBeLessThanOrEqual(panda.x + panda.width * 0.12)
+    await expect(page.locator('.side strong').first()).toHaveText(kcal > 2500 ? '12.345' : '1.430')
+    expect(await tooWide(page, '.hero-number strong', '.ring', 0.72)).toEqual([])
+    expect(await tooWide(page, '.macros strong, .macros span', '.macros li', 1)).toEqual([])
+    expect(await tooWide(page, '.side strong, .side span', '.side', 1)).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/lang-${kcal}.png` })
   })
@@ -79,6 +101,7 @@ test('Ohne Ziel lädt die Startseite zum Berechnen ein', async ({ page, server }
   await page.goto('')
   await expect(page.getByRole('link', { name: 'Ziel berechnen' })).toBeVisible()
   await expect(page.locator('.hero-number')).toContainText('1.430kcal gegessen')
-  await expect(page.locator('.mini-bar')).toHaveCount(0)
+  await expect(page.locator('.macros .ring-fill[opacity="1"]')).toHaveCount(0)
+  await expect(page.locator('.macros li').first()).toHaveText('92 gEiweiß')
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/ohne-ziel.png` })
 })

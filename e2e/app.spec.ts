@@ -84,7 +84,8 @@ test('Beim ersten Start werden die Lebensmittel geladen', async ({ page, server 
 test('Suchen, Menge ändern, speichern, bearbeiten und löschen', async ({ page, server }) => {
   await page.goto('')
   await page.getByRole('button', { name: 'Frühstück hinzufügen' }).click()
-  await page.getByRole('link', { name: 'Suchen' }).click()
+  await expect(page.locator('.meal-tabs [aria-pressed=true]')).toHaveText('Frühstück')
+  await expect(page.getByText('Hier steht bald, was du gern isst.')).toBeVisible()
   await page.getByLabel('Lebensmittel suchen').fill('Haferflocken')
   await page.getByRole('button', { name: /Hafer Flocken/ }).click()
   await expect(page.getByRole('button', { name: /^Frühstück, Heute um 13:00/ })).toBeVisible()
@@ -118,7 +119,7 @@ test('Suchen, Menge ändern, speichern, bearbeiten und löschen', async ({ page,
   await page.getByLabel('Uhrzeit').fill('08:10')
   await page.getByRole('button', { name: 'Fertig' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Porridge')
-  await page.getByRole('button', { name: 'Zutat', exact: true }).click()
+  await page.getByRole('button', { name: 'Zutat hinzufügen' }).click()
   await page.getByLabel('Lebensmittel suchen').fill('Raps')
   await page.getByRole('button', { name: /Rapsöl/ }).click()
   await page.getByRole('textbox', { name: 'Menge Rapsöl/Rüböl' }).fill('5')
@@ -133,11 +134,14 @@ test('Suchen, Menge ändern, speichern, bearbeiten und löschen', async ({ page,
   // Favorit eintragen, danach löschen
   await page.getByRole('button', { name: 'Essen hinzufügen', exact: true }).click()
   await page.getByRole('link', { name: 'Suchen' }).click()
-  await page.getByRole('button', { name: /^Porridge/ }).click()
+  await expect(page.locator('.meal-tabs [aria-pressed=true]')).toHaveText('Mittagessen')
+  await page.getByRole('button', { name: 'Favoriten' }).click()
+  await page.getByRole('button', { name: /^Porridge.*kcal/ }).click()
   await expect(page.getByRole('button', { name: /^Mittagessen, Heute/ })).toBeVisible()
   await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
   await expect(page.locator('.food-row')).toHaveCount(2)
   await page.goto('#/suche')
+  await page.getByRole('button', { name: 'Favoriten' }).click()
   await page.getByRole('button', { name: 'Bearbeiten' }).click()
   await page.getByRole('button', { name: 'Porridge löschen' }).click()
   await page.getByRole('button', { name: 'Löschen', exact: true }).click()
@@ -531,12 +535,16 @@ test('Ziele, Name, Verlauf und Tabelle', async ({ page, server }) => {
 
   await page.getByRole('link', { name: 'Verlauf' }).click()
   await page.getByRole('button', { name: /22\. Dezember/ }).click()
-  await expect(page.locator('.chart-value')).toContainText('kcal am Dienstag, 22. Dezember')
+  const calories = page.getByRole('region', { name: 'Kalorien', exact: true })
+  await expect(calories.locator('.chart-value')).toContainText('kcal am Dienstag, 22. Dezember')
+  await expect(calories.locator('.legend')).toContainText('81 gEiweiß')
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/verlauf-woche.png` })
   await page.getByRole('button', { name: 'Monat' }).click()
   await expect(page.locator('.chart button')).toHaveCount(31)
-  await expect(page.locator('.chart-value')).toContainText('kcal im Schnitt')
-  await expect(page.locator('.macros')).toContainText('71 g')
+  await expect(calories.locator('.chart-value')).toContainText('kcal im Schnitt')
+  await expect(calories.locator('.legend')).toContainText('71 gEiweiß')
+  await expect(page.locator('.fact').first()).toHaveText('22Tage in Folge')
+  await expect(page.locator('.fact').last()).toHaveText(/^\d+ von 2\dTagen im Ziel$/)
   if (SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${SHOTS}/verlauf-monat.png` }) }
   await page.getByRole('button', { name: /15\. Dezember/ }).click()
   await page.getByRole('link', { name: 'Tag öffnen' }).click()
@@ -556,6 +564,116 @@ test('Ziele, Name, Verlauf und Tabelle', async ({ page, server }) => {
   await page.getByRole('button', { name: 'Quellen' }).click()
   await expect(page.getByText('DOI: 10.25826/Data20251217-134202-0')).toBeVisible()
   await expect(page.getByText('Open Database License (ODbL)')).toBeVisible()
+})
+
+test('Wasser und Gewicht eintragen, Serie sehen, Gegessenes wiederholen', async ({ page, server }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  server.tables.kz_entries = [
+    entry({ day: '2026-12-20', name: 'Suppe', time: '12:00', kcal: 300 }), entry({ day: '2026-12-21', name: 'Suppe', time: '12:00', kcal: 300 }),
+    entry({ day: '2026-12-21', name: 'Brot', time: '18:00', kcal: 250, protein: 8, carbs: 40, fat: 3 }),
+  ] as never
+  server.tables.kz_daily = [{ user_id: USER, day: '2026-12-15', water_ml: 500, weight_kg: 79.2 }]
+  await page.goto('')
+  await expect(page.getByRole('link', { name: '2 Tage in Folge' })).toBeVisible()
+
+  const water = page.getByRole('region', { name: 'Wasser' })
+  const more = water.getByRole('button', { name: 'Ein Glas Wasser dazu' })
+  await expect(water).toContainText('0,0 l')
+  await expect(water.getByRole('button', { name: 'Ein Glas weniger' })).toHaveCount(0)
+  for (let i = 0; i < 3; i++) await more.click()
+  await expect(water).toContainText('0,75 l')
+  await expect.poll(() => server.tables.kz_daily.find((d) => d.day === '2026-12-22')?.water_ml).toBe(750)
+  await water.getByRole('button', { name: 'Ein Glas weniger' }).click()
+  await expect.poll(() => server.tables.kz_daily.find((d) => d.day === '2026-12-22')?.water_ml).toBe(500)
+
+  // Gewicht: das Maßband steht auf dem letzten Wert, das Kalorienziel bleibt
+  const weight = page.getByRole('region', { name: 'Gewicht' })
+  await expect(weight).toContainText('79,2 kg')
+  await weight.getByRole('button', { name: 'Gewicht eintragen' }).click()
+  await expect.poll(() => page.locator('.sheet .ruler-band').evaluate((el) => Math.round(el.scrollLeft))).toBeGreaterThan(900)
+  await page.locator('.sheet').getByRole('textbox', { name: 'Gewicht' }).fill('20')
+  await expect(page.locator('.sheet').getByRole('button', { name: 'Speichern' })).toBeDisabled()
+  await page.locator('.sheet').getByRole('textbox', { name: 'Gewicht' }).fill('78,4')
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/gewicht.png` })
+  await page.locator('.sheet').getByRole('button', { name: 'Speichern' }).click()
+  await expect(weight).toContainText('78,4 kg')
+  expect(server.tables.kz_daily.find((d) => d.day === '2026-12-22')).toMatchObject({ water_ml: 500, weight_kg: 78.4 })
+  expect(server.tables.kz_settings[0]).toMatchObject({ weight_kg: 78.4, goal_kcal: 2500 })
+
+  await page.getByRole('link', { name: 'Verlauf' }).click()
+  const card = page.getByRole('region', { name: 'Gewicht' })
+  await expect(card).toContainText('−0,8 kg seit 15. Dez.')
+  await card.getByRole('img').click({ position: { x: 5, y: 40 } })
+  await expect(card).toContainText('79,2kg am 15. Dez.')
+
+  // Gestern Gegessenes mit einem Tipp noch einmal
+  await page.goto('#/suche')
+  await expect(page.locator('.food-list .food-row')).toHaveCount(2)
+  await page.getByRole('button', { name: /^Brot.*kcal/ }).click()
+  await expect(page.locator('.item-open')).toContainText('250 kcal')
+  await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
+  await expect(page.locator('.food-row')).toContainText('Brot250 kcal')
+  await expect(page.locator('.food-row .dots')).toHaveText('Eiweiß 8 gKohlenhydrate 40 gFett 3 g')
+  await expect(page.getByRole('link', { name: '3 Tage in Folge' })).toBeVisible()
+})
+
+test('Bekanntes mit einem Tipp eintragen und zurücknehmen', async ({ page, server, context }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const group = { group: '11111111-1111-4111-8111-111111111111', groupName: 'Müsli', meal: 'fruehstueck' } as const
+  server.tables.kz_entries = [
+    entry({ day: '2026-12-20', name: 'Suppe', time: '12:00', kcal: 300 }),
+    entry({ day: '2026-12-21', name: 'Hafer', time: '08:00', kcal: 200, ...group }), entry({ day: '2026-12-21', name: 'Milch', time: '08:00', kcal: 90, ...group }),
+  ] as never
+  await page.goto('#/heute?tag=2026-12-21')
+  await page.getByRole('button', { name: 'Abendessen hinzufügen' }).click()
+  await expect(page.locator('.page-header')).toContainText('Gestern')
+  const rows = page.locator('.food-list .food-row strong')
+  await expect(rows).toHaveText(['Müsli', 'Suppe'])
+  await expect(page.getByRole('button', { name: 'Fertig' })).toHaveCount(0)
+
+  // Ein Tipp trägt alle Zutaten mit ihren Mengen ein, die Liste bleibt stehen
+  await page.getByRole('button', { name: 'Müsli eintragen' }).click()
+  await expect(page.locator('.toast')).toHaveText('Eingetragen: Abendessen')
+  await expect(rows).toHaveText(['Müsli', 'Suppe'])
+  expect(server.tables.kz_entries).toHaveLength(5)
+  expect(server.tables.kz_entries.slice(3)).toMatchObject([{ day: '2026-12-21', meal: 'abend', group_name: 'Müsli', name: 'Hafer' }, { day: '2026-12-21', meal: 'abend', group_name: 'Müsli', name: 'Milch' }])
+  // Ein zweiter Tipp nimmt nur das gerade Eingetragene zurück
+  await page.getByRole('button', { name: 'Müsli wieder entfernen' }).click()
+  await expect(page.getByRole('button', { name: 'Müsli eintragen' })).toBeVisible()
+  expect(server.tables.kz_entries).toHaveLength(3)
+
+  // Andere Mahlzeit wählen, der Haken gilt je Mahlzeit
+  await page.getByRole('button', { name: 'Suppe eintragen' }).click()
+  await expect(page.getByRole('button', { name: 'Suppe wieder entfernen' })).toBeVisible()
+  await page.getByRole('button', { name: 'Snack' }).click()
+  await expect(page.locator('.meal-tabs [aria-pressed=true]')).toHaveText('Snack')
+  await expect(page.getByRole('button', { name: 'Suppe eintragen' })).toBeVisible()
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Suppe eintragen' }).click()
+  await expect(page.locator('.toast')).toContainText('Du bist offline')
+  await context.setOffline(false)
+  expect(server.tables.kz_entries).toHaveLength(4)
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/eintragen.png` })
+  await page.getByRole('button', { name: 'Fertig' }).click()
+  await expect(page.locator('.week [aria-pressed=true]')).toHaveText('M21')
+  await expect(page.locator('.meal h2')).toHaveText(['Frühstück', 'Abendessen'])
+
+  // Kamera und Handeingabe behalten Tag und Mahlzeit
+  await page.getByRole('button', { name: 'Snack hinzufügen' }).click()
+  await page.getByRole('link', { name: 'Foto oder Strichcode' }).click()
+  await expect(page).toHaveURL(/#\/scan\?tag=2026-12-21&mahlzeit=snack$/)
+})
+
+test('Wasser ohne Internet springt zurück und erklärt den Grund', async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('')
+  const water = page.getByRole('region', { name: 'Wasser' })
+  const more = water.getByRole('button', { name: 'Ein Glas Wasser dazu' })
+  await expect(more).toBeEnabled()
+  await context.setOffline(true)
+  await more.click()
+  await expect(page.locator('.toast')).toContainText('Du bist offline')
+  await expect(water).toContainText('0,0 l')
 })
 
 test('Offline: Tagebuch bleibt sichtbar, Speichern erklärt den Grund', async ({ page, server, context }) => {

@@ -11,7 +11,7 @@ export default defineConfig({
       registerType: 'prompt',
       manifest: {
         id: '/Calorientracker/', name: 'Panda Pax', short_name: 'Panda Pax', description: 'Ein ruhiges Tagebuch für dein Essen.',
-        lang: 'de', display: 'standalone', orientation: 'portrait', background_color: '#C5DD95', theme_color: '#C5DD95',
+        lang: 'de', display: 'standalone', orientation: 'portrait', background_color: '#EDF1E3', theme_color: '#EDF1E3',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

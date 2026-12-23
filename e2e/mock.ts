@@ -18,7 +18,7 @@ export class Server extends Memory {
     kz_members: [{ user_id: USER }],
     kz_settings: [{ user_id: USER, display_name: 'Domenik', goal_kcal: 2500, goal_protein: 120, goal_carbs: 210, goal_fat: 65,
       goal_type: 'maintain', sex: 'male', birth_year: 1996, height_cm: 180, weight_kg: 78, target_kg: null, activity: 'light', pace: null }],
-    kz_foods: FOODS, kz_products: [], kz_entries: [], kz_favorites: [],
+    kz_foods: FOODS, kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [],
   }
   functions: Record<string, (body: Row) => { status?: number; body: unknown }> = {}
   calls: { name: string; body: Row; headers: Record<string, string> }[] = []

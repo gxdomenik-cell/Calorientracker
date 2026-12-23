@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import { AppContext, type AppState } from './app.tsx'
 import { BottomNav } from './components/BottomNav.tsx'
+import { paint } from './components/Scene.tsx'
 import { Loading, Notice } from './components/ui.tsx'
 import { cache, foodsLoaded, importFoods, isMember, loadSettings, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
 import { today } from './lib/dates.ts'
@@ -23,13 +24,6 @@ import './styles.css'
 
 const TABS = ['/heute', '/verlauf', '/profil']
 const PAGES = ['/ziele', '/start', '/scan', '/suche', '/mahlzeit']
-/** Farbe hinter der Statusleiste des Handys. */
-const COLORS = { field: '#C5DD95', paper: '#FFFFFF', scan: '#10160B' }
-function paint(color: keyof typeof COLORS) {
-  document.documentElement.dataset.view = color
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', COLORS[color])
-}
-
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
   const [state, setState] = useState<'ok' | 'loading' | string>('ok')
@@ -79,7 +73,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   // Beim ersten Mal nach dem Ziel fragen. undefined heißt: noch nicht frisch vom Server geladen.
   const asking = settings.goal_type === null && !later && path === '/heute'
   const tab = asking || PAGES.includes(path) || path.startsWith('/eintrag/') ? null : TABS.find((t) => t === path) ?? '/heute'
-  useEffect(() => paint(path === '/scan' ? 'scan' : tab ? 'field' : 'paper'), [path, tab])
+  useEffect(() => paint(path === '/scan' ? 'scan' : tab && tab !== '/verlauf' ? 'scene' : 'ground'), [path, tab, version])
 
   const screen = () => {
     if (asking) return <Setup first onLater={() => { cache.set(`${user}:later`, true); setLater(true) }} />
@@ -142,7 +136,7 @@ updater.apply = () => { update(true) }
 function App() {
   const [user, setUser] = useState(storedUser)
   const [stale, setStale] = useState(false)
-  useEffect(() => { if (!user) paint('field') }, [user])
+  useEffect(() => { if (!user) paint('scene') }, [user])
   useEffect(() => {
     updater.listener = setStale
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
