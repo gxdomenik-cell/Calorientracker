@@ -31,19 +31,20 @@ Schlüssel gehören nur dorthin, nie in dieses öffentliche Repo. Suche und Tage
 
 ## So arbeitet der Scan
 
-Eine Kamera für alles. Einen Strichcode liest das Handy selbst, sobald er im Bild ist. Der Auslöser schickt das Foto zur Auswertung:
+Eine Kamera für alles. Einen Barcode liest das Handy selbst, sobald er im Bild ist. Der Auslöser schickt das Foto zur Auswertung. Hält man den Kamera-Knopf gedrückt, steigen vier Knöpfe auf: KI-Scan, Barcode, Nährwerttabelle und Text.
 
 - **Packung:** Die KI liest Marke und Sorte ab. Gesucht wird erst in den eigenen Produkten, dann bei Open Food Facts. Ist die Sorte nicht eindeutig, stehen mehrere zur Wahl.
 - **Teller:** Die KI nennt Zutaten und schätzt Gramm, die Nährwerte kommen aus dem Bundeslebensmittelschlüssel.
 - **Nährwerttabelle:** wird abgelesen und als eigenes Produkt gespeichert.
+- **Text:** „2 Eier und ein Brot mit Butter“ genügt. Die KI zerlegt den Satz, die Nährwerte kommen auch hier aus der Datenbank.
 - „Stimmt nicht?“ wertet dasselbe Foto mit einem Hinweis noch einmal aus.
 
 ## Gut zu wissen
 
 - Die KI erkennt nur Lebensmittel und schätzt Mengen. Die Nährwerte kommen aus der Datenbank. Mengen immer prüfen, Öl und Nüsse besser wiegen.
-- Fotos gehen zur Auswertung an Groq und werden nirgends gespeichert. Keine Personen oder Dokumente fotografieren.
+- Fotos und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Fotos werden nirgends gespeichert. Keine Personen oder Dokumente fotografieren.
 - Jede Person sieht in der App nur eigene Einträge. Wer das Supabase-Projekt verwaltet, kann technisch alle einsehen.
-- Pro Person sind acht Fotos am Tag möglich. Strichcode und Suche zählen nicht mit.
+- Pro Person sind acht Fotos und zwanzig Texte am Tag möglich. Barcode und Suche zählen nicht mit.
 - Das kostenlose Supabase-Projekt pausiert nach einer Woche ohne Nutzung und lässt sich im Dashboard wieder starten.
 
 ## Entwicklung
