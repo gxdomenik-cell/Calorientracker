@@ -20,7 +20,7 @@ export function Goals() {
       <PageHeader title="Mein Ziel" />
       {type && <div className="goal-card"><Picture name={type.picture} size={76} /><p><strong>{type.name}</strong>
         <span>{dec(settings.weight_kg)}{settings.target_kg !== null && ` → ${dec(settings.target_kg)}`} kg</span></p></div>}
-      <a className="button" href="#/start"><Calculator size={20} />{type ? 'Neu berechnen' : 'Berechnen lassen'}</a>
+      <a className="button quiet" href="#/start"><Calculator size={20} />{type ? 'Neu berechnen' : 'Berechnen lassen'}</a>
       <form className="form" onSubmit={(e) => {
         e.preventDefault()
         run(async () => {
@@ -39,7 +39,7 @@ export function Goals() {
           ))}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="button quiet" disabled={busy}>Speichern</button>
+        {FIELDS.some(([key]) => goals[key] !== settings[key]) && <button type="submit" className="button" disabled={busy}>Speichern</button>}
       </form>
     </main>
   )

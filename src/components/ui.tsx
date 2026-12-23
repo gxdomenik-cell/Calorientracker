@@ -5,7 +5,7 @@ import { parseNumber, plain } from '../lib/format.ts'
 import panda from '../assets/panda.webp'
 
 export function Panda({ className = '' }: { className?: string }) {
-  return <img src={panda} alt="" width={706} height={843} className={`panda ${className}`} draggable={false} />
+  return <img src={panda} alt="" width={560} height={669} className={`panda ${className}`} draggable={false} />
 }
 
 /** Lässt sich antippen und wackelt dann. */

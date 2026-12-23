@@ -22,6 +22,7 @@ export default defineConfig({
       workbox: { globIgnores: ['**/*{cyrillic,greek,vietnamese}*'], globPatterns: ['**/*.{js,css,html,woff2,webp,svg,wasm}'], maximumFileSizeToCacheInBytes: 3_000_000 },
     }),
   ],
-  build: { target: 'es2022' },
+  // Bilder als eigene Dateien, damit der Start schnell bleibt
+  build: { target: 'es2022', assetsInlineLimit: 0 },
   test: { include: ['tests/**/*.test.{ts,tsx}'], testTimeout: 60_000, hookTimeout: 120_000 },
 })

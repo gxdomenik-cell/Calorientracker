@@ -32,9 +32,28 @@ function stepsFor(b: Body): Step[] {
 function Choice({ active, picture, icon, title, text, onClick }: { active: boolean; picture?: string; icon?: ReactNode; title: string; text?: string; onClick: () => void }) {
   return (
     <button type="button" className="choice" aria-pressed={active} onClick={onClick}>
-      {picture ? <Picture name={picture} size={64} /> : <i className="choice-icon">{icon}</i>}
+      {picture ? <Picture name={picture} size={88} /> : <i className="choice-icon">{icon}</i>}
       <span><strong>{title}</strong>{text && <small>{text}</small>}</span>
     </button>
+  )
+}
+
+/** Der Weg zum Wunschgewicht. Je schneller, desto früher ist der Punkt erreicht. */
+function Path({ from, to, share, until }: { from: number; to: number; share: number; until: string }) {
+  const [y0, y1] = from > to ? [34, 122] : [122, 34]
+  const x = 40 + share * 268
+  const curve = `M12 ${y0} C${12 + (x - 12) * 0.45} ${y0} ${12 + (x - 12) * 0.5} ${y1} ${x} ${y1}`
+  return (
+    <svg className="path" viewBox="0 0 350 170" aria-hidden="true">
+      <path d={`${curve} L${x} 142 L12 142 Z`} fill="var(--mist)" />
+      <path d={curve} fill="none" stroke="var(--cane)" strokeWidth="9" strokeLinecap="round" />
+      <circle cx="12" cy={y0} r="9" fill="var(--ink)" />
+      <text x="4" y={y0 + (from > to ? -18 : 32)}>{dec(from)} kg</text>
+      <g className="end" style={{ transform: `translate(${x}px, ${y1}px)` }}>
+        <circle r="13" fill="var(--ink)" /><circle r="5" fill="var(--field)" />
+        <text textAnchor={share > 0.75 ? 'end' : 'middle'} x={share > 0.75 ? 14 : 0} y={from > to ? 42 : -24}>{dec(to)} kg, {until}</text>
+      </g>
+    </svg>
   )
 }
 
@@ -78,6 +97,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
   const ready = isFull(body) && (step === 'result' || step === 'pace') ? plan({ ...body, target_kg: goal === 'maintain' ? null : body.target_kg }, year) : null
   const values = ready && (own ?? { kcal: ready.kcal, protein: ready.protein, carbs: ready.carbs, fat: ready.fat })
   const shown = useCount(ready?.kcal ?? 0)
+  const slowest = ready?.weeks && isFull(body) ? Math.max(ready.weeks, plan({ ...body, pace: paces[0] }, year).weeks ?? 1) : 1
   const until = ready?.weeks ? dateShort(addDays(today(), ready.weeks * 7)) : null
 
   const save = () => run(async () => {
@@ -109,7 +129,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
       </header>
       <h1>{QUESTIONS[step]}</h1>
 
-      {step === 'goal' && <div className="choices-list">{GOALS.map(([v, name, pic]) => <Choice key={v} active={goal === v} picture={pic} title={name} onClick={() => pick({ goal_type: v })} />)}</div>}
+      {step === 'goal' && <div className="choices-list">{GOALS.map(([v, name, pic]) => <Choice key={v} active={goal === v} picture={pic} title={name} text={v === 'gain' ? 'Bulking' : undefined} onClick={() => pick({ goal_type: v })} />)}</div>}
       {step === 'sex' && <div className="choices-list">{SEXES.map(([v, name, icon]) => <Choice key={v} active={body.sex === v} icon={icon} title={name} onClick={() => pick({ sex: v })} />)}</div>}
       {step === 'age' && <Ruler key="age" label="Alter" unit="Jahre" min={18} max={99} step={1} value={year - body.birth_year!} onChange={(n) => answer({ birth_year: year - Math.round(n) })} />}
       {step === 'height' && <Ruler key="height" label="Größe" unit="cm" min={120} max={230} step={1} value={body.height_cm!} onChange={(n) => answer({ height_cm: n })} />}
@@ -128,7 +148,8 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
             </button>
           ))}
         </div>
-        <p className="outlook" aria-live="polite"><strong>{int(shown)} kcal</strong> am Tag{until && <>, {dec(body.target_kg)} kg bis <strong>{until}</strong></>}</p>
+        {until && <Path from={body.weight_kg!} to={body.target_kg!} until={until} share={ready.weeks! / slowest} />}
+        <p className="outlook" aria-live="polite"><strong>{int(shown)} kcal</strong> am Tag{until && <span className="visually-hidden">, {dec(body.target_kg)} kg bis {until}</span>}</p>
       </>}
       {step === 'result' && ready && values && <>
         <div className="result-hero"><Panda /><NumberInput label="Kalorien" unit="kcal" value={values.kcal}
