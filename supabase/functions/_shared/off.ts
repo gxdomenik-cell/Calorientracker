@@ -16,6 +16,9 @@ function num(v: unknown, max: number): number | null {
   return Number.isFinite(n) && n >= 0 && n <= max ? n : null
 }
 
+/** "PUNCH MONSTER" wird zu "Punch Monster". Kurze Marken wie "MÜ" oder "K-CLASSIC" bleiben. */
+const calm = (s: string) => (s.length > 5 && /\p{Lu}{4}/u.test(s) && s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[^\p{L}])\p{L}/gu, (m) => m.toUpperCase()) : s)
+
 /** Wandelt eine Antwort von Open Food Facts in Werte je 100 g oder 100 ml um. Fehlendes bleibt null. */
 export function normalizeProduct(barcode: string, product: Json) {
   const set = obj(obj(product.nutrition).aggregated_set)
@@ -42,12 +45,12 @@ export function normalizeProduct(barcode: string, product: Json) {
   const units = [set.per === '100ml' ? 'ml' : '', text(product.serving_quantity_unit), text(product.product_quantity_unit)]
   const serving = num(product.serving_quantity, 5000)
   const size = num(product.product_quantity, 5000)
-  const brands = Array.isArray(product.brands) ? text(product.brands[0]) : text(product.brands).split(',')[0].trim()
+  const brands = (Array.isArray(product.brands) ? text(product.brands[0]) : text(product.brands).split(',')[0]).replace(/^[a-z]{2}:/, '').trim()
   const image = text(product.image_front_small_url)
   return {
     barcode,
-    name: (text(product.product_name_de) || text(product.product_name) || text(product.generic_name_de) || 'Unbenanntes Produkt').slice(0, 120),
-    brand: brands.slice(0, 80) || null,
+    name: calm(text(product.product_name_de) || text(product.product_name) || text(product.generic_name_de) || 'Unbenanntes Produkt').slice(0, 120),
+    brand: calm(brands).slice(0, 80) || null,
     base_unit: units.find((u) => u === 'g' || u === 'ml') === 'ml' ? ('ml' as const) : ('g' as const),
     serving: serving && serving > 0 ? serving : null,
     size: size && size > 0 ? size : null,
@@ -95,13 +98,18 @@ export function rankProducts(seen: Seen, products: Product[]): { list: Product[]
   const kind = words(seen.product).filter((w) => !GENERIC.has(w) && !brand.includes(w))
   const printed = [...kind, ...brand, ...words(seen.text)]
   const diet = DIET.test(`${seen.product} ${seen.text}`.toLowerCase())
-  const scored = products.filter((p) => p.kcal !== null && !p.prepared).map((p) => {
+  const usable = products.filter((p) => p.kcal !== null && !p.prepared)
+  // Ausreißer sind meist Werte für die ganze Packung statt je 100
+  const middle = usable.map((p) => p.kcal!).sort((a, b) => a - b)[Math.floor(usable.length / 2)] ?? 0
+  const scored = usable.filter((p) => usable.length < 5 || p.kcal! <= middle * 3 + 60).map((p) => {
     const name = words(p.name)
     const own = words(p.brand ?? '')
     const hit = kind.length ? kind.reduce((a, w) => a + best(w, name), 0) / kind.length : 0
     const extra = name.filter((w) => !GENERIC.has(w) && !own.includes(w) && best(w, printed) === 0).length
     const brandHit = brand.length === 0 || brand.some((w) => best(w, [...name, ...own]) > 0)
-    const score = hit - Math.min(extra, 4) * 0.12 - (brandHit ? 0 : 0.8) - (diet === DIET.test(p.name.toLowerCase()) ? 0 : 0.5)
+    // "Punch Monster" verrät nicht, welche Sorte es ist
+    const vague = hit < 0.9 && extra === 0 ? 0.2 : 0
+    const score = hit - vague - Math.min(extra, 4) * 0.12 - (brandHit ? 0 : 0.8) - (diet === DIET.test(p.name.toLowerCase()) ? 0 : 0.5)
       + (seen.amount !== null && p.size === seen.amount ? 0.1 : 0) + (p.protein !== null && p.carbs !== null && p.fat !== null ? 0.08 : 0) + (p.image ? 0.06 : 0)
     return { p, score, hit, brandHit }
   }).filter((s) => s.brandHit || s.hit >= 0.7).sort((a, b) => b.score - a.score)
@@ -110,7 +118,7 @@ export function rankProducts(seen: Seen, products: Product[]): { list: Product[]
   const list: typeof scored = []
   for (const s of scored) {
     const key = (x: Product) => words(x.name).filter((w) => !GENERIC.has(w) && !words(x.brand ?? '').includes(w)).sort().join(' ')
-    if (!list.some((o) => key(o.p) === key(s.p) && Math.abs(o.p.kcal! - s.p.kcal!) <= 6)) list.push(s)
+    if (!list.some((o) => key(o.p) === key(s.p))) list.push(s)
   }
   const [first, second] = list
   const sure = Boolean(first && first.brandHit && first.hit >= 0.9 && (!second || first.score - second.score >= 0.1 || Math.abs(first.p.kcal! - second.p.kcal!) <= 5))

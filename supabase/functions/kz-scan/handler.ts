@@ -35,6 +35,8 @@ async function findPacked(pack: NonNullable<VisionItem['pack']>, deps: ScanDeps)
       break // Suche überlastet: mit dem arbeiten, was da ist
     }
     ranked = rankProducts(pack, found)
+    // Bei Getränken fehlt in der Datenbank oft die Einheit
+    if (pack.unit === 'ml') ranked.list = ranked.list.map((p) => ({ ...p, base_unit: 'ml' as const }))
     if (ranked.sure || ranked.list.length >= 5) break
   }
   return ranked

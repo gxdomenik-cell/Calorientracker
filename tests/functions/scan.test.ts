@@ -52,6 +52,7 @@ describe('kz-scan', () => {
   const off = (code: string, name: string, kcal: number, brands = 'Monster') => ({ code, product_name: name, brands, product_quantity: 500, product_quantity_unit: 'ml',
     nutriments: { 'energy-kcal_100g': kcal, proteins_100g: 0, carbohydrates_100g: kcal / 4, fat_100g: 0 }, image_front_small_url: 'https://images.openfoodfacts.org/images/products/1/front.200.jpg' })
   const shop = [off('5060517885526', 'Monster Pipeline Punch', 37), off('5056784902301', 'Monster Energy Rio Punch', 30), off('5056784902264', 'Monster Rio Punch', 30), off('5060639127108', 'Pacific Punch', 36), off('5060337500401', 'Ultra White', 2)]
+  const messy = [off('5060639123582', 'PUNCH MONSTER', 38, 'xx:Monster'), off('5060639123575', 'Punch Monster', 30), off('5060639123568', 'Monster Mega Punch', 200), ...shop]
 
   it('liest die Dose und nimmt die Werte der richtigen Sorte', async () => {
     const urls: string[] = []
@@ -71,12 +72,13 @@ describe('kz-scan', () => {
   it('ist bei halb gelesener Sorte ehrlich und bietet Auswahl an', async () => {
     const vague = { ...can, pack: { ...can.pack, product: 'Fruit Punch', text: 'MONSTER' } }
     const get = vi.fn(async (url: string) => (url.includes('groq') ? answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [vague], hidden_fat_question: null })
-      : new Response(JSON.stringify({ products: url.includes('fruit') && !url.includes('=monster%20punch') ? [] : shop }))))
+      : new Response(JSON.stringify({ products: url.includes('fruit') ? [] : messy }))))
     const { call, env } = setup([], { fetch: get as unknown as typeof fetch })
     env.KZ_CONTACT = 'test'
     const { body } = await call()
-    expect(body.items[0]).toMatchObject({ source: 'product', sure: false })
-    expect(body.items[0].products.length).toBeGreaterThan(2)
+    expect(body.items[0]).toMatchObject({ source: 'product', sure: false, unit: 'ml' })
+    // Eindeutige Sorten zuerst, Ausreißer gar nicht, gleiche Namen nur einmal
+    expect(body.items[0].products.map((p: { name: string }) => p.name)).toEqual(['Monster Pipeline Punch', 'Monster Energy Rio Punch', 'Pacific Punch', 'Punch Monster', 'Ultra White'])
   })
 
   it('bleibt bei unbekannten Produkten oder überlasteter Suche bei der Schätzung', async () => {
