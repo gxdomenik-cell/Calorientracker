@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { FileChooser, Page } from '@playwright/test'
 import sharp from 'sharp'
 import { barcodeSvg, entry, expect, test, USER } from './mock.ts'
 
@@ -155,7 +155,12 @@ test('Suchen, Menge ändern, speichern, bearbeiten und löschen', async ({ page,
   expect(server.tables.kz_entries).toHaveLength(2)
 })
 
-const gallery = (page: Page) => page.getByLabel('Aus der Galerie')
+const gallery = (page: Page) => page.getByRole('button', { name: 'Aus der Galerie' })
+async function pick(page: Page, file: Parameters<FileChooser['setFiles']>[0]) {
+  const chooser = page.waitForEvent('filechooser')
+  await gallery(page).click()
+  await (await chooser).setFiles(file)
+}
 const NOTHING = { kind: 'none', is_food: false, meal_name: '', icon: 'other', items: [], hidden_fat_question: null }
 
 test('Foto: drei Zutaten werden geprüft und als ein Eintrag gespeichert', async ({ page, server }) => {
@@ -164,7 +169,7 @@ test('Foto: drei Zutaten werden geprüft und als ein Eintrag gespeichert', async
   await page.getByRole('button', { name: 'Essen hinzufügen', exact: true }).click()
   await expect(page.getByText('Fotos gehen zur Auswertung an Groq')).toBeVisible()
   await page.getByRole('button', { name: 'Okay' }).click()
-  await page.getByLabel('Aus der Galerie').setInputFiles(await photo())
+  await pick(page, await photo())
   await expect(page.getByRole('button', { name: 'Ins Tagebuch' })).toBeVisible()
 
   // Das gesendete Bild ist verkleinert und enthält keine Aufnahmedaten mehr
@@ -195,7 +200,7 @@ test('Foto: drei Zutaten werden geprüft und als ein Eintrag gespeichert', async
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain('/9j/')
   // Der Hinweis zu Fotos kommt nur einmal
   await page.goto('#/scan')
-  await expect(gallery(page)).toBeAttached()
+  await expect(gallery(page)).toBeVisible()
   await expect(page.getByText('Fotos gehen zur Auswertung an Groq')).toHaveCount(0)
 })
 
@@ -208,7 +213,7 @@ test('Foto einer Dose: Sorte wählen, sonst mit Hinweis neu auswerten', async ({
   })
   server.functions['kz-scan'] = (b) => ({ body: b.hint ? can(2, true) : can(0, false) })
   await page.goto('#/scan')
-  await gallery(page).setInputFiles(await photo())
+  await pick(page, await photo())
   await expect(page.getByRole('heading', { name: 'Welche Sorte ist es?' })).toBeVisible()
   await expect(page.locator('.item-open')).toContainText('185 kcal')
   await expect(page.locator('.number-input')).toContainText('ml')
@@ -235,7 +240,7 @@ test('Foto: bei vollem Minutenlimit wartet die App und versucht es selbst', asyn
   let n = 0
   server.functions['kz-scan'] = () => (++n < 3 ? { status: 429, body: { error: 'busy', message: 'Gerade viel los', retry_after: 2 } } : { body: { ...bowl, hidden_fat_question: null } })
   await page.goto('#/scan')
-  await gallery(page).setInputFiles(await photo())
+  await pick(page, await photo())
   await expect(page.getByText('Viel los, weiter in 2 s')).toBeVisible()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/warten.png` })
   await expect(page.getByRole('button', { name: 'Ins Tagebuch' })).toBeVisible({ timeout: 10_000 })
@@ -245,11 +250,11 @@ test('Foto: bei vollem Minutenlimit wartet die App und versucht es selbst', asyn
 test('Foto: Fehler und Fotos ohne Essen werden erklärt', async ({ page, server }) => {
   server.functions['kz-scan'] = () => ({ status: 503, body: { error: 'missing_secret', message: 'In Supabase fehlt noch der Eintrag GROQ_API_KEY.', secret: 'GROQ_API_KEY' } })
   await page.goto('#/scan')
-  await gallery(page).setInputFiles(await photo())
+  await pick(page, await photo())
   await expect(page.getByRole('alert')).toContainText('GROQ_API_KEY')
   server.functions['kz-scan'] = () => ({ body: NOTHING })
   await page.getByRole('button', { name: 'Noch einmal' }).click()
-  await gallery(page).setInputFiles(await photo())
+  await pick(page, await photo())
   await expect(page.getByRole('alert')).toContainText('kein Essen erkannt')
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/kein-essen.png` })
   await expect(page.getByRole('link', { name: 'Suchen' })).toBeVisible()
@@ -258,7 +263,7 @@ test('Foto: Fehler und Fotos ohne Essen werden erklärt', async ({ page, server 
 test('Foto einer Nährwerttabelle führt gleich zum Formular', async ({ page, server }) => {
   server.functions['kz-scan'] = () => ({ body: { ...NOTHING, kind: 'label', label: { is_label: true, name: 'Müsliriegel', brand: null, base_unit: 'g', ...per100(410, 8, 60, 15) } } })
   await page.goto('#/scan')
-  await gallery(page).setInputFiles(await photo())
+  await pick(page, await photo())
   await expect(page.getByLabel('Name')).toHaveValue('Müsliriegel')
   await page.getByRole('button', { name: 'Übernehmen' }).click()
   await expect(page.locator('.item-open')).toContainText('410 kcal')
@@ -296,11 +301,11 @@ test('Strichcode im Galeriefoto: unbekanntes Produkt über die Nährwerttabelle 
   server.functions['kz-barcode'] = () => ({ body: { found: false } })
   server.functions['kz-scan'] = () => ({ body: { is_label: true, name: 'Knusperkekse', brand: null, base_unit: 'g', ...per100(480, null, 62, 22) } })
   await page.goto('#/scan')
-  await gallery(page).setInputFiles({ name: 'code.jpg', mimeType: 'image/jpeg', buffer: await sharp(barcodeSvg('4006381333931')).flatten().jpeg().toBuffer() })
+  await pick(page, { name: 'code.jpg', mimeType: 'image/jpeg', buffer: await sharp(barcodeSvg('4006381333931')).flatten().jpeg().toBuffer() })
   await expect(page.getByRole('heading', { name: 'Neues Produkt' })).toBeVisible()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/unbekannt.png` })
   await page.getByRole('button', { name: 'Tabelle fotografieren' }).click()
-  await gallery(page).setInputFiles(await photo())
+  await pick(page, await photo())
   await expect(page.getByLabel('Name')).toHaveValue('Knusperkekse')
   expect(server.calls.map((c) => c.body.mode ?? c.body.barcode)).toEqual(['4006381333931', 'label'])
   await expect(page.getByRole('textbox', { name: 'Eiweiß' })).toHaveValue('')

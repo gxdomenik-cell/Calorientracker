@@ -169,13 +169,13 @@ test('Text: ein Satz wird zu geprüften Zutaten am richtigen Tag', async ({ page
 test('Barcode-Modus wertet kein Essen aus, Tabellen-Modus führt direkt zum Produkt', async ({ page, server }) => {
   server.functions['kz-scan'] = () => ({ body: { is_label: true, name: 'Knusperkekse', brand: null, base_unit: 'g', ...per100(480, 6, 62, 22) } })
   await page.goto('#/scan?art=barcode')
-  await page.getByLabel('Aus der Galerie').setInputFiles(await photo())
+  { const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Aus der Galerie' }).click(); await (await chooser).setFiles(await photo()) }
   await expect(page.getByRole('alert')).toHaveText('Auf dem Foto ist kein Barcode zu erkennen.')
   expect(server.calls).toHaveLength(0)
 
   await page.goto('#/scan?art=tabelle')
   await expect(page.getByRole('button', { name: 'Werte eintippen' })).toBeVisible()
-  await page.getByLabel('Aus der Galerie').setInputFiles(await photo())
+  { const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Aus der Galerie' }).click(); await (await chooser).setFiles(await photo()) }
   await expect(page.getByLabel('Name')).toHaveValue('Knusperkekse')
   expect(server.calls.map((c) => c.body.mode)).toEqual(['label'])
   await page.getByRole('button', { name: 'Übernehmen' }).click()

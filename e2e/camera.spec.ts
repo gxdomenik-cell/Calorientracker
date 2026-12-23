@@ -197,3 +197,30 @@ test('Ohne Live-Bild öffnet jeder Knopf gleich die Handykamera', async () => {
   await expect.poll(() => opened(page)).toBe(tries + 1)
   await close()
 })
+
+test('Beendet das Handy das Live-Bild, während die Fotoauswahl offen ist, kommt das Foto trotzdem an', async () => {
+  const { page, server, close } = await phone(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920"><rect width="1080" height="1920" fill="#c96"/></svg>'))
+  server.functions['kz-scan'] = () => ({ body: NOTHING })
+  await page.goto(`${URL}#/scan`)
+  await seesPicture(page)
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Aus der Galerie' }).click()
+  const picker = await chooser
+  // So verhält sich das iPhone, sobald in der Auswahl „Foto aufnehmen“ gewählt wird: Kamera weg und belegt
+  await page.evaluate(() => {
+    const w = window as unknown as Watched & { real?: MediaDevices['getUserMedia'] }
+    w.real = navigator.mediaDevices.getUserMedia
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('belegt', 'NotReadableError') }
+    const [track] = w.streams.at(-1)!.getVideoTracks()
+    track.stop()
+    track.dispatchEvent(new Event('ended'))
+  })
+  await expect(page.getByText('Die Kamera wird gerade von einer anderen App benutzt.')).toBeVisible()
+  await page.evaluate(() => { navigator.mediaDevices.getUserMedia = (window as unknown as { real: MediaDevices['getUserMedia'] }).real })
+  await picker.setFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: await sharp({ create: { width: 600, height: 800, channels: 3, background: '#7a5' } }).jpeg().toBuffer() })
+  await expect(page.getByRole('alert')).toHaveText('Hier habe ich kein Essen erkannt.')
+  expect(server.calls.map((c) => c.body.mode)).toEqual(['meal'])
+  await page.getByRole('button', { name: 'Noch einmal' }).click()
+  await seesPicture(page)
+  await close()
+})

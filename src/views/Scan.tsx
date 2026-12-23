@@ -1,5 +1,5 @@
 import { Camera as CameraIcon, Images, PencilLine, RotateCw, ScanBarcode, ScanSearch, Search, TableProperties, X } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAction, useApp } from '../app.tsx'
 import { Camera, type CameraHandle, type Trouble } from '../components/Camera.tsx'
 import { Finder } from '../components/Finder.tsx'
@@ -12,7 +12,7 @@ import { itemFromProduct, itemsFromScan, newDraft, productFromOff, setDraft, tak
 import { dec, NA } from '../lib/format.ts'
 import { findByCode } from '../lib/lookup.ts'
 import { defaultName, EMPTY, pickPer100 } from '../lib/nutrition.ts'
-import { liveBlocked, onPhonePhoto, openIfBlocked, openPhoneCamera, setLiveBlocked } from '../lib/phone.ts'
+import { liveBlocked, onPhonePhoto, openGallery, openIfBlocked, openPhoneCamera, setLiveBlocked } from '../lib/phone.ts'
 import { back, go, type Target, targetQuery } from '../lib/router.ts'
 import { useScan } from '../lib/scan.ts'
 import type { Item, ProductInput } from '../lib/types.ts'
@@ -27,16 +27,6 @@ export function usePhotoUrl(photo: Blob | null | undefined): string | null {
     return () => { URL.revokeObjectURL(next); setUrl(null) }
   }, [photo])
   return url
-}
-
-function FileButton({ label, className, children, onPhoto }: { label: string; className: string; children: ReactNode; onPhoto: (file: File) => void }) {
-  return (
-    <label className={className}>
-      {children}
-      <input type="file" accept="image/*" className="visually-hidden" aria-label={label}
-        onChange={(e) => { const [file] = e.target.files ?? []; e.target.value = ''; if (file) onPhoto(file) }} />
-    </label>
-  )
 }
 
 export type ScanMode = 'auto' | 'barcode' | 'tabelle'
@@ -128,10 +118,13 @@ export function Scan({ target, mode }: { target: Target; mode: ScanMode }) {
   const again = () => { reset(); setProblem(null); lookup.setError(null); setPhoto(null) }
   // Andere Art gewählt: Alte Meldungen und Fotos gehören nicht mehr dazu, die Kamera läuft weiter
   useEffect(() => { again(); setTable(null) }, [mode])
-  /** Fotos aus der Handykamera, die sich schon mit dem Tipp auf den Knopf geöffnet hat. */
+  /** Fotos aus Galerie und Handykamera. Solange die offen war, war das Live-Bild vielleicht belegt, jetzt ist es wieder frei. */
   const arrived = useRef(analyze)
   arrived.current = analyze
-  useEffect(() => onPhonePhoto((file) => arrived.current(file)), [])
+  useEffect(() => onPhonePhoto((file) => {
+    setNoCamera((n) => (n === 'busy' ? null : n))
+    if (file) arrived.current(file)
+  }), [])
   const noLive = (trouble: Trouble) => { setNoCamera(trouble); setLiveBlocked(trouble !== 'busy') }
 
   if (form) return (
@@ -175,11 +168,11 @@ export function Scan({ target, mode }: { target: Target; mode: ScanMode }) {
           </div>}
           {noCamera ? <div className="scan-still">
             <button type="button" className="button" onClick={openPhoneCamera}><CameraIcon size={22} />{view === 'barcode' ? 'Barcode fotografieren' : view === 'tabelle' ? 'Tabelle fotografieren' : 'Foto machen'}</button>
-            <FileButton label="Aus der Galerie" className="button quiet" onPhoto={(f) => analyze(f)}><Images size={20} />Galerie</FileButton>
+            <button type="button" className="button quiet" aria-label="Aus der Galerie" onClick={openGallery}><Images size={20} />Galerie</button>
             {view === 'tabelle' ? <button type="button" className="button quiet" aria-label="Werte eintippen" onClick={() => openForm(table)}><PencilLine size={20} />Eintippen</button>
               : <a className="button quiet" href={`#/suche${targetQuery(target)}`}><Search size={20} />Suchen</a>}
           </div> : <div className="scan-keys">
-            <FileButton label="Aus der Galerie" className="glass-button dark big" onPhoto={(f) => analyze(f)}><Images size={25} /><small>Galerie</small></FileButton>
+            <button type="button" className="glass-button dark big" aria-label="Aus der Galerie" onClick={openGallery}><Images size={25} /><small>Galerie</small></button>
             {view === 'barcode' ? <span className="gap" />
               : <button type="button" className="shutter" aria-label="Fotografieren" onClick={() => camera.current?.shoot().then((b) => b && analyze(b))} />}
             {view === 'tabelle' ? <button type="button" className="glass-button dark big" aria-label="Werte eintippen" onClick={() => openForm(table)}><PencilLine size={25} /><small>Eintippen</small></button>
