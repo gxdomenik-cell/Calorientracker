@@ -1,5 +1,5 @@
 // Berechnet das Tagesziel. Reine Formeln, keine KI.
-export type GoalType = 'lose' | 'maintain' | 'gain'
+export type GoalType = 'lose' | 'maintain' | 'gain' | 'bulk'
 export type Sex = 'female' | 'male' | 'neutral'
 export type Activity = 'low' | 'light' | 'medium' | 'high'
 
@@ -31,7 +31,10 @@ const FACTOR: Record<Activity, number> = { low: 1.2, light: 1.375, medium: 1.55,
 /** Darunter sollte niemand ohne ärztliche Begleitung essen. */
 export const FLOOR: Record<Sex, number> = { female: 1200, male: 1500, neutral: 1350 }
 const KCAL_PER_KG = 7700
-export const PACES: Record<GoalType, number[]> = { lose: [0.25, 0.5, 1], maintain: [], gain: [0.1, 0.25, 0.4] }
+/** Bulking: 2, 2,5 und 3 Kilo im Monat. */
+export const PACES: Record<GoalType, number[]> = { lose: [0.25, 0.5, 1], maintain: [], gain: [0.1, 0.25, 0.4], bulk: [0.46, 0.575, 0.69] }
+/** Kilo im Monat, auf halbe Kilo gerundet. */
+export const perMonth = (pace: number) => Math.round((pace * 365.25) / 12 / 7 * 2) / 2
 
 export const bmi = (kg: number, cm: number) => kg / (cm / 100) ** 2
 const kgAt = (value: number, cm: number) => value * (cm / 100) ** 2
@@ -71,7 +74,7 @@ export const tooThin = (b: Body) => Boolean(b.goal_type === 'lose' && b.weight_k
 /** Grenzen für das Wunschgewicht. */
 export function targetRange(b: Body): [number, number] {
   const kg = b.weight_kg ?? 70
-  if (b.goal_type === 'gain') return [kg + 0.5, Math.min(350, kg + 60)]
+  if (b.goal_type === 'gain' || b.goal_type === 'bulk') return [kg + 0.5, Math.min(350, kg + 60)]
   const low = Math.max(30, minHealthy(b.height_cm ?? 170))
   return [Math.min(low, kg - 0.5), kg - 0.5]
 }

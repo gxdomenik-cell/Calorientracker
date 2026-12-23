@@ -7,12 +7,13 @@ import { NumberInput, Panda, useCount } from '../components/ui.tsx'
 import { AppError, cache, saveSettings } from '../lib/api.ts'
 import { addDays, dateShort, today } from '../lib/dates.ts'
 import { dec, int } from '../lib/format.ts'
-import { type Activity, type Body, type GoalType, isFull, macros, PACES, plan, type Sex, targetRange, tooThin } from '../lib/plan.ts'
+import { type Activity, type Body, type GoalType, isFull, macros, PACES, perMonth, plan, type Sex, targetRange, tooThin } from '../lib/plan.ts'
 import { go } from '../lib/router.ts'
 
 type Step = 'goal' | 'sex' | 'age' | 'height' | 'weight' | 'thin' | 'activity' | 'target' | 'pace' | 'result'
 
-const GOALS: [GoalType, string, string][] = [['lose', 'Abnehmen', 'feather'], ['maintain', 'Gewicht halten', 'balance'], ['gain', 'Zunehmen', 'muscle']]
+const GOALS: [GoalType, string, string][] = [['lose', 'Abnehmen', 'feather'], ['maintain', 'Gewicht halten', 'balance'], ['gain', 'Zunehmen', 'pancakes'], ['bulk', 'Bulking', 'muscle']]
+const GOAL_HINTS: Partial<Record<GoalType, string>> = { gain: 'Langsam und gleichmäßig', bulk: 'Viel Masse, mit Krafttraining' }
 export const GOAL_NAMES = Object.fromEntries(GOALS.map(([key, name, picture]) => [key, { name, picture }])) as Record<GoalType, { name: string; picture: string }>
 const SEXES: [Sex, string, ReactNode][] = [['female', 'Frau', <Venus size={34} />], ['male', 'Mann', <Mars size={34} />], ['neutral', 'Divers', <NonBinary size={34} />]]
 const ACTIVITIES: [Activity, string, string, string][] = [
@@ -80,7 +81,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
   const leave = (next: Step) => {
     if (next === 'target' && (body.target_kg === null || body.target_kg < low || body.target_kg > high)) {
       const kg = body.weight_kg!
-      answer({ target_kg: goal === 'gain' ? Math.min(high, Math.round(kg) + 3) : Math.max(low, Math.round(kg) - 5) })
+      answer({ target_kg: goal === 'gain' ? Math.min(high, Math.round(kg) + 3) : goal === 'bulk' ? Math.min(high, Math.round(kg) + 6) : Math.max(low, Math.round(kg) - 5) })
     }
     if (next === 'pace' && !paces.includes(body.pace ?? -1)) answer({ pace: paces[1] })
     setWrong(null)
@@ -140,14 +141,14 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
       </header>
       <h1>{QUESTIONS[step]}</h1>
 
-      {step === 'goal' && <div className="choices-list">{GOALS.map(([v, name, pic]) => <Choice key={v} active={goal === v} picture={pic} title={name} text={v === 'gain' ? 'Bulking' : undefined} onClick={() => pick({ goal_type: v })} />)}</div>}
+      {step === 'goal' && <div className="choices-list">{GOALS.map(([v, name, pic]) => <Choice key={v} active={goal === v} picture={pic} title={name} text={GOAL_HINTS[v]} onClick={() => pick({ goal_type: v })} />)}</div>}
       {step === 'sex' && <div className="choices-list">{SEXES.map(([v, name, icon]) => <Choice key={v} active={body.sex === v} icon={icon} title={name} onClick={() => pick({ sex: v })} />)}</div>}
       {step === 'age' && <Ruler key="age" label="Alter" unit="Jahre" min={16} max={99} step={1} value={year - body.birth_year!} onChange={(n) => answer({ birth_year: year - Math.round(n) })} onWrong={limits('Bitte gib 16 bis 99 Jahre ein.')} />}
       {step === 'height' && <Ruler key="height" label="Größe" unit="cm" min={120} max={230} step={1} value={body.height_cm!} onChange={(n) => answer({ height_cm: n })} onWrong={limits('Bitte gib 120 bis 230 cm ein.')} />}
       {step === 'weight' && <Ruler key="weight" label="Gewicht" unit="kg" min={35} max={250} step={0.5} value={body.weight_kg!} onChange={(n) => answer({ weight_kg: n })} onWrong={limits('Bitte gib 35 bis 250 kg ein.')} />}
       {step === 'thin' && <>
         <p className="lead">Bei deiner Größe ist das Gewicht schon niedrig. Such dir ein anderes Ziel aus, oder sprich mit deiner Ärztin oder deinem Arzt.</p>
-        <div className="choices-list">{GOALS.slice(1).map(([v, name, pic]) => <Choice key={v} active={false} picture={pic} title={name} onClick={() => { answer({ goal_type: v }); leave('activity') }} />)}</div>
+        <div className="choices-list">{GOALS.slice(1).map(([v, name, pic]) => <Choice key={v} active={false} picture={pic} title={name} text={GOAL_HINTS[v]} onClick={() => { answer({ goal_type: v }); leave('activity') }} />)}</div>
       </>}
       {step === 'activity' && <div className="choices-list">{ACTIVITIES.map(([v, name, text, pic]) => <Choice key={v} active={body.activity === v} picture={pic} title={name} text={text} onClick={() => pick({ activity: v })} />)}</div>}
       {step === 'target' && <Ruler key="target" label="Wunschgewicht" unit="kg" min={low} max={high} step={0.5} value={body.target_kg!} onChange={(n) => answer({ target_kg: n })} onWrong={limits(`Bitte gib ${dec(low)} bis ${dec(high)} kg ein.`)} />}
@@ -155,7 +156,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
         <div className="paces" role="group" aria-label="Tempo">
           {paces.map((n, i) => (
             <button key={n} type="button" aria-pressed={body.pace === n} onClick={() => { answer({ pace: n }); navigator.vibrate?.(8) }}>
-              <Picture name={PACE_NAMES[i][1]} size={64} /><strong>{PACE_NAMES[i][0]}</strong><small>{n < 1 ? `${dec(n * 1000)} g` : `${dec(n)} kg`} pro Woche</small>
+              <Picture name={PACE_NAMES[i][1]} size={64} /><strong>{PACE_NAMES[i][0]}</strong><small>{goal === 'bulk' ? `${dec(perMonth(n))} kg pro Monat` : `${n < 1 ? `${dec(n * 1000)} g` : `${dec(n)} kg`} pro Woche`}</small>
             </button>
           ))}
         </div>
@@ -176,7 +177,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
           <ul className="value-list">
             <li><span>Dein Körper braucht in Ruhe</span><b>{int(ready.basal)} kcal</b></li>
             <li><span>mit deiner Bewegung</span><b>{int(ready.need)} kcal</b></li>
-            <li><span>{goal === 'lose' ? 'zum Abnehmen weniger' : goal === 'gain' ? 'zum Zunehmen mehr' : 'zum Halten gleich viel'}</span><b>{ready.kcal >= ready.need ? '+' : '−'}{int(Math.abs(ready.kcal - ready.need))} kcal</b></li>
+            <li><span>{goal === 'lose' ? 'zum Abnehmen weniger' : goal === 'gain' ? 'zum Zunehmen mehr' : goal === 'bulk' ? 'zum Bulken mehr' : 'zum Halten gleich viel'}</span><b>{ready.kcal >= ready.need ? '+' : '−'}{int(Math.abs(ready.kcal - ready.need))} kcal</b></li>
           </ul>
           {ready.limited && <p>Weniger wäre nicht gesund, darum dauert es etwas länger.</p>}
           <p>Formel nach Mifflin-St Jeor, eine Schätzung. Nicht geeignet in der Schwangerschaft, in der Stillzeit oder bei Krankheit.</p>

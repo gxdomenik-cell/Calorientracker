@@ -368,7 +368,7 @@ input::placeholder { color: #66705A; opacity: 1; }
   .sum li:first-child strong { font-size: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass { background: #fff; }

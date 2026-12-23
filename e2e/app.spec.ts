@@ -394,6 +394,44 @@ test.describe('Startfragen', () => {
     await expect(page.getByRole('heading', { name: 'Heute' })).toBeVisible()
   })
 
+  test('Bulking: eigenes Ziel mit 2 bis 3 Kilo im Monat', async ({ page, server }) => {
+    await page.goto('')
+    await expect(page.locator('.choice')).toHaveCount(4)
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/ziele-wahl.png` })
+    await page.getByRole('button', { name: /^Bulking/ }).click()
+    await page.getByRole('button', { name: 'Mann', exact: true }).click()
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    await page.getByRole('textbox', { name: 'Größe' }).fill('180')
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    await page.getByRole('textbox', { name: 'Gewicht' }).fill('75')
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    await page.getByRole('button', { name: /^Viel/ }).click()
+    await expect(page.getByRole('textbox', { name: 'Wunschgewicht' })).toHaveValue('81')
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    // Grundumsatz 1730, Bedarf 2682
+    await expect(page.locator('.paces')).toContainText('2 kg pro Monat')
+    await expect(page.locator('.paces')).toContainText('2,5 kg pro Monat')
+    await expect(page.locator('.outlook')).toContainText('3.310 kcal am Tag')
+    await page.getByRole('button', { name: /^Zügig.*3 kg pro Monat/ }).click()
+    await expect(page.locator('.outlook')).toContainText('3.440 kcal am Tag')
+    if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/bulking.png` }) }
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    await page.getByRole('button', { name: 'Übernehmen' }).click()
+    await expect(page.locator('.hero-number')).toHaveText('3.440kcal übrig')
+    expect(server.tables.kz_settings[0]).toMatchObject({ goal_type: 'bulk', target_kg: 81, pace: 0.69, goal_kcal: 3440 })
+    await page.goto('#/profil')
+    await expect(page.getByRole('link', { name: /Bulking/ })).toBeVisible()
+    // Wer später zum Zunehmen wechselt, bekommt dessen Tempo
+    await page.goto('#/start')
+    await page.getByRole('button', { name: /^Zunehmen/ }).click()
+    await page.getByRole('button', { name: 'Mann', exact: true }).click()
+    for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'Weiter' }).click(); await page.waitForTimeout(50) }
+    await page.getByRole('button', { name: /^Viel/ }).click()
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    await expect(page.locator('.paces')).toContainText('400 g pro Woche')
+    await expect(page.locator('.paces [aria-pressed=true]')).toContainText('250 g pro Woche')
+  })
+
   test('Zunehmen, Halten, Untergewicht und Später', async ({ page, server }) => {
     await page.goto('')
     await page.getByRole('button', { name: 'Später' }).click()
