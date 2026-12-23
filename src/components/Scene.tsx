@@ -40,7 +40,7 @@ export function Scene() {
   return (
     <div className="scene-art">
       <Picture name={night ? 'moon' : 'sun'} size={58} className="orb" />
-      <Picture name="cloud" size={74} className="cloud one" /><Picture name="cloud" size={50} className="cloud two" />
+      <Picture name="cloud" size={62} className="cloud one" /><Picture name="cloud" size={50} className="cloud two" />
       <svg viewBox="0 0 400 210" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs>
           <linearGradient id={`${id}c`}><stop stopColor="#A3CE63" /><stop offset=".5" stopColor="#74AA3F" /><stop offset="1" stopColor="#4C7F27" /></linearGradient>
@@ -49,11 +49,11 @@ export function Scene() {
           <linearGradient id={`${id}3`} x2="0" y2="1"><stop stopColor="#86BA4D" /><stop offset="1" stopColor="#5E9430" /></linearGradient>
         </defs>
         <path d="M-60 120C10 70 80 78 140 108 200 60 290 56 350 96 400 78 440 84 470 100V210H-60Z" fill={`url(#${id}1)`} />
-        <Stalk x={64} top={18} width={9} fill={cane} leaves={[[56, 1], [96, -1]]} />
-        <Stalk x={344} top={30} width={9} fill={cane} leaves={[[72, -1], [118, 1]]} />
+        <Stalk x={66} top={66} width={9} fill={cane} leaves={[[72, 1], [112, -1]]} />
+        <Stalk x={342} top={78} width={9} fill={cane} leaves={[[86, -1], [122, 1]]} />
         <path d="M-60 152C20 112 90 128 160 150 240 118 320 116 470 150V210H-60Z" fill={`url(#${id}2)`} />
-        <Stalk x={30} top={-6} width={14} fill={cane} leaves={[[30, 1], [98, 1]]} />
-        <Stalk x={374} top={4} width={14} fill={cane} leaves={[[40, -1], [106, -1]]} />
+        <Stalk x={30} top={52} width={14} fill={cane} leaves={[[62, 1], [120, 1]]} />
+        <Stalk x={376} top={56} width={14} fill={cane} leaves={[[68, -1], [128, -1]]} />
         <path d="M-60 186C40 158 130 164 200 172 280 158 370 160 470 184V210H-60Z" fill={`url(#${id}3)`} />
       </svg>
       <LivePanda />

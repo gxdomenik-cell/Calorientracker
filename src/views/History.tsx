@@ -83,7 +83,7 @@ export function History() {
           </p>
           {chosen && <a className="round-button" aria-label="Tag öffnen" href={`#/heute${chosen === now ? '' : `?tag=${chosen}`}`}><ArrowRight size={21} strokeWidth={2.4} /></a>}
         </div>
-        <div className={`chart ${mode}`} role="group" aria-label="Kalorien pro Tag">
+        <div className={`chart${mode === 'month' ? ' month' : ''}`} role="group" aria-label="Kalorien pro Tag">
           {goal !== null && <span className="goal-line" style={{ bottom: `${(goal / max) * 100}%` }}><i>Ziel</i></span>}
           {days.map((d) => {
             const sum = of(d)

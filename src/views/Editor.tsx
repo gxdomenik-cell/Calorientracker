@@ -184,12 +184,15 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
       </PageHeader>
       <div className="editor-body">
         {draft.photo && <button type="button" className="pill glass wrong" onClick={() => setSheet({ kind: 'wrong' })}><MessageCircleQuestionMark size={19} />Stimmt nicht?</button>}
+        <div className={`meal-head${url ? '' : ' pictured'}`}>
+        {!url && <i className="food-tile"><FoodPicture name={draft.name} icon={draft.icon} src={items.length === 1 ? imageOf(items[0]) : null} size={64} /></i>}
         <input className="meal-name" value={draft.name} maxLength={120} aria-label="Name" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
           onChange={(e) => { setRenamed(true); set({ name: e.target.value }) }} />
         <div className="meal-tools">
           <button type="button" className="pill" onClick={() => setSheet({ kind: 'when' })} aria-label={`${MEAL_NAMES[draft.meal]}, ${dayTitle(draft.day)} um ${draft.time} Uhr, ändern`}>
             <Picture name={MEAL_PICTURES[draft.meal]} size={24} />{MEAL_NAMES[draft.meal]}, {draft.day === berlin().day ? draft.time : dayTitle(draft.day)}<ChevronDown size={18} strokeWidth={2.4} />
           </button>
+        </div>
         </div>
 
         <section className="card sum">

@@ -19,7 +19,7 @@ export function ProductForm({ initial, action, onSubmit }: { initial: ProductInp
     : tooBig ? 'Ein Wert ist zu hoch. Bitte trage die Werte je 100 ein.' : null
 
   return (
-    <form className="form product-form" onSubmit={(e) => {
+    <form className="card form product-form" onSubmit={(e) => {
       e.preventDefault()
       setTried(true)
       if (!problem) onSubmit({ ...p, name: p.name.trim().slice(0, 120), brand: p.brand?.trim() || null, serving: p.serving || null })

@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
 import { Picture } from '../components/Picture.tsx'
 import { Scene } from '../components/Scene.tsx'
-import { Cane, Field, Sheet } from '../components/ui.tsx'
+import { Field, Panda, Sheet } from '../components/ui.tsx'
 import { AppError, changePassword, loadDiaryDays, loadEntries, loadWeights, saveSettings, signOut } from '../lib/api.ts'
 import { entriesToCsv, shareFile } from '../lib/csv.ts'
 import { today } from '../lib/dates.ts'
@@ -78,7 +78,8 @@ export function Profile() {
         {saving.error && <p className="error" role="alert">{saving.error}</p>}
         <a className="card goal-card" href="#/ziele"><Picture name={goal?.picture ?? 'balance'} size={64} />
           <p><strong>{goal?.name ?? 'Mein Ziel'}</strong><span>{settings.goal_kcal ? `${int(settings.goal_kcal)} kcal am Tag` : 'Noch offen'}</span></p><ChevronRight size={22} />
-          {to !== null && <div className="way"><Cane left={1 - done} label={`${dec(now)} kg, Ziel ${dec(to)} kg`} />
+          {to !== null && <div className="way"><div className="way-bar" role="progressbar" aria-label={`${dec(now)} kg, Ziel ${dec(to)} kg`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(done * 100)}>
+            <b style={{ width: `${done * 100}%` }} /><span style={{ position: 'absolute', bottom: 0, left: `${6 + done * 88}%` }}><Panda /></span></div>
             <span>{dec(from)} kg</span>{now !== from && <strong>jetzt {dec(now)} kg</strong>}<span>{dec(to)} kg</span></div>}</a>
         <ul className="card rows">
           {row(<FileDown size={22} />, exporting.busy ? 'Wird vorbereitet …' : 'Meine Daten als Tabelle', () => exporting.run(async () => {
