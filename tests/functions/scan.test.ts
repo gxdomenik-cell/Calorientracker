@@ -4,7 +4,7 @@ import { handleScan, type Food, type ScanDeps } from '../../supabase/functions/k
 const JPEG = '/9j/' + 'A'.repeat(400)
 const RICE: Food = { code: 'C352032', name: 'Reis poliert, gekocht', kcal: 117, protein: 3.3, carbs: 24.8, fat: 0.35, sugar: 0.1, fiber: null, sat_fat: 0.04, salt: 0.02 }
 const meal = {
-  is_food: true, meal_name: 'Hähnchen mit Reis', icon: 'bowl', hidden_fat_question: 'Mit Öl gekocht?',
+  kind: 'food', meal_name: 'Hähnchen mit Reis', icon: 'bowl', hidden_fat_question: 'Mit Öl gekocht?',
   items: [{ name: 'Reis, gekocht', search_terms: ['Reis gekocht'], grams: 180, grams_min: 140, grams_max: 230, confidence: 'medium',
     est_per_100g: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 } }],
 }
@@ -43,8 +43,56 @@ describe('kz-scan', () => {
     expect(body.hidden_fat_question).toBe('Mit Öl gekocht?')
     expect(deps.release).not.toHaveBeenCalled()
     const sent = JSON.parse(((deps.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls)[0][1].body as string)
-    expect(sent).toMatchObject({ model: 'qwen/qwen3.8-27b', max_completion_tokens: 1500, reasoning_effort: 'none', response_format: { type: 'json_object' } })
+    expect(sent).toMatchObject({ model: 'qwen/qwen3.8-27b', max_completion_tokens: 2000, reasoning_effort: 'none', response_format: { type: 'json_object' } })
     expect(sent.messages[1].content[0].text).toContain('200 g Reis')
+  })
+
+  const can = { name: 'Energydrink', search_terms: ['Energydrink'], grams: 500, grams_min: 500, grams_max: 500, confidence: 'high',
+    pack: { brand: 'Monster Energy', product: 'Rio Punch', text: 'MONSTER ENERGY RIO PUNCH 500 ml', amount: 500, unit: 'ml' }, est_per_100g: { kcal: 47, protein: 0, carbs: 12, fat: 0 } }
+  const off = (code: string, name: string, kcal: number, brands = 'Monster') => ({ code, product_name: name, brands, product_quantity: 500, product_quantity_unit: 'ml',
+    nutriments: { 'energy-kcal_100g': kcal, proteins_100g: 0, carbohydrates_100g: kcal / 4, fat_100g: 0 }, image_front_small_url: 'https://images.openfoodfacts.org/images/products/1/front.200.jpg' })
+  const shop = [off('5060517885526', 'Monster Pipeline Punch', 37), off('5056784902301', 'Monster Energy Rio Punch', 30), off('5056784902264', 'Monster Rio Punch', 30), off('5060639127108', 'Pacific Punch', 36), off('5060337500401', 'Ultra White', 2)]
+
+  it('liest die Dose und nimmt die Werte der richtigen Sorte', async () => {
+    const urls: string[] = []
+    const get = vi.fn(async (url: string) => {
+      urls.push(url)
+      return url.includes('groq') ? answer({ kind: 'food', meal_name: 'Monster Rio Punch', icon: 'drink', items: [can], hidden_fat_question: null }) : new Response(JSON.stringify({ products: shop }))
+    })
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch })
+    env.KZ_CONTACT = 'test'
+    const { body } = await call()
+    expect(body.items[0]).toMatchObject({ source: 'product', source_ref: '5056784902301', grams: 500, unit: 'ml', sure: true, per100: { kcal: 30 } })
+    expect(body.items[0].products.map((p: { name: string }) => p.name)).toEqual(['Monster Energy Rio Punch', 'Monster Pipeline Punch', 'Pacific Punch', 'Ultra White'])
+    expect(urls.filter((u) => u.includes('groq'))).toHaveLength(1)
+    expect(decodeURIComponent(urls[1])).toContain('monster rio punch')
+  })
+
+  it('ist bei halb gelesener Sorte ehrlich und bietet Auswahl an', async () => {
+    const vague = { ...can, pack: { ...can.pack, product: 'Fruit Punch', text: 'MONSTER' } }
+    const get = vi.fn(async (url: string) => (url.includes('groq') ? answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [vague], hidden_fat_question: null })
+      : new Response(JSON.stringify({ products: url.includes('fruit') && !url.includes('=monster%20punch') ? [] : shop }))))
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch })
+    env.KZ_CONTACT = 'test'
+    const { body } = await call()
+    expect(body.items[0]).toMatchObject({ source: 'product', sure: false })
+    expect(body.items[0].products.length).toBeGreaterThan(2)
+  })
+
+  it('bleibt bei unbekannten Produkten oder überlasteter Suche bei der Schätzung', async () => {
+    const get = vi.fn(async (url: string) => (url.includes('groq') ? answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [can], hidden_fat_question: null }) : new Response('', { status: 503 })))
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch, candidates: vi.fn(async () => []) })
+    env.KZ_CONTACT = 'test'
+    const { status, body } = await call()
+    expect(status).toBe(200)
+    expect(body.items[0]).toMatchObject({ source: 'ai_estimate', name: 'Monster Energy Rio Punch', grams: 500, unit: 'ml', per100: { kcal: 47 } })
+  })
+
+  it('liest eine Nährwerttabelle auch im normalen Foto ab', async () => {
+    const { call, deps } = setup([answer({ kind: 'label', meal_name: '', items: [] }), answer({ is_label: true, name: 'Kekse', base_unit: 'g', kcal: 480, protein: 6, carbs: 62, fat: 22 })])
+    const { body } = await call()
+    expect(body).toMatchObject({ is_food: false, kind: 'label', label: { is_label: true, kcal: 480, salt: null } })
+    expect(deps.reserve).toHaveBeenCalledTimes(1)
   })
 
   it('lehnt einen erfundenen Code ab und zeigt die KI-Schätzung', async () => {
@@ -62,14 +110,14 @@ describe('kz-scan', () => {
   })
 
   it('meldet, wenn kein Essen zu sehen ist', async () => {
-    const { call } = setup([answer({ is_food: false, meal_name: '', icon: 'other', items: [], hidden_fat_question: null })])
+    const { call } = setup([answer({ kind: 'none', meal_name: '', icon: 'other', items: [], hidden_fat_question: null })])
     expect((await call()).body).toMatchObject({ is_food: false, items: [] })
   })
 
   it('wiederholt bei kaputtem JSON genau einmal', async () => {
-    const good = setup([answer('{"is_food": true, "items": ['), answer(meal), answer({ matches: [] })])
+    const good = setup([answer('{"kind": "food", "items": ['), answer(meal), answer({ matches: [] })])
     expect((await good.call()).status).toBe(200)
-    const bad = setup([answer('kein json'), answer({ is_food: true, items: [{ name: 'Reis', grams: 99999 }] })])
+    const bad = setup([answer('kein json'), answer({ kind: 'food', items: [{ name: 'Reis', grams: 99999 }] })])
     const { status, body } = await bad.call()
     expect([status, body.error]).toEqual([502, 'ai_invalid'])
     expect(bad.deps.fetch).toHaveBeenCalledTimes(2)

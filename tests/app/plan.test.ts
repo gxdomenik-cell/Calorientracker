@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import { type FullBody, plan, targetRange, tooThin } from '../../src/lib/plan.ts'
+
+const base: FullBody = { goal_type: 'maintain', sex: 'female', birth_year: 1996, height_cm: 168, weight_kg: 68, target_kg: null, activity: 'light', pace: null }
+
+describe('Tagesziel', () => {
+  it('rechnet nach Mifflin-St Jeor', () => {
+    // 680 + 1050 - 150 - 161 = 1419, mal 1,375 = 1951
+    expect(plan(base, 2026)).toMatchObject({ basal: 1419, need: 1951, kcal: 1950, weeks: null, limited: false })
+    expect(plan({ ...base, sex: 'male', weight_kg: 80, height_cm: 180, activity: 'medium' }, 2026)).toMatchObject({ basal: 1780, need: 2759, kcal: 2760 })
+  })
+  it('zieht beim Abnehmen ab und legt beim Zunehmen drauf', () => {
+    expect(plan({ ...base, goal_type: 'lose', target_kg: 63, pace: 0.5 }, 2026)).toMatchObject({ kcal: 1400, weeks: 10, limited: false })
+    expect(plan({ ...base, goal_type: 'gain', target_kg: 72, pace: 0.25 }, 2026)).toMatchObject({ kcal: 2230, weeks: 16 })
+  })
+  it('geht nie unter die Untergrenze und rechnet die Dauer dann ehrlich', () => {
+    const p = plan({ ...base, height_cm: 158, weight_kg: 55, target_kg: 50, birth_year: 1966, goal_type: 'lose', activity: 'low', pace: 0.75 }, 2026)
+    expect(p.kcal).toBe(1200)
+    expect(p.limited).toBe(true)
+    expect(p.pace).toBeLessThan(0.15)
+    expect(p.weeks).toBeGreaterThan(35)
+    // Höchstens 30 % unter dem Bedarf
+    expect(plan({ ...base, goal_type: 'lose', target_kg: 60, pace: 0.75 }, 2026).kcal).toBeGreaterThanOrEqual(1360)
+  })
+  it('verteilt die Kalorien vollständig auf die Nährstoffe', () => {
+    for (const goal_type of ['lose', 'maintain', 'gain'] as const) for (const weight_kg of [48, 70, 95, 160]) for (const activity of ['low', 'high'] as const) {
+      const p = plan({ ...base, goal_type, weight_kg, activity, pace: 0.25 }, 2026)
+      expect(Math.abs(p.protein * 4 + p.carbs * 4 + p.fat * 9 - p.kcal)).toBeLessThan(12)
+      expect(p.carbs).toBeGreaterThan(50)
+      expect(p.kcal).toBeGreaterThanOrEqual(1200)
+    }
+  })
+  it('rechnet bei Untergewicht kein Abnehmen und erlaubt kein zu niedriges Wunschgewicht', () => {
+    expect(tooThin({ ...base, goal_type: 'lose', weight_kg: 50 })).toBe(true)
+    expect(tooThin({ ...base, goal_type: 'gain', weight_kg: 50 })).toBe(false)
+    expect(targetRange({ ...base, goal_type: 'lose' })).toEqual([52.5, 67.5])
+    expect(targetRange({ ...base, goal_type: 'gain' })).toEqual([68.5, 128])
+  })
+})
