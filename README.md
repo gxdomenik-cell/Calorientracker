@@ -1,6 +1,6 @@
 # Panda Pax
 
-Ein ruhiges Ernährungstagebuch für vier Personen. Essen fotografieren, Strichcode vor die Kamera halten oder suchen, Menge prüfen, speichern.
+Ein ruhiges Ernährungstagebuch für vier Personen. Essen fotografieren, Barcode vor die Kamera halten oder suchen, Menge prüfen, speichern.
 
 App: https://gxdomenik-cell.github.io/Calorientracker/
 
@@ -31,19 +31,24 @@ Schlüssel gehören nur dorthin, nie in dieses öffentliche Repo. Suche und Tage
 
 ## So arbeitet der Scan
 
-Eine Kamera für alles. Einen Strichcode liest das Handy selbst, sobald er im Bild ist. Der Auslöser schickt das Foto zur Auswertung:
+Eine Kamera für alles. Einen Barcode liest das Handy selbst, sobald er im Bild ist. Der Auslöser schickt das Foto zur Auswertung. Hält man den Kamera-Knopf gedrückt, steigen vier Knöpfe auf: KI-Scan, Barcode, Nährwerttabelle und Text.
 
-- **Packung:** Die KI liest Marke und Sorte ab. Gesucht wird erst in den eigenen Produkten, dann bei Open Food Facts. Ist die Sorte nicht eindeutig, stehen mehrere zur Wahl.
+- **Packung:** Die KI liest Marke und Sorte ab. Gesucht wird erst in den eigenen Produkten, dann in der Markenliste, dann bei Open Food Facts. Ist die Sorte nicht eindeutig, stehen mehrere zur Wahl.
 - **Teller:** Die KI nennt Zutaten und schätzt Gramm, die Nährwerte kommen aus dem Bundeslebensmittelschlüssel.
 - **Nährwerttabelle:** wird abgelesen und als eigenes Produkt gespeichert.
+- **Text:** „2 Eier und ein Brot mit Butter“ genügt. Die KI zerlegt den Satz, die Nährwerte kommen auch hier aus der Datenbank.
 - „Stimmt nicht?“ wertet dasselbe Foto mit einem Hinweis noch einmal aus.
+
+## So arbeitet die Suche
+
+Beim Tippen sucht die App in zwei Listen gleichzeitig: 7.140 Lebensmittel ohne Marke aus dem Bundeslebensmittelschlüssel und 40.000 Markenprodukte, die in Deutschland verkauft werden. Tippfehler wie „Milca“ gleicht sie aus. „Weitere Marken suchen“ fragt zusätzlich direkt bei Open Food Facts nach.
 
 ## Gut zu wissen
 
 - Die KI erkennt nur Lebensmittel und schätzt Mengen. Die Nährwerte kommen aus der Datenbank. Mengen immer prüfen, Öl und Nüsse besser wiegen.
-- Fotos gehen zur Auswertung an Groq und werden nirgends gespeichert. Keine Personen oder Dokumente fotografieren.
+- Fotos und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Fotos werden nirgends gespeichert. Keine Personen oder Dokumente fotografieren.
 - Jede Person sieht in der App nur eigene Einträge. Wer das Supabase-Projekt verwaltet, kann technisch alle einsehen.
-- Pro Person sind acht Fotos am Tag möglich. Strichcode und Suche zählen nicht mit.
+- Pro Person sind acht Fotos und zwanzig Texte am Tag möglich. Barcode und Suche zählen nicht mit.
 - Das kostenlose Supabase-Projekt pausiert nach einer Woche ohne Nutzung und lässt sich im Dashboard wieder starten.
 
 ## Entwicklung
@@ -61,14 +66,15 @@ npm run e2e        # Abläufe im Browser mit nachgebautem Server (vorher bauen)
 |---|---|
 | `src/` | Oberfläche |
 | `demo/` | Testversion mit nachgebautem Server, vor jeder Veröffentlichung zum Ausprobieren |
-| `supabase/functions/` | Server-Funktionen `kz-register`, `kz-import-foods`, `kz-barcode`, `kz-scan` |
+| `supabase/functions/` | Server-Funktionen `kz-register`, `kz-import-foods`, `kz-import-products`, `kz-barcode`, `kz-scan` |
 | `supabase/migrations/` | Datenbank, bereits angewendet |
 | `data/bls.csv` | Nährwerte, werden beim ersten Login einmal geladen |
+| `data/products.tsv` | Markenprodukte aus dem Gesamtauszug von Open Food Facts, erzeugt mit `scripts/products.mjs`, einmal mit `kz-import-products` geladen |
 | `src/assets/food/` | Bilder der Lebensmittel, erzeugt mit `scripts/food.mjs` |
 | `docs/design/` | Vorlagen für das Aussehen |
 
 ## Datenquellen
 
 - Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Lizenz: CC BY 4.0. Daten gekürzt und umformatiert.
-- Produktdaten: Open Food Facts, Open Database License (ODbL). Produktfotos: Open Food Facts, CC BY-SA 3.0.
+- Produktdaten, auch `data/products.tsv` (gekürzt und umformatiert, ebenfalls ODbL): Open Food Facts, Open Database License (ODbL). Produktfotos: Open Food Facts, CC BY-SA 3.0.
 - Bilder der Lebensmittel: Fluent Emoji von Microsoft, MIT-Lizenz, siehe `src/assets/food/LICENSE.txt`.

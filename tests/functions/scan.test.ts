@@ -21,6 +21,7 @@ function setup(replies: (Response | Error)[], extra: Partial<ScanDeps> = {}) {
     release: vi.fn(async () => {}),
     candidates: vi.fn(async () => [RICE]),
     own: vi.fn(async () => [] as Product[]),
+    catalog: vi.fn(async (_q: string) => [] as Product[]),
     fetch: vi.fn(async () => {
       const next = replies.shift()
       if (!next) throw new Error('unerwarteter Aufruf')
@@ -67,6 +68,29 @@ describe('kz-scan', () => {
     expect(body.items[0]).toMatchObject({ source: 'product', source_ref: '5056784902301', sure: true, per100: { kcal: 30 } })
     expect(body.items[0].products[0].own).toBe(true)
     expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  const listed = (barcode: string, name: string, kcal: number, extra: Partial<Product> = {}): Product => ({ ...mine(barcode, name, kcal), own: undefined, size: 500, tags: 'energydrink', ...extra })
+  it('nimmt eine eindeutige Sorte aus der Markenliste, ohne Open Food Facts zu fragen', async () => {
+    const get = vi.fn(async () => answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [can], hidden_fat_question: null }))
+    const catalog = vi.fn(async (_q: string) => [listed('5056784902301', 'Monster Rio Punch', 30, { base_unit: 'g' }), listed('5060337500401', 'Monster Ultra White', 2)])
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch, catalog })
+    env.KZ_CONTACT = 'test@example.com'
+    const { body } = await call()
+    expect(catalog.mock.calls[0][0]).toContain('rio punch')
+    expect(body.items[0]).toMatchObject({ source: 'product', source_ref: '5056784902301', unit: 'ml', sure: true, per100: { kcal: 30 } })
+    expect(body.items[0].products[0]).not.toHaveProperty('tags')
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+  it('zeigt bei „Milka Schokolade“ die Sorten zur Wahl, auch wenn Open Food Facts ausfällt', async () => {
+    const bar = { ...can, name: 'Milka Schokolade', search_terms: ['Milchschokolade'], grams: 100, grams_min: 80, grams_max: 120, confidence: 'medium', pack: { brand: 'Milka', product: 'Schokolade', text: '', amount: null, unit: null } }
+    const get = vi.fn(async (url: string) => { if (url.includes('groq')) return answer({ kind: 'food', meal_name: 'Schokolade', icon: 'sweet', items: [bar], hidden_fat_question: null }); throw new Error('aus') })
+    const milka = (code: string, name: string, kcal: number, tags: string) => listed(code, name, kcal, { brand: 'Milka', base_unit: 'g', size: 100, tags })
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch, catalog: async () => [milka('7622202257124', 'Milka Alpenmilch', 539, 'schokolade'), milka('7622300356767', 'Choco Cookies', 496, 'keks'), milka('7622202265648', 'Weiße Schokolade', 534, 'schokolade')] })
+    env.KZ_CONTACT = 'test@example.com'
+    const { body } = await call({ mode: 'text', text: 'eine Tafel Milka Schokolade' })
+    expect(body.items[0]).toMatchObject({ source: 'product', source_ref: '7622202257124', grams: 100, sure: false })
+    expect(body.items[0].products.map((p: Product) => p.name).slice(0, 2)).toEqual(['Milka Alpenmilch', 'Weiße Schokolade'])
   })
 
   it('rechnet Getränke in ml, auch wenn keine Menge aufgedruckt ist', async () => {
@@ -206,9 +230,51 @@ describe('kz-scan', () => {
     expect(body).toMatchObject({ protein: 9.1, sugar: null, salt: null, base_unit: 'g' })
   })
 
+  const said = (text: unknown) => ({ mode: 'text', text })
+  const sentTo = (deps: { fetch: unknown }) => (deps.fetch as { mock: { calls: [string, RequestInit][] } }).mock.calls.map(([, init]) => JSON.parse(init.body as string))
+
+  it('erkennt Essen aus einem Satz, mit dem Textmodell und Werten aus der Datenbank', async () => {
+    const { call, deps } = setup([answer({ ...meal, hidden_fat_question: null }), answer({ matches: [{ i: 0, code: 'C352032' }] })])
+    const { status, body } = await call(said('  180 g\nReis "gekocht" '))
+    expect(status).toBe(200)
+    expect(body.items[0]).toMatchObject({ grams: 180, source: 'bls', source_ref: 'C352032', per100: { kcal: 117 } })
+    expect(deps.reserve).toHaveBeenCalledWith('text', 20)
+    const [first] = sentTo(deps)
+    expect(first).toMatchObject({ model: 'openai/gpt-oss-20b', reasoning_effort: 'low', include_reasoning: false })
+    expect(first.messages[1].content).toBe(`Text der Person: "180 g Reis 'gekocht'"`)
+  })
+
+  it('nimmt bei einer Marke die geschriebene Menge, nicht die ganze Packung', async () => {
+    const drink = (grams: number, confidence: string) => ({ ...can, grams, grams_min: 200, grams_max: 500, confidence, pack: { ...can.pack, amount: null, unit: null } })
+    const amount = async (item: object) => {
+      const get = vi.fn(async (url: string) => (url.includes('groq') ? answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [item], hidden_fat_question: null }) : new Response(JSON.stringify({ products: shop }))))
+      const { call, env } = setup([], { fetch: get as unknown as typeof fetch })
+      env.KZ_CONTACT = 'test@example.com'
+      const { grams, source, unit } = (await call(said('Monster Rio Punch'))).body.items[0]
+      expect([source, unit]).toEqual(['product', 'ml'])
+      return grams
+    }
+    expect(await amount(drink(250, 'high'))).toBe(250)
+    // Ohne Menge passt die übliche Packung besser als eine geschätzte Zahl
+    expect(await amount(drink(330, 'medium'))).toBe(500)
+  })
+
+  it('prüft den Text und nennt ihn auch so', async () => {
+    for (const text of ['   ', 7, 'a'.repeat(301)]) {
+      const { call, deps } = setup([])
+      expect((await call(said(text))).status).toBe(400)
+      expect(deps.reserve).not.toHaveBeenCalled()
+    }
+    const full = await setup([], { reserve: vi.fn(async () => null) }).call(said('ein Apfel'))
+    expect(full.body.message).toContain('20 Texte')
+    const broken = await setup([answer('kein json'), answer('kein json')]).call(said('ein Apfel'))
+    expect(broken.body.message).toBe('Der Text konnte nicht ausgewertet werden.')
+  })
+
   it('schreibt weder Bild noch Ergebnis in die Logs', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     await setup([answer(meal), answer({ matches: [] })]).call()
+    await setup([answer(meal), answer({ matches: [] })]).call(said('Hähnchen mit Reis'))
     const text = JSON.stringify(log.mock.calls)
     log.mockRestore()
     expect(text).toContain('qwen')

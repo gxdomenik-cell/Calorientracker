@@ -32,7 +32,7 @@ export function Login() {
           {register && <>
             <Field label="Passwort wiederholen"><input type="password" name="password2" autoComplete="new-password" {...bind('again')} /></Field>
             <Field label="Einladungscode"><input type="text" name="code" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} {...bind('code')} /></Field>
-            <p className="small">Ab 16 Jahren. Wer das Supabase-Projekt verwaltet, kann Einträge technisch einsehen. Fotos gehen zur Auswertung an Groq und werden nicht gespeichert.</p>
+            <p className="small">Ab 16 Jahren. Wer das Supabase-Projekt verwaltet, kann Einträge technisch einsehen. Fotos und geschriebene Mahlzeiten gehen zur Auswertung an Groq, Fotos werden nicht gespeichert.</p>
           </>}
           {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" className="button" disabled={busy}>{busy ? 'Moment …' : register ? 'Konto anlegen' : 'Anmelden'}</button>

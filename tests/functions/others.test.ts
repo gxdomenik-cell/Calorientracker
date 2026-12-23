@@ -5,6 +5,8 @@ import { withCors } from '../../supabase/functions/_shared/http.ts'
 import { normalizeProduct } from '../../supabase/functions/_shared/off.ts'
 import { handleBarcode, validGtin } from '../../supabase/functions/kz-barcode/handler.ts'
 import { handleImport } from '../../supabase/functions/kz-import-foods/handler.ts'
+import { handleImport as importProducts } from '../../supabase/functions/kz-import-products/handler.ts'
+import { type CatalogRow, parseProducts } from '../../supabase/functions/kz-import-products/parse.ts'
 import { type FoodRow, parseFoods } from '../../supabase/functions/kz-import-foods/parse.ts'
 import { handleRegister, type RegisterDeps } from '../../supabase/functions/kz-register/handler.ts'
 
@@ -100,10 +102,52 @@ describe('kz-barcode', () => {
     expect((await call({ barcode: '4260392550101' }, Response.json({ status: 'failure' }, { status: 404 }))).body).toEqual({ found: false })
     expect((await call({ barcode: '4260392550101' }, new Response('', { status: 503 }))).status).toBe(429)
   })
+  it('sucht nach Marke und Name, das Passendste zuerst und nichts doppelt', async () => {
+    const hit = (code: string, product_name: string, brands: string, kcal = 500) => ({ code, product_name, brands, nutriments: { 'energy-kcal_100g': kcal } })
+    const products = [hit('4000400009005', 'Schmelzkäse', 'Milkana'), hit('7622300356767', 'Choco Cookies', 'Milka'), hit('7622202257124', 'Alpenmilch', 'Milka'), hit('7622202257125', 'Milka Alpenmilch', 'Milka'), hit('4006381333931', 'Gouda', 'Hofgut')]
+    const { body } = await call({ search: ' Milka  Alpenmilch ' }, Response.json({ products }))
+    expect(body.products.map((p: { barcode: string }) => p.barcode)).toEqual(['7622202257124', '7622300356767', '4000400009005'])
+    expect((await call({ search: 'Mi' })).status).toBe(400)
+  })
   it('lehnt falsche Prüfziffer, Fremde und fehlendes Secret ab', async () => {
     expect((await call({ barcode: '4260392550102' })).status).toBe(400)
     expect((await call({ barcode: '4260392550101' }, undefined, { isMember: async () => false })).status).toBe(403)
     expect((await call({ barcode: '4260392550101' }, undefined, { env: () => undefined })).body.secret).toBe('KZ_CONTACT')
+  })
+})
+
+describe('kz-import-products', () => {
+  const tsv = readFileSync(new URL('../../data/products.tsv', import.meta.url), 'utf8')
+  it('liest 40.000 Markenprodukte, Lücken bleiben null, Bilder haben ihre Adresse', () => {
+    const rows = parseProducts(tsv)
+    expect(rows).toHaveLength(40_000)
+    expect(new Set(rows.map((r) => r.barcode)).size).toBe(40_000)
+    expect(rows.find((r) => r.barcode === '7622202257124')).toMatchObject({ name: 'Milka Alpenmilch', brand: 'Milka', kcal: 539, base_unit: 'g', tags: 'schokolade',
+      image: expect.stringMatching(/^https:\/\/images\.openfoodfacts\.org\/images\/products\/762\/220\/225\/7124\/front_de\.\d+\.200\.jpg$/) })
+    expect(rows.some((r) => r.fiber === null)).toBe(true)
+    expect(rows.every((r) => r.kcal <= 900 && (r.base_unit === 'ml' || r.kcal >= 1) && r.name.length > 1)).toBe(true)
+    for (const brand of ['Milka', 'Haribo', 'Nutella', 'Coca-Cola', 'Lindt', 'Ritter Sport', 'Red Bull', 'Knoppers', 'Dr. Oetker', 'Ehrmann']) expect(rows.filter((r) => r.brand === brand).length, brand).toBeGreaterThan(3)
+  })
+  it('lehnt veränderte Dateien ab', () => {
+    const lines = tsv.split('\n').slice(0, 4)
+    expect(parseProducts(lines.join('\n'), 3)).toHaveLength(3)
+    expect(() => parseProducts(lines.join('\n'))).toThrow('statt 40000')
+    expect(() => parseProducts(lines.join('\n').replace('kcal', 'kj'), 3)).toThrow('Spalten')
+    expect(() => parseProducts([...lines.slice(0, 3), 'x'].join('\n'), 3)).toThrow('Zeile 4')
+  })
+  it('macht nach einem Abbruch dort weiter, wo es war', async () => {
+    const stored = new Map<string, unknown>()
+    let left = 5
+    const deps = { isMember: async () => true, count: async () => stored.size, loadTsv: vi.fn(async () => tsv),
+      upsert: vi.fn(async (r: CatalogRow[]) => { if (left-- === 0) throw new Error('weg'); for (const p of r) stored.set(p.barcode, p) }) }
+    await expect(importProducts(deps)).rejects.toThrow('weg')
+    expect(stored.size).toBe(5000)
+    left = 1000
+    expect((await (await importProducts(deps)).json()).rows).toBe(40_000)
+    expect(deps.upsert).toHaveBeenCalledTimes(6 + 35)
+    expect((await (await importProducts(deps)).json()).status).toBe('bereits geladen')
+    expect(deps.loadTsv).toHaveBeenCalledTimes(2)
+    expect((await importProducts({ ...deps, isMember: async () => false })).status).toBe(403)
   })
 })
 

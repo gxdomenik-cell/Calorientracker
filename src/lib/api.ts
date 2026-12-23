@@ -164,6 +164,13 @@ export interface OffProduct extends Per100 {
   /** Schon im eigenen Bestand. */
   own?: boolean
 }
+/** Markenprodukte aus der eigenen Liste, schnell genug fürs Tippen. */
+export async function searchCatalog(text: string, signal?: AbortSignal): Promise<OffProduct[]> {
+  let query = supabase.rpc('kz_search_catalog', { q: text, max_rows: 25 })
+    .select('barcode,name,brand,base_unit,serving,size,image,kcal,protein,carbs,fat,sugar,fiber,sat_fat,salt')
+  if (signal) query = query.abortSignal(signal)
+  return ((await run(query)) as Omit<OffProduct, 'prepared'>[]).map((p) => ({ ...p, prepared: false }))
+}
 export const lookupBarcode = (barcode: string) =>
   callFunction<{ found: false } | { found: true; product: OffProduct }>('kz-barcode', { barcode })
 export const searchBrands = async (search: string, signal?: AbortSignal) =>
@@ -185,6 +192,9 @@ export type LabelScan = { is_label: boolean; name: string | null; brand: string 
 
 export const scanMeal = (image: string, hint: string, signal: AbortSignal) =>
   callFunction<MealScan>('kz-scan', { mode: 'meal', image, hint }, { signal })
+/** Dasselbe Ergebnis wie bei einem Foto, nur aus einem geschriebenen Satz. */
+export const readMeal = (text: string, signal: AbortSignal) =>
+  callFunction<MealScan>('kz-scan', { mode: 'text', text }, { signal })
 export const scanLabel = (image: string, signal: AbortSignal) =>
   callFunction<LabelScan>('kz-scan', { mode: 'label', image }, { signal })
 

@@ -10,7 +10,7 @@ const entry = `insert into public.kz_entries (day, meal, name, amount, kcal_100,
   values ('2026-12-22', 'mittag', 'Reis', 150, 130, null, 'manual') returning kcal, protein, user_id`
 
 beforeAll(async () => {
-  db = await createDb({ foods: true })
+  db = await createDb({ foods: true, products: true })
   anna = await addUser(db, 'anna@example.com')
   ben = await addUser(db, 'ben@example.com')
   fremd = await addUser(db, 'fremd@example.com', false)
@@ -69,6 +69,15 @@ describe('Grenzen', () => {
     expect(await reserve(anna)).toBeNull()
     expect(await reserve(ben)).not.toBeNull()
   })
+  it('zählt geschriebene Mahlzeiten getrennt von Fotos', async () => {
+    const reserve = async (mode: string, limit: number) =>
+      (await db.query<{ r: number | null }>('select public.kz_reserve_scan($1, $2, $3) as r', [anna, mode, limit])).rows[0].r
+    expect(await reserve('label', 8)).toBeNull()
+    expect(await reserve('text', 2)).not.toBeNull()
+    expect(await reserve('text', 2)).not.toBeNull()
+    expect(await reserve('text', 2)).toBeNull()
+    await expect(reserve('sonst', 99)).rejects.toThrow()
+  })
   it('nimmt höchstens 4 Personen auf', async () => {
     const add = async (id: string) => (await db.query<{ r: boolean }>('select public.kz_add_member($1, 4) as r', [id])).rows[0].r
     expect(await add(await addUser(db, 'c@example.com', false))).toBe(true)
@@ -94,6 +103,27 @@ describe('Suche', () => {
     [['Reis gekocht', 'Reis poliert gekocht'], 'Reis gekocht'],
   ])('%s findet zuerst %s', async (terms, expected) => {
     expect((await first(...(terms as string[])))[0]).toBe(expected)
+  })
+  const brands = async (q: string) => (await as(db, anna, () =>
+    db.query<{ name: string; brand: string | null }>('select name, brand from public.kz_search_catalog($1, 8)', [q]))).rows
+  it.each([
+    ['Milka', 'Milka'], ['milka schokolade', 'Milka'], ['Milca', 'Milka'], ['Haribo Goldbären', 'Haribo'], ['goldbaren haribo', 'Haribo'], ['Nutela', 'Nutella'], ['coca cola', 'Coca-Cola'], ['cocacola', 'Coca-Cola'], ['K-Classic', 'K-Classic'], ['M&Ms', "M&M's"],
+  ])('findet zu %s die Marke %s', async (q, brand) => {
+    const rows = await brands(q)
+    expect(rows).toHaveLength(8)
+    expect(rows.slice(0, 3).map((r) => r.brand)).toContain(brand)
+  })
+  it('stellt bei Milka Alpenmilch genau diese Sorte nach vorn', async () => {
+    expect((await brands('Milka Alpenmilch'))[0].name).toBe('Milka Alpenmilch')
+    expect(await brands('xqzw')).toEqual([])
+    expect(await brands("%'; --")).toEqual([])
+    expect(await brands('')).toEqual([])
+  })
+  it('zeigt Markenprodukte nur Mitgliedern und nur zum Lesen', async () => {
+    const guest = await addUser(db, 'gast@example.com', false)
+    expect((await as(db, guest, () => db.query('select 1 from public.kz_catalog limit 1'))).rows).toEqual([])
+    await expect(as(db, null, () => db.query('select 1 from public.kz_catalog limit 1'))).rejects.toThrow()
+    await expect(as(db, anna, () => db.query('delete from public.kz_catalog'))).rejects.toThrow()
   })
   it('bleibt bei Unsinn und Sonderzeichen ruhig', async () => {
     expect(await first('xqzw')).toEqual([])

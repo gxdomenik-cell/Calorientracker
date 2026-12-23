@@ -60,8 +60,8 @@ export function normalizeProduct(barcode: string, product: Json) {
     prepared: set.preparation === 'prepared',
   }
 }
-/** own: stammt aus dem eigenen Bestand der Person. */
-export type Product = ReturnType<typeof normalizeProduct> & { own?: boolean }
+/** own: stammt aus dem eigenen Bestand der Person. tags: deutsche Warengruppe, etwa „schokolade“. */
+export type Product = ReturnType<typeof normalizeProduct> & { own?: boolean; tags?: string }
 
 export interface Seen { brand: string; product: string; text: string; amount: number | null }
 
@@ -108,7 +108,9 @@ export function rankProducts(seen: Seen, products: Product[]): { list: Product[]
   const scored = usable.filter((p) => usable.length < 5 || p.kcal! <= middle * 3 + 60).map((p) => {
     const name = words(p.name)
     const own = words(p.brand ?? '')
-    const hit = kind.length ? kind.reduce((a, w) => a + best(w, name), 0) / kind.length : 0
+    // „Milka Schokolade“ meint auch „Milka Alpenmilch“ aus der Gruppe Schokolade
+    const group = words(p.tags ?? '')
+    const hit = kind.length ? kind.reduce((a, w) => a + Math.max(best(w, name), group.includes(w) ? 1 : 0), 0) / kind.length : 0
     const extra = name.filter((w) => !GENERIC.has(w) && !NUMBER.test(w) && !own.includes(w) && best(w, printed) === 0).length
     const brandHit = brand.length === 0 || brand.some((w) => best(w, [...name, ...own]) > 0)
     // "Punch Monster" verrät nicht, welche Sorte es ist
@@ -127,6 +129,20 @@ export function rankProducts(seen: Seen, products: Product[]): { list: Product[]
   const [first, second] = list
   const sure = Boolean(first && first.brandHit && first.hit >= 0.9 && first.extra === 0 && (!second || first.score - second.score >= 0.1 || Math.abs(first.p.kcal! - second.p.kcal!) <= 5))
   return { list: list.slice(0, 6).map((s) => s.p), sure }
+}
+
+/** Ordnet Treffer für eine getippte Suche: Marke und Name zählen gleich viel, bei Gleichstand bleibt die Reihenfolge der Datenbank. */
+export function rankSearch(query: string, products: Product[], max = 20): Product[] {
+  const asked = words(query)
+  const seen = new Set<string>()
+  return products.filter((p) => p.kcal !== null && !p.prepared).map((p) => {
+    const all = words(`${p.brand ?? ''} ${p.name}`)
+    return { p, key: [...new Set(all)].sort().join(' '), score: asked.reduce((a, w) => a + best(w, all), 0) / (asked.length || 1) }
+  }).sort((a, b) => b.score - a.score).filter(({ key, score }) => {
+    if (score < 0.4 || seen.has(key)) return false
+    seen.add(key)
+    return true
+  }).slice(0, max).map((s) => s.p)
 }
 
 /** Sucht nach Namen. Zwei Suchdienste von Open Food Facts, weil jeder einzelne öfter überlastet ist. */

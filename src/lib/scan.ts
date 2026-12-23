@@ -6,26 +6,26 @@ export type ScanState = { step: 'idle' } | { step: 'working' } | { step: 'waitin
 
 const MAX_RETRIES = 2
 
-/** Schickt ein Foto zur Auswertung. Bei vollem Minutenlimit wartet die App und versucht es höchstens zweimal selbst. */
-export function useScan<T>(send: (image: string, signal: AbortSignal) => Promise<T>, done: (result: T) => void) {
+/** Schickt ein Foto oder einen Text zur Auswertung. Bei vollem Minutenlimit wartet die App und versucht es höchstens zweimal selbst. */
+export function useScan<T>(send: (input: string, signal: AbortSignal) => Promise<T>, done: (result: T) => void) {
   const [state, setState] = useState<ScanState>({ step: 'idle' })
   const abort = useRef<AbortController | null>(null)
   const latest = useRef({ send, done })
   latest.current = { send, done }
   useEffect(() => () => abort.current?.abort(), [])
 
-  const start = useCallback(async (photo: Blob) => {
+  const start = useCallback(async (input: Blob | string) => {
     abort.current?.abort()
     const control = new AbortController()
     abort.current = control
     const { signal } = control
     setState({ step: 'working' })
     try {
-      const image = await prepareImage(photo).catch(() => { throw new AppError('image', 'Dieses Foto lässt sich nicht öffnen. Bitte nimm ein anderes.') })
+      const ready = typeof input === 'string' ? input : await prepareImage(input).catch(() => { throw new AppError('image', 'Dieses Foto lässt sich nicht öffnen. Bitte nimm ein anderes.') })
       for (let attempt = 0; ; attempt++) {
         if (signal.aborted) return
         try {
-          const result = await latest.current.send(image, signal)
+          const result = await latest.current.send(ready, signal)
           if (signal.aborted) return
           setState({ step: 'idle' })
           latest.current.done(result)

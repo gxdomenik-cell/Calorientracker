@@ -272,9 +272,9 @@ test('Strichcode: bekanntes Produkt wird übernommen und gemerkt', async ({ page
   await page.goto('#/suche')
   const input = page.getByLabel('Lebensmittel suchen')
   await input.fill('4006381333932')
-  await expect(page.getByRole('button', { name: 'Strichcode suchen' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Barcode suchen' })).toHaveCount(0)
   await input.fill('4006381333931')
-  await page.getByRole('button', { name: 'Strichcode suchen' }).click()
+  await page.getByRole('button', { name: 'Barcode suchen' }).click()
   await expect(page.getByRole('textbox', { name: 'Menge Haferdrink (Muster)' })).toHaveValue('200')
   await expect(page.locator('.item-open')).toContainText('92 kcal')
   expect(server.tables.kz_products).toHaveLength(0)
@@ -287,7 +287,7 @@ test('Strichcode: bekanntes Produkt wird übernommen und gemerkt', async ({ page
   // Beim zweiten Mal kommt es aus dem eigenen Bestand
   await page.goto('#/suche')
   await input.fill('4006381333931')
-  await page.getByRole('button', { name: 'Strichcode suchen' }).click()
+  await page.getByRole('button', { name: 'Barcode suchen' }).click()
   await expect(page.locator('.item')).toContainText('Haferdrink')
   expect(server.calls).toHaveLength(1)
 })
@@ -312,6 +312,26 @@ test('Strichcode im Galeriefoto: unbekanntes Produkt über die Nährwerttabelle 
   await expect(page.locator('.food-row')).toContainText('482 kcal')
   expect(server.tables.kz_products[0]).toMatchObject({ barcode: '4006381333931', source: 'label', kcal: 481.5, protein: null })
   await expect(page.locator('.macros li').first()).toContainText('k. A.')
+})
+
+test('Marken erscheinen schon beim Tippen', async ({ page, server }) => {
+  const bar = (n: number, name: string) => ({ barcode: `762220225712${n}`, name, brand: 'Milka', base_unit: 'g', serving: 15, size: 90, image: null, ...per100(539, 6.5, 57, 31) })
+  server.brands = (q) => (/^milka/i.test(q) ? Array.from({ length: 10 }, (_, n) => bar(n, n ? `Sorte ${n}` : 'Alpenmilch')) : [])
+  server.functions['kz-barcode'] = () => ({ body: { products: [{ ...bar(0, 'Alpenmilch'), prepared: false }] } })
+  await page.goto('#/suche')
+  await page.getByLabel('Lebensmittel suchen').fill('Milka')
+  await expect(page.getByRole('heading', { name: 'Marken' })).toBeVisible()
+  await expect(page.locator('.food-row')).toHaveCount(6)
+  await page.getByRole('button', { name: '4 weitere' }).click()
+  await expect(page.locator('.food-row')).toHaveCount(10)
+  // Die Suche im Netz bringt hier nichts Neues
+  await page.getByRole('button', { name: 'Weitere Marken suchen' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Mehr Marken gibt es dazu nicht.')
+  await page.getByRole('button', { name: /Alpenmilch/ }).click()
+  await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
+  await expect(page.locator('.food-row')).toContainText('Alpenmilch')
+  expect(server.tables.kz_entries[0]).toMatchObject({ source: 'product', source_ref: '7622202257120', kcal_100: 539 })
+  expect(server.tables.kz_products[0]).toMatchObject({ barcode: '7622202257120', brand: 'Milka', source: 'off' })
 })
 
 test('Eigenes Lebensmittel eintragen und Marken suchen', async ({ page, server }) => {
@@ -660,7 +680,7 @@ test('Bekanntes mit einem Tipp eintragen und zurücknehmen', async ({ page, serv
 
   // Kamera und Handeingabe behalten Tag und Mahlzeit
   await page.getByRole('button', { name: 'Snack hinzufügen' }).click()
-  await page.getByRole('link', { name: 'Foto oder Strichcode' }).click()
+  await page.getByRole('link', { name: 'Foto oder Barcode' }).click()
   await expect(page).toHaveURL(/#\/scan\?tag=2026-12-21&mahlzeit=snack$/)
 })
 

@@ -78,6 +78,43 @@ export function scan(turn: number, foods: Row[]) {
   return wrap('Lachs-Bowl', 'bowl', plate, 'Wurde beim Braten Öl verwendet?')
 }
 
+// Übliche Portionen für die nachgebaute Texterkennung: Wortanfang, Eintrag, Gramm je Stück, Bild
+const PORTIONS: [word: string, code: string, grams: number, icon: Icon][] = [
+  ['ei', 'E111100', 55, 'egg'], ['brot', 'B101000', 45, 'bread'], ['vollkornbrot', 'B101000', 45, 'bread'], ['butter', 'Q611000', 8, 'dairy'], ['käse', 'M402600', 25, 'dairy'],
+  ['milch', 'M111300', 250, 'drink'], ['kaffee', 'N410100', 150, 'drink'], ['banane', 'F503100', 115, 'fruit'], ['apfel', 'F110100', 150, 'fruit'], ['äpfel', 'F110100', 150, 'fruit'],
+  ['reis', 'C352032', 180, 'pasta_rice'], ['nudel', 'E401032', 250, 'pasta_rice'], ['spaghetti', 'E401032', 250, 'pasta_rice'], ['lachs', 'T410100', 150, 'fish'], ['kartoffel', 'X610042', 80, 'vegetable'], ['skyr', 'M710100', 200, 'dairy'],
+]
+const NUMBERS: Record<string, number> = { ein: 1, eine: 1, einen: 1, halbe: 0.5, halber: 0.5, zwei: 2, drei: 3, vier: 4, fünf: 5 }
+
+/** Einfacher Nachbau der Texterkennung. Die echte App fragt dafür die KI. */
+export function read(text: string, foods: Row[], match: (term: string) => Row[], brands: (query: string) => Row[]) {
+  let icon: Icon = 'other'
+  const items: Row[] = text.toLowerCase().split(/[,.+]|\sund\s|\smit\s/).flatMap((part): Row[] => {
+    const words = part.match(/\p{L}+|\d+(?:,\d+)?/gu) ?? []
+    const count = words.map((w) => NUMBERS[w] ?? Number(w.replace(',', '.'))).find((n) => n > 0) ?? 1
+    const exact = /\d\s*(g|gramm|ml)\b/.test(part)
+    // Steht eine bekannte Marke da, zählt das Produkt
+    const named = words.filter((w) => w.length > 2 && !(w in NUMBERS) && !/^\d|^(gramm|glas|dose|flasche|tafel|packung|becher|riegel|stück)/.test(w))
+    const marks = named.filter((w) => !PORTIONS.some(([start]) => w.startsWith(start)))
+    const products = marks.length ? brands(named.join(' ')).filter((p) => marks.includes(String(p.brand ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u)[0])).slice(0, 6) : []
+    if (products.length) {
+      const [{ barcode, name, brand, base_unit: unit, size, serving, image: _image, ...per100 }] = products
+      const grams = exact ? count : count * Number(serving ?? (Number(size) <= 500 && size) ?? 100)
+      return [{ name, food_name: `${name} (${brand})`, grams, grams_min: grams, grams_max: grams, confidence: 'medium', unit, source: 'product', source_ref: barcode,
+        per100, sure: false, products: products.map((p) => ({ ...p, prepared: false })) }]
+    }
+    const known = PORTIONS.filter(([start]) => words.some((w) => w.startsWith(start) && (start !== 'ei' || /^ei(er)?$/.test(w)))).at(-1)
+    const food = known ? foods.find((f) => f.code === known[1]) : words.filter((w) => w.length > 3 && !(w in NUMBERS) && !/^\d|gramm|glas|tasse|teller|scheibe|portion/.test(w)).map((w) => match(w)[0]).find(Boolean)
+    if (!food) return []
+    if (icon === 'other' && known) icon = known[3]
+    const grams = exact ? count : count * (known?.[2] ?? 100)
+    const { code, name, ...per100 } = food
+    return [{ name, food_name: name, grams, grams_min: grams, grams_max: grams, confidence: 'medium', unit: 'g', source: 'bls', source_ref: code, per100 }]
+  })
+  const title = text.trim().replace(/^./, (c) => c.toUpperCase())
+  return items.length ? wrap(title.length > 30 ? `${title.slice(0, 29).trimEnd()}…` : title, icon, items) : { ...wrap('', 'other', []), kind: 'none', is_food: false }
+}
+
 export const settings = (asked: boolean): Row => ({
   user_id: USER, display_name: 'Mia', goal_kcal: null, goal_protein: null, goal_carbs: null, goal_fat: null,
   goal_type: null, sex: null, birth_year: null, height_cm: null, weight_kg: null, target_kg: null, activity: null, pace: null,

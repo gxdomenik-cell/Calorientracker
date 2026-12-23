@@ -22,6 +22,16 @@ export function go(path: string, replace = false) {
   window.scrollTo(0, 0)
 }
 
+/** iPhones öffnen die Tastatur nur direkt nach einem Fingertipp. Dieses Feld hält sie offen, bis die nächste Ansicht ihr Textfeld übernimmt. */
+export function keepKeyboard() {
+  const field = document.createElement('input')
+  field.className = 'visually-hidden keyboard-bridge'
+  field.setAttribute('aria-hidden', 'true')
+  document.body.append(field)
+  field.focus({ preventScroll: true })
+  setTimeout(() => field.remove(), 1000)
+}
+
 /** Zurück, oder zum Ziel, falls die App direkt hier geöffnet wurde. */
 export function back(fallback = '/heute') {
   if (window.history.length > 1) window.history.back()
@@ -30,8 +40,8 @@ export function back(fallback = '/heute') {
 
 /** Für welchen Tag und welche Mahlzeit etwas hinzugefügt wird, steht in der Adresse. */
 export interface Target { day?: string; meal?: string }
-export const targetQuery = (t: Target) => {
-  const q = new URLSearchParams()
+export const targetQuery = (t: Target, extra: Record<string, string> = {}) => {
+  const q = new URLSearchParams(extra)
   if (t.day) q.set('tag', t.day)
   if (t.meal) q.set('mahlzeit', t.meal)
   return q.size ? `?${q}` : ''

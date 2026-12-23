@@ -37,10 +37,15 @@ function FileButton({ label, className, capture, children, onPhoto }: { label: s
   )
 }
 
+export type ScanMode = 'auto' | 'barcode' | 'tabelle'
+export const scanMode = (art: string | null): ScanMode => (art === 'barcode' || art === 'tabelle' ? art : 'auto')
+const TITLES = { auto: 'Essen, Packung oder Barcode', barcode: 'Barcode', tabelle: 'Nährwerttabelle' }
+
 type Unknown = { code: string | null; product: OffProduct | null }
 
-/** Eine Ansicht für alles: Strichcodes liest die Kamera von allein, der Auslöser wertet Essen, Packung oder Nährwerttabelle aus. */
-export function Scan({ target }: { target: Target }) {
+/** Eine Ansicht für alles: Barcodes liest die Kamera von allein, der Auslöser wertet Essen, Packung oder Nährwerttabelle aus.
+    Über den gehaltenen Kamera-Knopf startet sie nur mit Barcode oder nur mit der Nährwerttabelle. */
+export function Scan({ target, mode }: { target: Target; mode: ScanMode }) {
   const { user } = useApp()
   const camera = useRef<CameraHandle>(null)
   const [noCamera, setNoCamera] = useState<'blocked' | 'missing' | null>(null)
@@ -48,7 +53,7 @@ export function Scan({ target }: { target: Target }) {
   const [problem, setProblem] = useState<string | null>(null)
   const [unknown, setUnknown] = useState<Unknown | null>(null)
   /** Gesetzt, sobald die Nährwerttabelle zu diesem Produkt gesucht wird. */
-  const [table, setTable] = useState<Unknown | null>(null)
+  const [table, setTable] = useState<Unknown | null>(mode === 'tabelle' ? { code: null, product: null } : null)
   const [form, setForm] = useState<ProductInput | null>(null)
   const [told, setTold] = useState(() => cache.get(`${user}:told`) === true)
   const job = useRef<{ hint: string; table: Unknown | null }>({ hint: '', table: null })
@@ -90,9 +95,10 @@ export function Scan({ target }: { target: Target }) {
     lookup.setError(null)
     setPhoto(file)
     job.current = { hint, table }
-    // Ein Strichcode im Bild ist genauer als jede Schätzung
+    // Ein Barcode im Bild ist genauer als jede Schätzung
     const code = table || hint ? null : await codeInPhoto(file)
     if (code) byCode(code)
+    else if (view === 'barcode') setProblem('Auf dem Foto ist kein Barcode zu erkennen.')
     else start(file)
   }
   useEffect(() => {
@@ -100,6 +106,8 @@ export function Scan({ target }: { target: Target }) {
     return () => clearTimeout(timer)
   }, [])
 
+  /** Nach einem unbekannten Barcode geht es mit der Nährwerttabelle weiter. */
+  const view = table ? 'tabelle' : mode
   const busy = lookup.busy || state.step === 'working' || state.step === 'waiting'
   const error = lookup.error ?? (state.step === 'error' ? state.message : problem)
   const again = () => { reset(); setProblem(null); lookup.setError(null); setPhoto(null) }
@@ -114,13 +122,14 @@ export function Scan({ target }: { target: Target }) {
   return (
     <main className={`scan${noCamera && !photo ? ' no-camera' : ''}`}>
       <h1 className="visually-hidden">Essen scannen</h1>
-      {!noCamera && !photo && <Camera ref={camera} paused={busy || unknown !== null || error !== null} onCode={byCode} onError={(blocked) => setNoCamera(blocked ? 'blocked' : 'missing')} />}
+      {!noCamera && !photo && <Camera ref={camera} paused={busy || unknown !== null || error !== null || table !== null} onCode={byCode} onError={(blocked) => setNoCamera(blocked ? 'blocked' : 'missing')} />}
       {url && <img className="shot" src={url} alt="Dein Foto" />}
       {noCamera && !photo && <div className="camera-off"><Panda /><p>{noCamera === 'blocked' ? 'Die Kamera ist für diese Seite gesperrt.' : 'Hier gibt es keine Kamera.'}</p></div>}
       {busy && url && <i className="scan-light" aria-hidden="true" />}
 
-      <button type="button" className="glass-button dark close" onClick={() => (table ? (setTable(null), again()) : back())} aria-label="Schließen"><X size={24} /></button>
-      {!busy && !error && !photo && <p className={`scan-title${table ? '' : ' fades'}`}>{table ? 'Nährwerttabelle' : 'Essen, Packung oder Strichcode'}</p>}
+      <button type="button" className="glass-button dark close" onClick={() => (table && mode !== 'tabelle' ? (setTable(null), again()) : back())} aria-label="Schließen"><X size={24} /></button>
+      {!busy && !error && !photo && <p className={`scan-title${view === 'auto' ? ' fades' : ''}`}>{TITLES[view]}</p>}
+      {!photo && !noCamera && view !== 'auto' && <div className={`finder${view === 'tabelle' ? ' tall' : ''}`} aria-hidden="true">{view === 'barcode' && <i />}</div>}
 
       <div className="scan-foot">
         {busy ? <div className="scan-status" role="status">
@@ -133,11 +142,12 @@ export function Scan({ target }: { target: Target }) {
           {table ? <button type="button" className="button quiet" onClick={() => openForm(table)}><PencilLine size={20} />Eintippen</button>
             : <a className="button quiet" href={`#/suche${targetQuery(target)}`}><Search size={20} />Suchen</a>}
         </div> : <>
-          {!told && <p className="scan-note"><span>Fotos gehen zur Auswertung an Groq und werden nicht gespeichert. Bitte ohne Personen.</span>
+          {!told && view !== 'barcode' && <p className="scan-note"><span>Fotos gehen zur Auswertung an Groq und werden nicht gespeichert. Bitte ohne Personen.</span>
             <button type="button" onClick={() => { cache.set(`${user}:told`, true); setTold(true) }}>Okay</button></p>}
           <div className="scan-keys">
             <FileButton label="Aus der Galerie" className="glass-button dark big" onPhoto={(f) => analyze(f)}><Images size={25} /><small>Galerie</small></FileButton>
             {noCamera ? <FileButton label="Fotografieren" className="shutter" capture onPhoto={(f) => analyze(f)}><CameraIcon size={30} /></FileButton>
+              : view === 'barcode' ? <span className="gap" />
               : <button type="button" className="shutter" aria-label="Fotografieren" onClick={() => camera.current?.shoot().then((b) => b && analyze(b))} />}
             {table ? <button type="button" className="glass-button dark big" aria-label="Werte eintippen" onClick={() => openForm(table)}><PencilLine size={25} /><small>Eintippen</small></button>
               : <a className="glass-button dark big" href={`#/suche${targetQuery(target)}`} aria-label="Suchen"><Search size={25} /><small>Suchen</small></a>}
@@ -155,7 +165,7 @@ export function Scan({ target }: { target: Target }) {
             </ul>
           </div>
           <p>{p.prepared ? 'Die Werte gelten für die zubereitete Portion.' : 'Hier fehlen Werte.'}</p>
-        </> : <p>Diesen Strichcode kennt noch niemand. Ein Foto der Nährwerttabelle genügt.</p>}
+        </> : <p>Diesen Barcode kennt noch niemand. Ein Foto der Nährwerttabelle genügt.</p>}
         <button type="button" className="button" onClick={() => { setTable(unknown); setUnknown(null) }}><CameraIcon size={20} />Tabelle fotografieren</button>
         {p && p.kcal !== null ? <button type="button" className="button quiet" onClick={() => use([itemFromProduct(productFromOff(p), true)])}>So übernehmen</button>
           : <button type="button" className="button quiet" onClick={() => { openForm(unknown); setUnknown(null) }}><PencilLine size={20} />Eintippen</button>}

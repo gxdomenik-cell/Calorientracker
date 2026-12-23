@@ -1,5 +1,5 @@
 import { fail, json, missingSecret, notMember } from '../_shared/http.ts'
-import { type AiConfig, AiError, analyzeImage, matchFoods, type Mode } from './ai.ts'
+import { type AiConfig, AiError, analyzeImage, analyzeText, matchFoods, type Mode } from './ai.ts'
 import { type Product, rankProducts, searchProducts, searchTexts } from '../_shared/off.ts'
 import { parseLabel, parseMatches, parseMeal, type Per100, type VisionItem, type VisionMeal } from './schema.ts'
 
@@ -13,46 +13,61 @@ export interface ScanDeps {
   candidates: (terms: string[]) => Promise<Food[]>
   /** Produkte, die die Person schon einmal erfasst hat. */
   own: () => Promise<Product[]>
+  /** Bekannte Markenprodukte aus der eigenen Datenbank. */
+  catalog: (query: string) => Promise<Product[]>
   fetch: typeof fetch
   timeoutMs?: number
 }
 
 const MAX_BYTES = 3 * 1024 * 1024
+const clean = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '')
 
 function checkImage(image: unknown): 'ok' | 'type' | 'size' {
   if (typeof image !== 'string' || !image.startsWith('/9j/') || !/^[A-Za-z0-9+/]+={0,2}$/.test(image)) return 'type'
   return (image.length * 3) / 4 > MAX_BYTES ? 'size' : 'ok'
 }
 
-/** Sucht ein verpacktes Produkt, erst im eigenen Bestand, dann in der Produktdatenbank, dort genau und dann gröber. */
+/** Sucht ein verpacktes Produkt: im eigenen Bestand, in der Markenliste, dann bei Open Food Facts, dort genau und dann gröber. */
 async function findPacked(pack: NonNullable<VisionItem['pack']>, own: Product[], deps: ScanDeps): Promise<{ list: Product[]; sure: boolean }> {
   const contact = deps.env('KZ_CONTACT')
+  // Bei Getränken fehlt in der Datenbank oft die Einheit
+  const rank = (list: Product[]) => {
+    const ranked = rankProducts(pack, list)
+    return pack.unit === 'ml' ? { ...ranked, list: ranked.list.map((p) => ({ ...p, base_unit: 'ml' as const })) } : ranked
+  }
   let found = own
   let ranked = rankProducts(pack, own)
   if (ranked.sure) return ranked
+  const queries = searchTexts(pack)
+  const add = (list: Product[]) => { found = [...found, ...list.filter((p) => !found.some((f) => f.barcode === p.barcode))] }
+  const listed = queries.length ? await deps.catalog(queries[0]).catch(() => []) : []
+  add(listed)
   // Eine andere Sorte derselben Marke aus dem eigenen Bestand allein wäre irreführend
-  ranked = { list: [], sure: false }
-  if (!contact) return ranked
+  ranked = listed.length ? rank(found) : { list: [], sure: false }
+  if (!contact || ranked.sure) return ranked
   let failed = 0
-  for (const query of searchTexts(pack)) {
+  for (const query of queries) {
     try {
-      found = [...found, ...(await searchProducts(deps.fetch, contact, query)).filter((p) => !found.some((f) => f.barcode === p.barcode))]
+      add(await searchProducts(deps.fetch, contact, query))
     } catch {
       // Suche überlastet: noch einmal gröber versuchen, dann mit dem arbeiten, was da ist
       if (++failed > 1) break
       continue
     }
-    ranked = rankProducts(pack, found)
-    // Bei Getränken fehlt in der Datenbank oft die Einheit
-    if (pack.unit === 'ml') ranked.list = ranked.list.map((p) => ({ ...p, base_unit: 'ml' as const }))
+    ranked = rank(found)
     if (ranked.sure || ranked.list.length >= 5) break
   }
   return ranked
 }
 
-const amountOf = (item: VisionItem, p: Product | undefined) => item.pack?.amount ?? p?.size ?? item.grams
+/** Auf einem Foto zählt der Aufdruck. Im Text zählt, was die Person schreibt: „ein Glas Cola“ ist nicht die ganze Flasche. */
+function amountOf(item: VisionItem, p: Product | undefined, typed: boolean) {
+  if (!typed) return item.pack?.amount ?? p?.size ?? item.grams
+  const size = p?.size ?? 0
+  return item.confidence !== 'high' && size >= item.grams_min && size <= item.grams_max ? size : item.grams
+}
 
-async function withFoods(meal: VisionMeal, cfg: AiConfig, deps: ScanDeps) {
+async function withFoods(meal: VisionMeal, cfg: AiConfig, deps: ScanDeps, typed = false) {
   const own = meal.items.some((i) => i.pack) ? await deps.own().catch(() => []) : []
   const packed = await Promise.all(meal.items.map((item, i) => (item.pack && i < 3 ? findPacked(item.pack, own, deps) : null)))
   const open = meal.items.map((_, i) => !packed[i]?.list.length)
@@ -72,16 +87,16 @@ async function withFoods(meal: VisionMeal, cfg: AiConfig, deps: ScanDeps) {
     const found = packed[i]
     if (found?.list.length) {
       const [p] = found.list
-      const amount = amountOf(item, p)
+      const amount = amountOf(item, p, typed)
       const { kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt } = p
       return {
         ...rest, grams: amount, grams_min: amount, grams_max: amount, unit: p.base_unit, source: 'product', source_ref: p.barcode,
         food_name: p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.name} (${p.brand})` : p.name,
-        per100: { kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt }, sure: found.sure, products: found.list,
+        per100: { kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt }, sure: found.sure, products: found.list.map(({ tags: _tags, ...rest }) => rest),
       }
     }
     const unit = pack?.unit ?? 'g'
-    const amount = pack ? { grams: amountOf(item, undefined) } : {}
+    const amount = pack ? { grams: amountOf(item, undefined, typed) } : {}
     const seen = pack ? [pack.brand, pack.product].filter(Boolean).join(' ') : ''
     const food = candidates[i].find((f) => f.code === codes[i])
     if (!food) return { ...rest, ...amount, name: seen || rest.name, unit, source: 'ai_estimate', source_ref: null, food_name: null, per100: est }
@@ -97,22 +112,33 @@ export async function handleScan(req: Request, deps: ScanDeps): Promise<Response
 
   const body = await req.json().catch(() => null)
   const mode: unknown = body?.mode
-  if (mode !== 'meal' && mode !== 'label') return fail(400, 'mode', 'Diese Anfrage ist ungültig.')
-  const image = checkImage(body?.image)
-  if (image === 'type') return fail(400, 'image', 'Das Foto konnte nicht gelesen werden.')
-  if (image === 'size') return fail(413, 'image_size', 'Das Foto ist zu groß.')
-  const hint = typeof body.hint === 'string' ? body.hint.replace(/\s+/g, ' ').trim() : ''
-  if (hint.length > 300) return fail(400, 'hint', 'Der Hinweis darf höchstens 300 Zeichen haben.')
+  if (mode !== 'meal' && mode !== 'label' && mode !== 'text') return fail(400, 'mode', 'Diese Anfrage ist ungültig.')
+  const text = clean(body?.text)
+  const hint = clean(body?.hint)
+  if (mode === 'text') {
+    if (!text) return fail(400, 'text', 'Bitte schreib auf, was es gab.')
+    if (text.length > 300) return fail(400, 'text', 'Bitte höchstens 300 Zeichen.')
+  } else {
+    const image = checkImage(body?.image)
+    if (image === 'type') return fail(400, 'image', 'Das Foto konnte nicht gelesen werden.')
+    if (image === 'size') return fail(413, 'image_size', 'Das Foto ist zu groß.')
+    if (hint.length > 300) return fail(400, 'hint', 'Der Hinweis darf höchstens 300 Zeichen haben.')
+  }
 
-  const limit = Number(deps.env('KZ_MAX_SCANS')) || 8
+  // Texte kosten kaum etwas und haben ihr eigenes Tageslimit
+  const limit = mode === 'text' ? Number(deps.env('KZ_MAX_TEXTS')) || 20 : Number(deps.env('KZ_MAX_SCANS')) || 8
   const reservation = await deps.reserve(mode, limit)
-  if (reservation === null) return fail(429, 'daily_limit', `Du hast heute schon ${limit} Fotos ausgewertet. Morgen geht es weiter.`)
+  if (reservation === null) return fail(429, 'daily_limit', `Du hast heute schon ${limit} ${mode === 'text' ? 'Texte' : 'Fotos'} ausgewertet. Morgen geht es weiter.`)
 
   const cfg: AiConfig = {
     key, fetch: deps.fetch, timeoutMs: deps.timeoutMs,
     visionModel: deps.env('KZ_MODEL_VISION'), matchModel: deps.env('KZ_MODEL_MATCH'),
   }
   try {
+    if (mode === 'text') {
+      const meal = await analyzeText(cfg, text, parseMeal)
+      return json({ ...meal, items: await withFoods(meal, cfg, deps, true) })
+    }
     if (mode === 'label') return json(await analyzeImage(cfg, mode, body.image, hint, parseLabel))
     const meal = await analyzeImage(cfg, mode, body.image, hint, parseMeal)
     // Eine fotografierte Nährwerttabelle wird gleich richtig abgelesen
@@ -120,12 +146,13 @@ export async function handleScan(req: Request, deps: ScanDeps): Promise<Response
     return json({ ...meal, items: await withFoods(meal, cfg, deps) })
   } catch (e) {
     const kind = e instanceof AiError ? e.kind : 'server'
-    // Hat die KI das Foto gar nicht angenommen, zählt der Versuch nicht
+    // Hat die KI gar nichts angenommen, zählt der Versuch nicht
     if (kind !== 'invalid' && kind !== 'timeout') await deps.release(reservation)
+    const [it, all] = mode === 'text' ? ['Der Text', 'Text-Auswertungen'] : ['Das Foto', 'Foto-Auswertungen']
     if (kind === 'minute') return fail(429, 'busy', 'Gerade ist viel los.', { retry_after: (e as AiError).retryAfter })
-    if (kind === 'day') return fail(429, 'ai_day_limit', 'Für heute sind alle kostenlosen Foto-Auswertungen verbraucht.')
+    if (kind === 'day') return fail(429, 'ai_day_limit', `Für heute sind alle kostenlosen ${all} verbraucht.`)
     if (kind === 'timeout') return fail(504, 'ai_timeout', 'Die Auswertung hat zu lange gedauert.')
-    if (kind === 'invalid') return fail(502, 'ai_invalid', 'Das Foto konnte nicht ausgewertet werden.')
-    return fail(502, 'ai_error', 'Die Foto-Auswertung ist gerade nicht erreichbar.')
+    if (kind === 'invalid') return fail(502, 'ai_invalid', `${it} konnte nicht ausgewertet werden.`)
+    return fail(502, 'ai_error', 'Die Auswertung ist gerade nicht erreichbar.')
   }
 }
