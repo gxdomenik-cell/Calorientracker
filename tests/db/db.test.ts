@@ -31,6 +31,22 @@ describe('Rechte', () => {
     expect((await as(db, ben, () => db.query('delete from public.kz_entries'))).affectedRows).toBe(0)
     await expect(as(db, ben, () => db.query(entry.replace('(day,', '(user_id, day,').replace("('2026", `('${anna}', '2026`)))).rejects.toThrow()
   })
+  it('hält Wasser, Gewicht und Tage getrennt und überschreibt nur den genannten Wert', async () => {
+    const save = (field: string, n: number) => `insert into public.kz_daily (day, ${field}) values ('2026-12-22', ${n}) on conflict (user_id, day) do update set ${field} = excluded.${field}`
+    await as(db, anna, () => db.query(save('water_ml', 750)))
+    await as(db, anna, () => db.query(save('weight_kg', 73.4)))
+    const all = 'select water_ml, weight_kg::float from public.kz_daily'
+    expect((await as(db, anna, () => db.query(all))).rows).toEqual([{ water_ml: 750, weight_kg: 73.4 }])
+    expect((await as(db, ben, () => db.query(all))).rows).toHaveLength(0)
+    expect((await as(db, fremd, () => db.query(all))).rows).toHaveLength(0)
+    await expect(as(db, fremd, () => db.query(save('water_ml', 1)))).rejects.toThrow()
+    await expect(as(db, ben, () => db.query(`insert into public.kz_daily (user_id, day, water_ml) values ('${anna}', '2026-12-21', 1)`))).rejects.toThrow()
+    await expect(as(db, anna, () => db.query(save('weight_kg', 5)))).rejects.toThrow()
+    const days = 'select day::text from public.kz_diary_days'
+    expect((await as(db, anna, () => db.query(days))).rows).toEqual([{ day: '2026-12-22' }])
+    expect((await as(db, ben, () => db.query(days))).rows).toHaveLength(0)
+    for (const t of ['kz_daily', 'kz_diary_days']) await expect(as(db, null, () => db.query(`select * from public.${t}`))).rejects.toThrow()
+  })
   it('sperrt Fremde ohne Mitgliedschaft und Abgemeldete aus', async () => {
     expect((await as(db, fremd, () => db.query('select * from public.kz_foods'))).rows).toHaveLength(0)
     await expect(as(db, fremd, () => db.query(entry))).rejects.toThrow()

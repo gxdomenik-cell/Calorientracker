@@ -1,12 +1,14 @@
 import { BookOpen, ChevronRight, FileDown, KeyRound, LogOut, ShieldCheck } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { useAction, useApp } from '../app.tsx'
+import { useAction, useApp, useData } from '../app.tsx'
 import { Picture } from '../components/Picture.tsx'
-import { Field, LivePanda, Sheet } from '../components/ui.tsx'
-import { AppError, changePassword, loadEntries, saveSettings, signOut } from '../lib/api.ts'
+import { Scene } from '../components/Scene.tsx'
+import { Cane, Field, Sheet } from '../components/ui.tsx'
+import { AppError, changePassword, loadDiaryDays, loadEntries, loadWeights, saveSettings, signOut } from '../lib/api.ts'
 import { entriesToCsv, shareFile } from '../lib/csv.ts'
 import { today } from '../lib/dates.ts'
-import { int } from '../lib/format.ts'
+import { dec, int } from '../lib/format.ts'
+import { streak } from '../lib/streak.ts'
 import { GOAL_NAMES } from './Setup.tsx'
 
 function PasswordForm({ onDone }: { onDone: () => void }) {
@@ -42,6 +44,14 @@ export function Profile() {
   const saving = useAction()
   const exporting = useAction()
   const goal = settings.goal_type && GOAL_NAMES[settings.goal_type]
+  const days = useData('days', loadDiaryDays).data ?? []
+  const run = streak(days, today())
+  const weights = useData('weights', loadWeights).data ?? []
+  // Weg vom ersten eingetragenen Gewicht bis zum Wunschgewicht
+  const now = weights.at(-1)?.weight_kg ?? settings.weight_kg
+  const from = weights[0]?.weight_kg ?? settings.weight_kg
+  const to = settings.goal_type === 'maintain' ? null : settings.target_kg
+  const done = from !== null && now !== null && to !== null && from !== to ? Math.min(1, Math.max(0, (from - now) / (from - to))) : 0
   const trimmed = name.trim()
   const saveName = () => {
     if (trimmed === (settings.display_name ?? '')) return
@@ -52,20 +62,25 @@ export function Profile() {
     })
   }
   const row = (icon: ReactNode, text: string, onClick: () => void, busy = false) =>
-    <li><button type="button" disabled={busy} onClick={onClick}>{icon}<span>{text}</span><ChevronRight size={20} /></button></li>
+    <li><button type="button" disabled={busy} onClick={onClick}><i>{icon}</i><span>{text}</span><ChevronRight size={20} /></button></li>
   return (
     <main className="page profile">
-      <section className="field-top">
-        <LivePanda />
-        <h1 className="visually-hidden">Profil</h1>
+      <section className="scene"><h1 className="visually-hidden">Profil</h1><Scene /></section>
+      <div className="stack">
+        <section className="card who">
         <input className="own-name" value={name} maxLength={40} autoComplete="given-name" placeholder="Dein Name" aria-label="Dein Name" enterKeyHint="done"
           onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-      </section>
-      <div className="sheet-top">
+          <ul className="facts">
+            {([['fire', run.current, 'in Folge'], ['trophy', run.best, 'Rekord'], ['calendar', days.length, days.length === 1 ? 'Tag' : 'Tage']] as const).map(([pic, n, text]) =>
+              <li key={pic}><Picture name={pic} size={36} /><strong>{int(n)}</strong><span>{text}</span></li>)}
+          </ul>
+        </section>
         {saving.error && <p className="error" role="alert">{saving.error}</p>}
-        <a className="goal-card" href="#/ziele"><Picture name={goal?.picture ?? 'balance'} size={76} />
-          <p><strong>{goal?.name ?? 'Mein Ziel'}</strong><span>{settings.goal_kcal ? `${int(settings.goal_kcal)} kcal am Tag` : 'Noch offen'}</span></p><ChevronRight size={22} /></a>
-        <ul className="rows">
+        <a className="card goal-card" href="#/ziele"><Picture name={goal?.picture ?? 'balance'} size={64} />
+          <p><strong>{goal?.name ?? 'Mein Ziel'}</strong><span>{settings.goal_kcal ? `${int(settings.goal_kcal)} kcal am Tag` : 'Noch offen'}</span></p><ChevronRight size={22} />
+          {to !== null && <div className="way"><Cane left={1 - done} label={`${dec(now)} kg, Ziel ${dec(to)} kg`} />
+            <span>{dec(from)} kg</span>{now !== from && <strong>jetzt {dec(now)} kg</strong>}<span>{dec(to)} kg</span></div>}</a>
+        <ul className="card rows">
           {row(<FileDown size={22} />, exporting.busy ? 'Wird vorbereitet …' : 'Meine Daten als Tabelle', () => exporting.run(async () => {
             const entries = await loadEntries('2000-01-01', '2100-01-01')
             if (entries.length === 0) throw new AppError('empty', 'Es gibt noch keine Einträge.')

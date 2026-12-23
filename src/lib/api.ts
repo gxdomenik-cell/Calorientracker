@@ -189,6 +189,19 @@ export const scanLabel = (image: string, signal: AbortSignal) =>
 
 // ---------- Tagebuch ----------
 
+/** Alle Tage mit Einträgen, neueste zuerst. */
+export const loadDiaryDays = async () =>
+  ((await run(supabase.from('kz_diary_days').select('day').order('day', { ascending: false }).limit(1000))) as { day: string }[]).map((r) => r.day)
+
+export interface Daily { day: string; water_ml: number | null; weight_kg: number | null }
+export const loadDaily = async (from: string, to: string) =>
+  (await run(supabase.from('kz_daily').select('day,water_ml,weight_kg').gte('day', from).lte('day', to).order('day'))) as Daily[]
+export const loadWeights = async () =>
+  ((await run(supabase.from('kz_daily').select('day,weight_kg').not('weight_kg', 'is', null).order('day', { ascending: false }).limit(1000))) as { day: string; weight_kg: number }[]).reverse()
+/** Trägt Wasser oder Gewicht für einen Tag ein. Der andere Wert bleibt, wie er ist. */
+export const saveDaily = (user: string, day: string, values: { water_ml: number } | { weight_kg: number }) =>
+  run(supabase.from('kz_daily').upsert({ user_id: user, day, ...values }, { onConflict: 'user_id,day' }))
+
 const byTime = (from: string, to: string) =>
   supabase.from('kz_entries').select('*').gte('day', from).lte('day', to)
     .order('eaten_at').order('created_at').order('id')

@@ -4,8 +4,9 @@ import { entriesToCsv } from '../../src/lib/csv.ts'
 import { addDays, addMonths, berlin, dayTitle, fromBerlin, monthDays, suggestMeal, weekdayShort, weekStart } from '../../src/lib/dates.ts'
 import { grams, int, parseNumber, plain } from '../../src/lib/format.ts'
 import { average, sumByDay } from '../../src/lib/history.ts'
-import { defaultName, EMPTY, groupEntries, iconFor, looksWrong, mealSections, portion, total } from '../../src/lib/nutrition.ts'
+import { defaultName, EMPTY, groupEntries, iconFor, looksWrong, portion, shares, total } from '../../src/lib/nutrition.ts'
 import type { Entry } from '../../src/lib/types.ts'
+import { streak } from '../../src/lib/streak.ts'
 import { niceMax } from '../../src/views/History.tsx'
 import { entry } from '../../e2e/mock.ts'
 
@@ -105,10 +106,18 @@ describe('Mahlzeiten', () => {
     expect(groups[1].entries).toHaveLength(3)
     expect(groups[1].kcal).toBeCloseTo(626.7)
   })
-  it('sortiert Mahlzeiten nach Uhrzeit und leere ans Ende', () => {
-    const { filled, empty } = mealSections(groupEntries([...three, entry({ day, name: 'Apfel', time: '10:00', kcal: 60 }), entry({ day, name: 'Nüsse', time: '16:00', kcal: 90 })]))
-    expect(filled.map((s) => [s.meal, s.groups.length])).toEqual([['snack', 2], ['mittag', 1]])
-    expect(empty).toEqual(['fruehstueck', 'abend'])
+  it('teilt die Kalorien auf die Nährstoffe auf, Unbekanntes bleibt offen', () => {
+    expect(shares(400, { protein: 25, carbs: 50, fat: 0 })).toEqual({ protein: 0.25, carbs: 0.5, fat: 0 })
+    const s = shares(100, { protein: 10, carbs: 20, fat: 10 })
+    expect(s.protein + s.carbs + s.fat).toBeCloseTo(1)
+    expect(shares(0, { protein: 0, carbs: 0, fat: 0 })).toEqual({ protein: 0, carbs: 0, fat: 0 })
+  })
+  it('zählt die Serie, auch wenn heute noch nichts eingetragen ist', () => {
+    const days = ['2026-12-21', '2026-12-20', '2026-12-19', '2026-12-10', '2026-12-09', '2026-12-08', '2026-12-07']
+    expect(streak(days, '2026-12-22')).toEqual({ current: 3, best: 4 })
+    expect(streak(['2026-12-22', ...days], '2026-12-22')).toEqual({ current: 4, best: 4 })
+    expect(streak(days, '2026-12-23')).toEqual({ current: 0, best: 4 })
+    expect(streak([], '2026-12-23')).toEqual({ current: 0, best: 0 })
   })
   it('schlägt Namen und Symbole vor', () => {
     expect(defaultName([{ name: 'Hafer Flocken' }])).toBe('Hafer Flocken')

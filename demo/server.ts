@@ -33,7 +33,7 @@ export abstract class Memory {
       const list = value.replace(/^\(|\)$/g, '').split(',').map((v) => v.replace(/^"|"$/g, ''))
       out = out.filter((r) => {
         const v = String(r[key])
-        return op === 'eq' ? v === value : op === 'gte' ? v >= value : op === 'lte' ? v <= value : op === 'in' ? list.includes(v) : false
+        return op === 'eq' ? v === value : op === 'gte' ? v >= value : op === 'lte' ? v <= value : op === 'in' ? list.includes(v) : op === 'not' ? r[key] !== null && r[key] !== undefined : false
       })
     }
     const order = params.get('order')?.split(',').map((o) => o.split('.')) ?? []
@@ -52,7 +52,7 @@ export abstract class Memory {
     if (table === 'rpc/kz_match_foods') {
       return { status: 200, body: this.match(String((body as { terms: string[] }).terms[0]).toLowerCase()) }
     }
-    const rows = this.tables[table]
+    const rows: Row[] = table === 'kz_diary_days' ? [...new Set(this.tables.kz_entries.map((r) => r.day))].map((day) => ({ day })) : this.tables[table]
     if (method === 'GET') {
       const found = this.filter(rows, params)
       return single ? (found[0] ? { status: 200, body: found[0] } : { status: 406, body: { code: 'PGRST116', details: 'The result contains 0 rows', message: '' } }) : { status: 200, body: found }

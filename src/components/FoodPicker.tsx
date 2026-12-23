@@ -1,14 +1,15 @@
-import { PencilLine, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
+import { PencilLine, Plus, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
-import { AppError, deleteFavorite, deleteProduct, loadFavorites, loadProducts, messageOf, type OffProduct, searchBrands, searchFoods } from '../lib/api.ts'
+import { AppError, deleteFavorite, deleteProduct, loadFavorites, loadProducts, loadRecent, messageOf, type OffProduct, searchBrands, searchFoods } from '../lib/api.ts'
 import { normalizeBarcode } from '../lib/barcode.ts'
+import { groupImage } from '../lib/pictures.ts'
 import { itemFromFood, itemFromProduct, productFromOff } from '../lib/draft.ts'
 import { int, NA } from '../lib/format.ts'
 import { findByCode } from '../lib/lookup.ts'
-import { EMPTY, iconFor, portion, total } from '../lib/nutrition.ts'
+import { EMPTY, type Group, groupEntries, iconFor, portion, total } from '../lib/nutrition.ts'
 import type { Favorite, Food, Icon, Item, Product } from '../lib/types.ts'
-import { FoodPicture } from './Picture.tsx'
+import { FoodPicture, Picture } from './Picture.tsx'
 import { ProductForm } from './ProductForm.tsx'
 import { Confirm, Notice } from './ui.tsx'
 
@@ -20,18 +21,18 @@ function Row({ name, sub, kcal, image, icon, onPick, onRemove }: {
   return (
     <li className="food-row">
       <button type="button" onClick={onPick}>
-        <FoodPicture name={name} icon={icon} src={image} size={46} />
+        <i className="food-tile"><FoodPicture name={name} icon={icon} src={image} size={40} /></i>
         <strong>{name}{sub && <small>{sub}</small>}</strong>
         <span>{kcal === null ? NA : <>{int(kcal)}<small> kcal</small></>}</span>
       </button>
-      {onRemove && <button type="button" className="remove" aria-label={`${name} löschen`} onClick={onRemove}><Trash2 size={20} /></button>}
+      {onRemove ? <button type="button" className="remove" aria-label={`${name} löschen`} onClick={onRemove}><Trash2 size={20} /></button> : <i className="plus" aria-hidden="true"><Plus size={18} strokeWidth={2.6} /></i>}
     </li>
   )
 }
 const Rows = ({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) =>
-  <section><div className="list-head"><h2>{title}</h2>{action}</div><ul className="food-list">{children}</ul></section>
+  <section className="card"><div className="list-head"><h2>{title}</h2>{action}</div><ul className="food-list">{children}</ul></section>
 
-export function FoodPicker({ onPick, onFavorite, start = '' }: { onPick: (item: Item) => void; onFavorite?: (f: Favorite) => void; start?: string }) {
+export function FoodPicker({ onPick, onFavorite, onAgain, start = '' }: { onPick: (item: Item) => void; onFavorite?: (f: Favorite) => void; onAgain?: (g: Group) => void; start?: string }) {
   const { changed, toast } = useApp()
   const [text, setText] = useState(start)
   const [state, setState] = useState<{ foods: Food[]; busy: boolean; error?: string; done: string }>({ foods: [], busy: false, done: '' })
@@ -43,6 +44,7 @@ export function FoodPicker({ onPick, onFavorite, start = '' }: { onPick: (item: 
   const extra = useAction()
   const products = useData('products', loadProducts)
   const favorites = useData('favorites', loadFavorites)
+  const recent = useData('recent', loadRecent)
   const query = text.trim()
   const code = normalizeBarcode(query)
 
@@ -69,6 +71,8 @@ export function FoodPicker({ onPick, onFavorite, start = '' }: { onPick: (item: 
   const match = (s: string) => flat(s).includes(flat(query))
   const own = (products.data ?? []).filter((p) => match(`${p.name}${p.brand ?? ''}`)).slice(0, query ? 10 : 30)
   const liked = onFavorite ? (favorites.data ?? []).filter((f) => match(f.name)) : []
+  // Jede Mahlzeit nur einmal, die neueste zuerst
+  const eaten = onAgain ? groupEntries(recent.data ?? []).reverse().filter((g, i, all) => match(g.name) && all.findIndex((o) => o.name === g.name) === i).slice(0, query ? 4 : 8) : []
   const edit = <button type="button" className="link" onClick={() => setEditing(!editing)}>{editing ? 'Fertig' : 'Bearbeiten'}</button>
   const byCode = () => extra.run(async () => {
     const found = await findByCode(code!)
@@ -94,6 +98,9 @@ export function FoodPicker({ onPick, onFavorite, start = '' }: { onPick: (item: 
         {liked.map((f) => <Row key={f.id} name={f.name} icon={f.items[0]?.icon ?? iconFor(f.items)} kcal={total(f.items.map((i) => portion(i.per100.kcal, i.amount))).value}
           onPick={() => onFavorite!(f)} onRemove={editing ? () => setRemoving({ name: f.name, remove: () => deleteFavorite(f.id) }) : undefined} />)}
       </Rows>}
+      {eaten.length > 0 && <Rows title="Zuletzt gegessen">
+        {eaten.map((g) => <Row key={g.id} name={g.name} icon={g.icon} image={groupImage(g, products.data)} kcal={g.kcal} onPick={() => onAgain!(g)} />)}
+      </Rows>}
       {own.length > 0 && <Rows title="Deine Produkte" action={liked.length === 0 && edit}>
         {own.map((p: Product) => <Row key={p.id} name={p.name} sub={p.brand} kcal={p.kcal} image={p.image_url} icon={p.base_unit === 'ml' ? 'drink' : 'other'}
           onPick={() => onPick(itemFromProduct(p))} onRemove={editing ? () => setRemoving({ name: p.name, remove: () => deleteProduct(p.id) }) : undefined} />)}
@@ -112,6 +119,7 @@ export function FoodPicker({ onPick, onFavorite, start = '' }: { onPick: (item: 
       </>}
       {extra.error && <p className="error" role="alert">{extra.error}</p>}
       <button type="button" className="button quiet" onClick={() => setCreating({ barcode: code, name: code ? '' : query })}><PencilLine size={20} />Selbst eintragen</button>
+      {onAgain && !query && eaten.length + own.length + liked.length === 0 && recent.data && <div className="empty"><Picture name="plate" size={110} /><p>Hier steht bald, was du gern isst.</p></div>}
       {removing && <Confirm title="Löschen?" text={`„${removing.name}“ verschwindet aus dieser Liste. Dein Tagebuch bleibt.`} action="Löschen"
         onClose={() => setRemoving(null)}
         onConfirm={() => {

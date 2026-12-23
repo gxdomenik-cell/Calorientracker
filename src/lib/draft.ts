@@ -1,8 +1,8 @@
 import type { MealDraft, MealScan, OffProduct } from './api.ts'
 import { berlin, suggestMeal } from './dates.ts'
-import { defaultName, EMPTY, iconFor, pickPer100, uid } from './nutrition.ts'
+import { defaultName, EMPTY, iconFor, per100Of, pickPer100, uid } from './nutrition.ts'
 import type { Target } from './router.ts'
-import { type Favorite, type Food, type Icon, type Item, MEALS, type Meal, type Product, type ProductInput } from './types.ts'
+import { type Entry, type Favorite, type Food, type Icon, type Item, MEALS, type Meal, type Product, type ProductInput } from './types.ts'
 
 /** Noch nicht gespeicherte Mahlzeit. Lebt nur im Arbeitsspeicher, auch das Foto. */
 export interface Draft extends MealDraft { photo?: Blob; fatQuestion?: string | null }
@@ -29,6 +29,10 @@ export const itemFromProduct = (p: ProductInput | Product, save = false): Item =
 
 export const itemsFromFavorite = (f: Favorite): Item[] =>
   f.items.map(({ icon: _icon, ...i }) => ({ ...i, key: uid(), per100: pickPer100(i.per100) }))
+
+/** Schon einmal Gegessenes noch einmal, mit denselben Mengen. */
+export const itemsFromEntries = (list: Entry[]): Item[] =>
+  list.map((e) => ({ key: uid(), name: e.name, amount: e.amount, unit: e.unit, per100: per100Of(e), source: e.source, source_ref: e.source_ref }))
 
 /** Kleine Packungen trinkt oder isst man meist ganz, große nicht. */
 const wholePack = (p: OffProduct) => (p.size !== null && p.size <= (p.base_unit === 'ml' ? 500 : 100) ? p.size : null)

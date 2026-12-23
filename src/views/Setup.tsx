@@ -4,7 +4,7 @@ import { useAction, useApp } from '../app.tsx'
 import { Picture } from '../components/Picture.tsx'
 import { Ruler } from '../components/Ruler.tsx'
 import { NumberInput, Panda, useCount } from '../components/ui.tsx'
-import { AppError, cache, saveSettings } from '../lib/api.ts'
+import { AppError, cache, saveDaily, saveSettings } from '../lib/api.ts'
 import { addDays, dateShort, today } from '../lib/dates.ts'
 import { dec, int } from '../lib/format.ts'
 import { type Activity, type Body, type GoalType, isFull, macros, PACES, perMonth, plan, type Sex, targetRange, tooThin } from '../lib/plan.ts'
@@ -125,6 +125,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
       goal_kcal: Math.round(kcal), goal_protein: protein ? Math.round(protein) : null, goal_carbs: carbs ? Math.round(carbs) : null, goal_fat: fat ? Math.round(fat) : null,
     }
     await saveSettings(user, row)
+    await saveDaily(user, today(), { weight_kg: body.weight_kg! })
     setSettings({ ...settings, ...row })
     cache.set(`${user}:later`, true)
     toast('Ziel gespeichert')
@@ -174,7 +175,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
       {step === 'result' && ready && values && <>
         <div className="result-hero"><Panda /><NumberInput label="Kalorien" unit="kcal" value={values.kcal}
           onChange={(kcal) => setOwn(kcal && isFull(body) ? { kcal, ...macros(kcal, body) } : { ...values, kcal })} /></div>
-        <div className="result-macros">
+        <div className="card result-macros">
           {([['Eiweiß', 'protein', 'friedegg'], ['Kohlenhydrate', 'carbs', 'bread'], ['Fett', 'fat', 'avocado']] as const).map(([name, key, pic]) => (
             <label key={key}><Picture name={pic} size={44} /><span>{name}</span><NumberInput value={values[key]} unit="g" onChange={(n) => setOwn({ ...values, [key]: n })} /></label>
           ))}

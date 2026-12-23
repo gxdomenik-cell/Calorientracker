@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
 import { FoodPicker } from '../components/FoodPicker.tsx'
 import { FoodPicture, Picture } from '../components/Picture.tsx'
+import { Donut } from '../components/Rings.tsx'
 import { Confirm, Field, Loading, Notice, NumberInput, PageHeader, Segments, Sheet, useCount } from '../components/ui.tsx'
 import { addFavorite, deleteGroup, loadFood, loadGroup, loadProducts, messageOf, saveMeal } from '../lib/api.ts'
 import { berlin, dayTitle } from '../lib/dates.ts'
@@ -59,9 +60,9 @@ function ItemRow({ item, image, check, onChange, onOpen, onSwitch, onReplace }: 
   const kcal = portion(p.kcal, amount)
   const flags = [item.source === 'ai_estimate' && 'KI-Schätzung', check && 'Menge prüfen', looksWrong(p) && 'Werte prüfen'].filter(Boolean)
   return (
-    <li className="item" aria-label={item.name}>
+    <li className="card item" aria-label={item.name}>
       <button type="button" className="item-open" onClick={onOpen} aria-label={`${item.name}, Einzelheiten`}>
-        <FoodPicture name={item.name} icon={item.unit === 'ml' ? 'drink' : iconFor([item])} src={image} size={54} />
+        <i className="food-tile"><FoodPicture name={item.name} icon={item.unit === 'ml' ? 'drink' : iconFor([item])} src={image} size={46} /></i>
         <strong>{item.name}</strong>
         <span>{kcal === null ? NA : <>{int(kcal)}<small> kcal</small></>}</span>
       </button>
@@ -191,14 +192,14 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
           </button>
         </div>
 
-        <ul className="sum" aria-label="Summe">
-          <li><strong>{int(kcal)}</strong><span>kcal</span></li>
-          <li><strong>{grams(sum('protein'))}</strong><span>Eiweiß</span></li>
-          <li><strong>{grams(sum('carbs'))}</strong><span>Kohlenh.</span></li>
-          <li><strong>{grams(sum('fat'))}</strong><span>Fett</span></li>
-        </ul>
+        <section className="card sum">
+          <Donut protein={sum('protein').value} carbs={sum('carbs').value} fat={sum('fat').value}><strong>{int(kcal)}</strong><span>kcal</span></Donut>
+          <ul className="legend" aria-label="Summe">
+            {([['protein', 'Eiweiß'], ['carbs', 'Kohlenhydrate'], ['fat', 'Fett']] as const).map(([key, name]) => <li key={key} className={key}><strong>{grams(sum(key))}</strong><span>{name}</span></li>)}
+          </ul>
+        </section>
 
-        {draft.fatQuestion && <section className="fat-question">
+        {draft.fatQuestion && <section className="card fat-question">
           <p>{draft.fatQuestion}</p>
           <div className="choices" role="group" aria-label="Zugesetztes Fett">
             {([[0, 'Nein'], [5, '1 TL'], [10, '1 EL'], [20, '2 EL']] as const).map(([g, label]) => (

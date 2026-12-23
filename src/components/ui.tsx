@@ -1,7 +1,9 @@
 import { ChevronLeft, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { back } from '../lib/router.ts'
-import { parseNumber, plain } from '../lib/format.ts'
+import { int, parseNumber, plain } from '../lib/format.ts'
+import { total } from '../lib/nutrition.ts'
+import type { Entry } from '../lib/types.ts'
 import panda from '../assets/panda.webp'
 
 export function Panda({ className = '' }: { className?: string }) {
@@ -26,6 +28,12 @@ export function PageHeader({ title, fallback, children }: { title: string; fallb
       {children}
     </header>
   )
+}
+
+/** Nährwerte als farbige Punkte. Unbekanntes bleibt weg. */
+export function MacroDots({ of }: { of: Pick<Entry, 'protein' | 'carbs' | 'fat'>[] }) {
+  const values = ([['protein', 'Eiweiß'], ['carbs', 'Kohlenhydrate'], ['fat', 'Fett']] as const).map(([key, name]) => ({ key, name, sum: total(of.map((e) => e[key])) }))
+  return <small className="dots">{values.map(({ key, name, sum }) => sum.known && <i key={key} className={key}><b className="visually-hidden">{name} </b>{int(sum.value)}{'\u00a0'}g</i>)}</small>
 }
 
 const JOINTS = Array.from({ length: 10 }, (_, i) => i * 36)

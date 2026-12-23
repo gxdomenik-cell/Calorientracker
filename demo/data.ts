@@ -44,6 +44,12 @@ export function diary(foods: Row[]): Row[] {
   }).flat()
 }
 
+/** Drei Wochen mit Gewicht und Wasser. Das letzte Gewicht passt zu den Einstellungen. */
+export const daily = (): Row[] => Array.from({ length: 24 }, (_, back) => ({
+  user_id: USER, day: addDays(today(), -back), water_ml: back === 0 ? 750 : 1000 + (back % 4) * 250,
+  weight_kg: back % 3 === 0 ? Math.round((74 + back * 0.075 + (back % 2 ? 0.3 : 0)) * 10) / 10 : null,
+}))
+
 const can = (barcode: string, name: string, kcal: number) => ({
   barcode, name, brand: 'Monster', base_unit: 'ml', serving: null, size: 500, image: null, prepared: false, ...nutrients(kcal, 0, kcal / 4, 0),
 })

@@ -1,5 +1,5 @@
 import type { Entry, Icon, Item, Meal, Per100 } from './types.ts'
-import { MEALS, NUTRIENTS } from './types.ts'
+import { NUTRIENTS } from './types.ts'
 
 export const EMPTY: Per100 = { kcal: null, protein: null, carbs: null, fat: null, sugar: null, fiber: null, sat_fat: null, salt: null }
 
@@ -44,15 +44,11 @@ export function groupEntries(entries: Entry[]): Group[] {
   }).sort((a, b) => a.eatenAt.localeCompare(b.eatenAt))
 }
 
-/** Mahlzeiten mit Einträgen nach Uhrzeit, danach die leeren in fester Reihenfolge. */
-export function mealSections(groups: Group[]): { filled: { meal: Meal; groups: Group[] }[]; empty: Meal[] } {
-  const filled: { meal: Meal; groups: Group[] }[] = []
-  for (const g of groups) {
-    const section = filled.find((s) => s.meal === g.meal)
-    if (section) section.groups.push(g)
-    else filled.push({ meal: g.meal, groups: [g] })
-  }
-  return { filled, empty: MEALS.filter((m) => !filled.some((s) => s.meal === m)) }
+export interface Mix { protein: number; carbs: number; fat: number }
+/** Anteile der Nährstoffe an den Kalorien, zusammen höchstens 1. Was fehlt, ist unbekannt oder Alkohol. */
+export function shares(kcal: number, { protein, carbs, fat }: Mix): Mix {
+  const all = Math.max(kcal, protein * 4 + carbs * 4 + fat * 9)
+  return all > 0 ? { protein: (protein * 4) / all, carbs: (carbs * 4) / all, fat: (fat * 9) / all } : { protein: 0, carbs: 0, fat: 0 }
 }
 
 export const per100Of = (e: Entry): Per100 => ({

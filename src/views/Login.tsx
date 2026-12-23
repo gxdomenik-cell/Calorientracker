@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAction } from '../app.tsx'
-import { Field, LivePanda } from '../components/ui.tsx'
+import { Scene } from '../components/Scene.tsx'
+import { Field } from '../components/ui.tsx'
 import { AppError, callFunction, signIn } from '../lib/api.ts'
 
 export function Login() {
@@ -20,9 +21,9 @@ export function Login() {
 
   return (
     <main className={`page login${register ? ' register' : ''}`}>
-      <section className="field-top"><h1>Panda<br />Pax</h1><LivePanda /></section>
-      <div className="sheet-top">
-        <form className="form" key={String(register)} onSubmit={(e) => { e.preventDefault(); submit() }}>
+      <section className="scene"><h1>Panda Pax</h1><Scene /></section>
+      <div className="stack">
+        <form className="card form" key={String(register)} onSubmit={(e) => { e.preventDefault(); submit() }}>
           {register && <Field label="Name"><input type="text" name="name" autoComplete="given-name" maxLength={40} {...bind('name')} /></Field>}
           <Field label="E-Mail"><input type="email" name="email" autoComplete="username" autoCapitalize="none" inputMode="email" {...bind('email')} /></Field>
           <Field label="Passwort" hint={register ? 'Mindestens 10 Zeichen' : undefined}>
