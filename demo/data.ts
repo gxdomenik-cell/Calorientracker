@@ -25,21 +25,26 @@ const DISHES: Record<string, Dish> = {
 }
 const WEEK = [['porridge', 'haehnchen', 'apfel', 'abendbrot'], ['brot', 'lachs', 'abendbrot'], ['skyr', 'haehnchen', 'apfel', 'lachs'], ['porridge', 'lachs', 'apfel'], ['brot', 'haehnchen', 'abendbrot', 'apfel']]
 
+/** Zutaten eines Gerichts mit ihren Nährwerten. */
+const parts = (key: string, foods: Row[]) => DISHES[key].items.map(([code, amount]) => {
+  const food = foods.find((f) => f.code === code)
+  if (!food) throw new Error(`Lebensmittel ${code} fehlt`)
+  const { code: _code, name, ...per100 } = food
+  return { name, amount, unit: 'g', per100, source: 'bls', source_ref: code }
+})
+export const favorites = (foods: Row[]): Row[] => ['skyr', 'lachs', 'abendbrot'].map((key) => (
+  { id: crypto.randomUUID(), user_id: USER, name: DISHES[key].name, items: parts(key, foods).map((p) => ({ ...p, icon: DISHES[key].icon })) }))
+
 /** Mahlzeiten der letzten Wochen in der Form, in der die App sie selbst speichert. */
 export function diary(foods: Row[]): Row[] {
-  const byCode = new Map(foods.map((f) => [f.code, f]))
   return Array.from({ length: 24 }, (_, back) => {
     const day = addDays(today(), -back)
     const dishes = back === 0 ? ['porridge', 'apfel'] : back % 9 === 6 ? [] : WEEK[back % WEEK.length]
     return dishes.flatMap((key) => {
-      const { name, icon, meal, time, items } = DISHES[key]
+      const { name, icon, meal, time } = DISHES[key]
       const group_id = crypto.randomUUID()
-      return items.map(([code, amount]) => {
-        const food = byCode.get(code)
-        if (!food) throw new Error(`Lebensmittel ${code} fehlt`)
-        const per = Object.fromEntries(Object.entries(food).filter(([k]) => k !== 'code' && k !== 'name').map(([k, v]) => [`${k}_100`, v]))
-        return { day, time, meal, name: food.name, amount, unit: 'g', ...per, source: 'bls', source_ref: code, group_id, group_name: name, icon }
-      })
+      return parts(key, foods).map(({ per100, ...part }) => (
+        { ...part, day, time, meal, ...Object.fromEntries(Object.entries(per100).map(([k, v]) => [`${k}_100`, v])), group_id, group_name: name, icon }))
     })
   }).flat()
 }

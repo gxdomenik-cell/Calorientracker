@@ -84,7 +84,8 @@ test('Beim ersten Start werden die Lebensmittel geladen', async ({ page, server 
 test('Suchen, Menge ändern, speichern, bearbeiten und löschen', async ({ page, server }) => {
   await page.goto('')
   await page.getByRole('button', { name: 'Frühstück hinzufügen' }).click()
-  await page.getByRole('link', { name: 'Suchen' }).click()
+  await expect(page.locator('.meal-tabs [aria-pressed=true]')).toHaveText('Frühstück')
+  await expect(page.getByText('Hier steht bald, was du gern isst.')).toBeVisible()
   await page.getByLabel('Lebensmittel suchen').fill('Haferflocken')
   await page.getByRole('button', { name: /Hafer Flocken/ }).click()
   await expect(page.getByRole('button', { name: /^Frühstück, Heute um 13:00/ })).toBeVisible()
@@ -118,7 +119,7 @@ test('Suchen, Menge ändern, speichern, bearbeiten und löschen', async ({ page,
   await page.getByLabel('Uhrzeit').fill('08:10')
   await page.getByRole('button', { name: 'Fertig' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Porridge')
-  await page.getByRole('button', { name: 'Zutat', exact: true }).click()
+  await page.getByRole('button', { name: 'Zutat hinzufügen' }).click()
   await page.getByLabel('Lebensmittel suchen').fill('Raps')
   await page.getByRole('button', { name: /Rapsöl/ }).click()
   await page.getByRole('textbox', { name: 'Menge Rapsöl/Rüböl' }).fill('5')
@@ -133,11 +134,14 @@ test('Suchen, Menge ändern, speichern, bearbeiten und löschen', async ({ page,
   // Favorit eintragen, danach löschen
   await page.getByRole('button', { name: 'Essen hinzufügen', exact: true }).click()
   await page.getByRole('link', { name: 'Suchen' }).click()
-  await page.getByRole('button', { name: /^Porridge/ }).click()
+  await expect(page.locator('.meal-tabs [aria-pressed=true]')).toHaveText('Mittagessen')
+  await page.getByRole('button', { name: 'Favoriten' }).click()
+  await page.getByRole('button', { name: /^Porridge.*kcal/ }).click()
   await expect(page.getByRole('button', { name: /^Mittagessen, Heute/ })).toBeVisible()
   await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
   await expect(page.locator('.food-row')).toHaveCount(2)
   await page.goto('#/suche')
+  await page.getByRole('button', { name: 'Favoriten' }).click()
   await page.getByRole('button', { name: 'Bearbeiten' }).click()
   await page.getByRole('button', { name: 'Porridge löschen' }).click()
   await page.getByRole('button', { name: 'Löschen', exact: true }).click()
@@ -605,12 +609,59 @@ test('Wasser und Gewicht eintragen, Serie sehen, Gegessenes wiederholen', async 
   // Gestern Gegessenes mit einem Tipp noch einmal
   await page.goto('#/suche')
   await expect(page.locator('.food-list .food-row')).toHaveCount(2)
-  await page.getByRole('button', { name: /^Brot/ }).click()
+  await page.getByRole('button', { name: /^Brot.*kcal/ }).click()
   await expect(page.locator('.item-open')).toContainText('250 kcal')
   await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
   await expect(page.locator('.food-row')).toContainText('Brot250 kcal')
   await expect(page.locator('.food-row .dots')).toHaveText('Eiweiß 8 gKohlenhydrate 40 gFett 3 g')
   await expect(page.getByRole('link', { name: '3 Tage in Folge' })).toBeVisible()
+})
+
+test('Bekanntes mit einem Tipp eintragen und zurücknehmen', async ({ page, server, context }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const group = { group: '11111111-1111-4111-8111-111111111111', groupName: 'Müsli', meal: 'fruehstueck' } as const
+  server.tables.kz_entries = [
+    entry({ day: '2026-12-20', name: 'Suppe', time: '12:00', kcal: 300 }),
+    entry({ day: '2026-12-21', name: 'Hafer', time: '08:00', kcal: 200, ...group }), entry({ day: '2026-12-21', name: 'Milch', time: '08:00', kcal: 90, ...group }),
+  ] as never
+  await page.goto('#/heute?tag=2026-12-21')
+  await page.getByRole('button', { name: 'Abendessen hinzufügen' }).click()
+  await expect(page.locator('.page-header')).toContainText('Gestern')
+  const rows = page.locator('.food-list .food-row strong')
+  await expect(rows).toHaveText(['Müsli', 'Suppe'])
+  await expect(page.getByRole('button', { name: 'Fertig' })).toHaveCount(0)
+
+  // Ein Tipp trägt alle Zutaten mit ihren Mengen ein, die Liste bleibt stehen
+  await page.getByRole('button', { name: 'Müsli eintragen' }).click()
+  await expect(page.locator('.toast')).toHaveText('Eingetragen: Abendessen')
+  await expect(rows).toHaveText(['Müsli', 'Suppe'])
+  expect(server.tables.kz_entries).toHaveLength(5)
+  expect(server.tables.kz_entries.slice(3)).toMatchObject([{ day: '2026-12-21', meal: 'abend', group_name: 'Müsli', name: 'Hafer' }, { day: '2026-12-21', meal: 'abend', group_name: 'Müsli', name: 'Milch' }])
+  // Ein zweiter Tipp nimmt nur das gerade Eingetragene zurück
+  await page.getByRole('button', { name: 'Müsli wieder entfernen' }).click()
+  await expect(page.getByRole('button', { name: 'Müsli eintragen' })).toBeVisible()
+  expect(server.tables.kz_entries).toHaveLength(3)
+
+  // Andere Mahlzeit wählen, der Haken gilt je Mahlzeit
+  await page.getByRole('button', { name: 'Suppe eintragen' }).click()
+  await expect(page.getByRole('button', { name: 'Suppe wieder entfernen' })).toBeVisible()
+  await page.getByRole('button', { name: 'Snack' }).click()
+  await expect(page.locator('.meal-tabs [aria-pressed=true]')).toHaveText('Snack')
+  await expect(page.getByRole('button', { name: 'Suppe eintragen' })).toBeVisible()
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Suppe eintragen' }).click()
+  await expect(page.locator('.toast')).toContainText('Du bist offline')
+  await context.setOffline(false)
+  expect(server.tables.kz_entries).toHaveLength(4)
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/eintragen.png` })
+  await page.getByRole('button', { name: 'Fertig' }).click()
+  await expect(page.locator('.week [aria-pressed=true]')).toHaveText('M21')
+  await expect(page.locator('.meal h2')).toHaveText(['Frühstück', 'Abendessen'])
+
+  // Kamera und Handeingabe behalten Tag und Mahlzeit
+  await page.getByRole('button', { name: 'Snack hinzufügen' }).click()
+  await page.getByRole('link', { name: 'Foto oder Strichcode' }).click()
+  await expect(page).toHaveURL(/#\/scan\?tag=2026-12-21&mahlzeit=snack$/)
 })
 
 test('Wasser ohne Internet springt zurück und erklärt den Grund', async ({ page, context }) => {

@@ -45,7 +45,7 @@ export function Today({ day }: { day: string }) {
   const rest = goal === null ? 0 : Math.round(goal) - Math.round(kcal)
   const shown = useCount(goal === null ? kcal : Math.abs(rest))
   const select = (d: string) => go(d === now ? '/heute' : `/heute?tag=${d}`, true)
-  const add = (meal?: Meal) => go(`/scan${targetQuery({ day: day === now ? undefined : day, meal } as Target)}`)
+  const add = (meal?: Meal) => go(`/suche${targetQuery({ day: day === now ? undefined : day, meal } as Target)}`)
   const openPicker = () => {
     try { picker.current?.showPicker() } catch { picker.current?.focus(); picker.current?.click() }
   }

@@ -72,6 +72,7 @@ for (const width of [360, 390, 430]) {
         return !el.closest('.chart, .week') && (b.height + extra < 44 || b.width + extra < 44) && !el.closest('.segments')
       }).map((el) => `${el.className} ${el.textContent}`))
       expect(small, path).toEqual([])
+      if (path === 'suche') expect(await tooWide(page, '.meal-tabs span', '.meal-tabs button', 1)).toEqual([])
       if (SHOTS) { await page.waitForTimeout(200); await page.screenshot({ path: `${SHOTS}/${path}-${width}.png` }) }
     }
   })
