@@ -1,67 +1,52 @@
-import { ArrowLeft, Settings as Gear, X } from 'lucide-react'
+import { ChevronLeft, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { back } from '../lib/router.ts'
 import { parseNumber, plain } from '../lib/format.ts'
 import panda from '../assets/panda.webp'
 
-export function PandaHead({ size = 38 }: { size?: number }) {
-  return (
-    <svg width={size} height={size * 0.87} viewBox="0 0 86 75" aria-hidden="true">
-      <circle cx="14.5" cy="14.5" r="12.5" /><circle cx="71.5" cy="14.5" r="12.5" />
-      <path d="M43 5.5C64 5.5 82 19 82 42c0 20-17 29.5-39 29.5S4 62 4 42C4 19 22 5.5 43 5.5Z" fill="#fff" stroke="#0B0B0A" strokeWidth="4.6" />
-      <ellipse cx="26" cy="40" rx="8.7" ry="12" transform="rotate(38 26 40)" />
-      <ellipse cx="60" cy="40" rx="8.7" ry="12" transform="rotate(-38 60 40)" />
-      <path d="M43 47.5c4 0 6 1 6 3 0 2.3-3.4 5-6 5s-6-2.7-6-5c0-2 2-3 6-3Z" />
-      <path d="M43 55v2.5m-6 .5c1.5 2.6 4.7 2.6 6-.3 1.3 2.9 4.5 2.9 6 .3" fill="none" stroke="#0B0B0A" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 export function Panda({ className = '' }: { className?: string }) {
   return <img src={panda} alt="" width={706} height={843} className={`panda ${className}`} draggable={false} />
 }
 
-export function BrandHeader() {
+/** Lässt sich antippen und wackelt dann. */
+export function LivePanda() {
+  const [turn, setTurn] = useState(0)
   return (
-    <header className="brand">
-      <PandaHead />
-      <span className="brand-name">Panda Pax</span>
-      <a className="round-button" href="#/ziele" aria-label="Ziele einstellen"><Gear size={24} strokeWidth={1.9} /></a>
-    </header>
+    <button type="button" className="live-panda" aria-label="Panda antippen" onClick={() => { setTurn((n) => n + 1); navigator.vibrate?.(12) }}>
+      <Panda key={turn} className={turn ? 'wobble' : ''} />
+    </button>
   )
 }
 
 export function PageHeader({ title, fallback, children }: { title: string; fallback?: string; children?: ReactNode }) {
   return (
     <header className="page-header">
-      <button type="button" className="round-button" onClick={() => back(fallback)} aria-label="Zurück"><ArrowLeft size={22} /></button>
+      <button type="button" className="round-button" onClick={() => back(fallback)} aria-label="Zurück"><ChevronLeft size={26} strokeWidth={2.4} /></button>
       <h1>{title}</h1>
       {children}
     </header>
   )
 }
 
-export function Bar({ value, max, label }: { value: number; max: number; label: string }) {
-  const percent = Math.min(100, Math.max(0, (value / max) * 100))
+/** Bambusstange als Tagesbalken. Von links wird abgebissen, rechts bleibt übrig, was man noch essen kann. */
+export function Cane({ left, label }: { left: number; label: string }) {
+  const share = Math.min(1, Math.max(0, left))
   return (
-    <div className="bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
-      <span style={{ width: `${percent}%` }} />
+    <div className="cane" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((1 - share) * 100)}>
+      <span className="cane-ghost" />
+      {share > 0.005 && <span className={`cane-rest${share < 1 ? ' bitten' : ''}`} style={{ '--left': share } as React.CSSProperties}><i /></span>}
     </div>
   )
 }
 
-export function Ring({ share, children }: { share: number | null; children: ReactNode }) {
-  const r = 33
-  const length = 2 * Math.PI * r
-  const filled = Math.min(1, share ?? 0) * length
+/** Auswahl nebeneinander mit gleitender Markierung. */
+export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+  const index = options.findIndex(([v]) => v === value)
   return (
-    <span className="ring">
-      <svg viewBox="0 0 71 71" aria-hidden="true">
-        <circle cx="35.5" cy="35.5" r={r} className="ring-track" />
-        {filled > 0 && <circle cx="35.5" cy="35.5" r={r} className="ring-value" strokeDasharray={`${filled} ${length}`} transform="rotate(-90 35.5 35.5)" />}
-      </svg>
-      {children}
-    </span>
+    <div className="segments" role="group" aria-label={label} style={{ '--count': options.length, '--index': index } as React.CSSProperties}>
+      {index >= 0 && <span className="segment-mark" aria-hidden="true" />}
+      {options.map(([v, text]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>{text}</button>)}
+    </div>
   )
 }
 
@@ -113,7 +98,7 @@ export function Notice({ children, onRetry }: { children: ReactNode; onRetry?: (
 export function Loading({ text }: { text: string }) {
   return (
     <div className="loading" role="status">
-      <div className="loading-stage"><Panda className="breathe" /></div>
+      <Panda className="breathe" />
       <p>{text}</p>
     </div>
   )

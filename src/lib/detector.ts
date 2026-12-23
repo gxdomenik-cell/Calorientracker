@@ -2,7 +2,7 @@ import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url'
 import { normalizeBarcode } from './barcode.ts'
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'] as const
-type Source = HTMLVideoElement | ImageBitmap | HTMLImageElement
+type Source = HTMLCanvasElement | ImageBitmap
 export interface Seen { value: string; format: string; share: number }
 
 let ready: Promise<(source: Source) => Promise<Seen[]>> | null = null
@@ -13,7 +13,7 @@ export function loadDetector() {
     prepareZXingModule({ overrides: { locateFile: () => wasmUrl } })
     const detector = new BarcodeDetector({ formats: [...FORMATS] })
     return async (source: Source) => {
-      const width = 'videoWidth' in source ? source.videoWidth : source.width
+      const { width } = source
       const found = await detector.detect(source).catch(() => [])
       return found.map((f) => ({ value: f.rawValue, format: f.format as string, share: Math.max(f.boundingBox.width, f.boundingBox.height) / Math.max(1, width) }))
     }

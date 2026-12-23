@@ -48,3 +48,8 @@ export const itemsFromScan = (scan: MealScan): Item[] => scan.items.map((i) => {
   const [first] = i.products ?? []
   return first ? { ...switchProduct({ ...base, choices: i.products }, first), sure: i.sure } : base
 })
+
+/** Foto noch einmal auswerten, mit einem Hinweis der Person. */
+let again: { photo: Blob; hint: string } | null = null
+export const setAgain = (a: typeof again) => { again = a }
+export const takeAgain = () => { const a = again; again = null; return a }
