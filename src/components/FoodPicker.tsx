@@ -71,8 +71,8 @@ export function FoodPicker({ onPick, onFavorite, onAgain, start = '' }: { onPick
   const match = (s: string) => flat(s).includes(flat(query))
   const own = (products.data ?? []).filter((p) => match(`${p.name}${p.brand ?? ''}`)).slice(0, query ? 10 : 30)
   const liked = onFavorite ? (favorites.data ?? []).filter((f) => match(f.name)) : []
-  // Jede Mahlzeit nur einmal, die neueste zuerst
-  const eaten = onAgain ? groupEntries(recent.data ?? []).reverse().filter((g, i, all) => match(g.name) && all.findIndex((o) => o.name === g.name) === i).slice(0, query ? 4 : 8) : []
+  // Jede Mahlzeit nur einmal, die neueste zuerst, Favoriten stehen schon oben
+  const eaten = onAgain ? groupEntries(recent.data ?? []).reverse().filter((g, i, all) => match(g.name) && !liked.some((f) => f.name === g.name) && all.findIndex((o) => o.name === g.name) === i).slice(0, query ? 4 : 8) : []
   const edit = <button type="button" className="link" onClick={() => setEditing(!editing)}>{editing ? 'Fertig' : 'Bearbeiten'}</button>
   const byCode = () => extra.run(async () => {
     const found = await findByCode(code!)

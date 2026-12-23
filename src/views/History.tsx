@@ -107,8 +107,8 @@ export function History() {
       </section>
       <div className="tiles">
         <section className="card fact"><Picture name="fire" size={48} /><p><strong>{run.current}</strong><span>{run.current === 1 ? 'Tag' : 'Tage'} in Folge</span></p></section>
-        {hits ? <section className="card fact"><Picture name="target" size={48} /><p><strong>{hits.hit}<small> von {hits.of}</small></strong><span>Tagen im Ziel</span></p></section>
-          : <section className="card fact"><Picture name="trophy" size={48} /><p><strong>{run.best}</strong><span>Tage Rekord</span></p></section>}
+        {hits && hits.of > 0 ? <section className="card fact"><Picture name="target" size={48} /><p><strong>{hits.hit}<small> von {hits.of}</small></strong><span>Tagen im Ziel</span></p></section>
+          : <section className="card fact"><Picture name="trophy" size={48} /><p><strong>{run.best}</strong><span>{run.best === 1 ? 'Tag' : 'Tage'} Rekord</span></p></section>}
       </div>
       <WeightCard />
     </main>
