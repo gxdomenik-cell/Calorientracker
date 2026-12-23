@@ -12,6 +12,8 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 class Demo extends Memory {
   tables: Record<string, Row[]> = { kz_members: [{ user_id: USER }], kz_settings: [], kz_foods: [], kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [], kz_recipes: [] }
   scans = 0
+  /** Echte Produkte zu einem Barcode, aus derselben Liste wie die Suche. */
+  find: (code: string) => object | null = () => null
   match = (term: string) => {
     const parts = term.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => ALIAS[w] ?? w)
     const rank = (name: string) => (name.startsWith(parts[0]) ? 0 : 100) + (/ (mit|und) /.test(name) ? 60 : 0) + name.length
@@ -27,8 +29,8 @@ class Demo extends Memory {
     }
     await pause(500)
     if (typeof body.search === 'string') return { products: [] }
-    const product = PRODUCTS.find((p) => p.barcode === body.barcode)
-    return { found: true, product: product ?? { ...PRODUCTS[0], barcode: body.barcode, name: 'Beispielprodukt', brand: null } }
+    const product = PRODUCTS.find((p) => p.barcode === body.barcode) ?? this.find(String(body.barcode))
+    return product ? { found: true, product } : { found: false }
   }
 }
 
@@ -43,6 +45,8 @@ window.fetch = async (input, init) => {
   const body = text ? JSON.parse(text) : {}
   if (url.pathname.startsWith('/auth/v1/logout')) {
     // Abmelden führt zurück zur Auswahl
+    loaded = false
+    sessionStorage.removeItem(KEPT)
     location.hash = ''
     location.reload()
     return answer(204)
@@ -58,12 +62,20 @@ interface Kept { tables: Record<string, Row[]> }
 interface Hot { snapshot: (get: () => Kept | null) => void; ready?: (start: (kept?: Partial<Kept>) => void) => void; data?: Partial<Kept> }
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot
 let running = false
+let loaded = false
+/** Erlaubt jemand die Kamera, lädt die Seite neu. Danach geht es an derselben Stelle weiter. */
+const KEPT = 'panda-pax-testversion'
+const keep = () => {
+  if (loaded) try { sessionStorage.setItem(KEPT, JSON.stringify({ tables: { ...demo.tables, kz_foods: [] }, hash: location.hash })) } catch { /* dann eben von vorn */ }
+}
+for (const event of ['pagehide', 'hashchange', 'visibilitychange']) window.addEventListener(event, keep)
 
 async function start(asked: boolean, kept?: Record<string, Row[]>) {
   if (running) return
   running = true
   const [foods, brands] = await Promise.all([csv, tsv].map(async (url) => (await real(url)).text())).then(([a, b]) => [parseFoods(a), buildCatalog(b)] as const)
-  demo.brands = brands
+  demo.brands = brands.search
+  demo.find = brands.find
   Object.assign(demo.tables, kept, { kz_foods: foods })
   if (!kept) {
     demo.tables.kz_settings = [settings(asked)]
@@ -73,6 +85,7 @@ async function start(asked: boolean, kept?: Record<string, Row[]>) {
       return { ...row, eaten_at: at, created_at: at }
     }), false)
   }
+  loaded = true
   localStorage.clear()
   localStorage.setItem('kz-auth', JSON.stringify(session()))
   document.getElementById('wahl')!.remove()
@@ -84,6 +97,15 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('#wahl button'
 }
 // Eine neue Fassung der Testversion übernimmt, was schon ausprobiert wurde
 hot?.snapshot(() => (running ? { tables: { ...demo.tables, kz_foods: [] } } : null))
-const boot = (kept?: Partial<Kept> | null) => { if (kept?.tables) start(true, kept.tables) }
+const boot = (kept?: Partial<Kept> | null) => {
+  if (kept?.tables) return start(true, kept.tables)
+  try {
+    const last = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') as (Kept & { hash: string }) | null
+    if (last && !running) {
+      if (last.hash) location.hash = last.hash
+      start(true, last.tables)
+    }
+  } catch { /* dann eben von vorn */ }
+}
 if (hot?.ready) hot.ready(boot)
 else boot(hot?.data)

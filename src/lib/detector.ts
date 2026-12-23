@@ -21,14 +21,14 @@ export function loadDetector() {
   return ready
 }
 
-/** Strichcode in einem fertigen Foto. Nur, wenn er groß genug ist, um das Motiv zu sein. */
-export async function codeInPhoto(photo: Blob): Promise<string | null> {
+/** Strichcode in einem fertigen Foto. Sonst zählt er nur, wenn er groß genug ist, um das Motiv zu sein, mit any auch klein im Hintergrund. */
+export async function codeInPhoto(photo: Blob, any = false): Promise<string | null> {
   try {
     const [detect, image] = await Promise.all([loadDetector(), createImageBitmap(photo)])
     const found = await detect(image)
     image.close()
-    for (const f of found) {
-      const code = f.share > 0.2 ? normalizeBarcode(f.value, f.format) : null
+    for (const f of found.sort((a, b) => b.share - a.share)) {
+      const code = any || f.share > 0.2 ? normalizeBarcode(f.value, f.format) : null
       if (code) return code
     }
   } catch {

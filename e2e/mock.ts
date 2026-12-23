@@ -53,15 +53,15 @@ export class Server extends Memory {
   }
 }
 
-/** Zeichnet einen EAN-13-Strichcode. */
-export function barcodeSvg(code: string) {
+/** Zeichnet einen EAN-13-Strichcode auf eine weiße Fläche. */
+export function barcodeSvg(code: string, { width, height, x, y, bar, tall } = { width: 640, height: 480, x: 178, y: 130, bar: 3, tall: 190 }) {
   const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011']
   const parity = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][Number(code[0])]
   const flip = (s: string) => [...s].map((c) => (c === '1' ? '0' : '1')).join('')
   const left = [...code.slice(1, 7)].map((d, i) => (parity[i] === 'L' ? L[Number(d)] : [...flip(L[Number(d)])].reverse().join(''))).join('')
   const bits = `101${left}01010${[...code.slice(7)].map((d) => flip(L[Number(d)])).join('')}101`
-  const bars = [...bits].map((b, i) => (b === '1' ? `<rect x="${178 + i * 3}" y="130" width="3" height="190"/>` : '')).join('')
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#fff"/>${bars}</svg>`)
+  const bars = [...bits].map((b, i) => (b === '1' ? `<rect x="${x + i * bar}" y="${y}" width="${bar}" height="${tall}"/>` : '')).join('')
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/>${bars}</svg>`)
 }
 
 export const signedIn = (page: Page) => page.addInitScript((s) => {

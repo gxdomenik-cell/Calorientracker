@@ -10,6 +10,7 @@ import { int, NA } from '../lib/format.ts'
 import { findByCode } from '../lib/lookup.ts'
 import { perPortion } from '../lib/dishes.ts'
 import { EMPTY, groupEntries, iconFor, portion, total } from '../lib/nutrition.ts'
+import { openIfBlocked } from '../lib/phone.ts'
 import { go, type Target, targetQuery } from '../lib/router.ts'
 import type { Food, Icon, Item, Product } from '../lib/types.ts'
 import { dishLink, useDishes } from './Dishes.tsx'
@@ -172,7 +173,7 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
       {code && <button type="button" className="button" disabled={extra.busy} onClick={byCode}><ScanBarcode size={21} />Barcode suchen</button>}
       {known && !query && <>
         <div className="tiles ways">
-          <a className="card" href={`#/scan${targetQuery(known.place)}`}><i><Camera size={22} strokeWidth={2.2} /></i>Foto oder Barcode</a>
+          <a className="card" href={`#/scan${targetQuery(known.place)}`} onClick={openIfBlocked}><i><Camera size={22} strokeWidth={2.2} /></i>Foto oder Barcode</a>
           <a className="card" href={`#/rezepte${targetQuery(known.place)}`}><i><ChefHat size={22} strokeWidth={2.2} /></i>Rezepte</a>
           <button type="button" className="card" onClick={create}><i><PencilLine size={22} strokeWidth={2.2} /></i>Selbst eintragen</button>
         </div>

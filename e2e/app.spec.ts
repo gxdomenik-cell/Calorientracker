@@ -164,7 +164,7 @@ test('Foto: drei Zutaten werden geprüft und als ein Eintrag gespeichert', async
   await page.getByRole('button', { name: 'Essen hinzufügen', exact: true }).click()
   await expect(page.getByText('Fotos gehen zur Auswertung an Groq')).toBeVisible()
   await page.getByRole('button', { name: 'Okay' }).click()
-  await page.getByLabel('Fotografieren').setInputFiles(await photo())
+  await page.getByLabel('Aus der Galerie').setInputFiles(await photo())
   await expect(page.getByRole('button', { name: 'Ins Tagebuch' })).toBeVisible()
 
   // Das gesendete Bild ist verkleinert und enthält keine Aufnahmedaten mehr

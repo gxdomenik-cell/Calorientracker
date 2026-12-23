@@ -8,6 +8,7 @@ import { Loading, Notice } from './components/ui.tsx'
 import { cache, foodsLoaded, importFoods, isMember, loadSettings, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
 import { today } from './lib/dates.ts'
 import { setDraft, setRecipeDraft } from './lib/draft.ts'
+import { openIfBlocked, watchCamera } from './lib/phone.ts'
 import { go, keepKeyboard, targetOf, targetQuery, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
 import { Describe } from './views/Describe.tsx'
@@ -59,6 +60,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const [hint, setHint] = useState(() => cache.get(`${user}:held`) !== true)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const foods = useFoods(user)
+  useEffect(watchCamera, [])
 
   // Nach Mitternacht oder nach längerer Pause den Tag und die Daten auffrischen
   useEffect(() => {
@@ -91,7 +93,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       case '/profil': return <Profile />
       case '/ziele': return <Goals />
       case '/start': return <Setup />
-      case '/scan': return <Scan key={params.get('art')} target={target} mode={scanMode(params.get('art'))} />
+      case '/scan': return <Scan target={target} mode={scanMode(params.get('art'))} />
       case '/text': return <Describe target={target} />
       case '/suche': return <SearchFood target={target} />
       case '/mahlzeit': return <NewMeal />
@@ -106,6 +108,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       {tab && <BottomNav path={tab} hint={hint} onHint={(used) => { setHint(false); if (used) cache.set(`${user}:held`, true) }}
         onWay={(way) => {
           if (way === 'text') keepKeyboard()
+          else openIfBlocked()
           go(`/${way === 'text' ? 'text' : 'scan'}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way === 'barcode' || way === 'tabelle' ? { art: way } : {})}`)
         }} />}
       <div className="toast-area" role="status" aria-live="polite">{message && <p className="toast">{message}</p>}</div>

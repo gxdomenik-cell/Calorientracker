@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createConfirmer, expandUpcE, normalizeBarcode, validCheckDigit } from '../../src/lib/barcode.ts'
+import { cropOf } from '../../src/lib/crop.ts'
 import { entriesToCsv } from '../../src/lib/csv.ts'
 import { addDays, addMonths, berlin, dayTitle, fromBerlin, monthDays, suggestMeal, weekdayShort, weekStart } from '../../src/lib/dates.ts'
 import { grams, int, parseNumber, plain } from '../../src/lib/format.ts'
@@ -33,7 +34,9 @@ describe('Marken und Lebensmittel', () => {
     expect(arrange('Reis', foods('Reis'), [])).toMatchObject({ brandsFirst: false, foods: [{ name: 'Reis' }] })
   })
   it('sucht in der Testversion wie in der echten App', () => {
-    const find = buildCatalog(readFileSync(new URL('../../data/products.tsv', import.meta.url), 'utf8'))
+    const { search: find, find: byCode } = buildCatalog(readFileSync(new URL('../../data/products.tsv', import.meta.url), 'utf8'))
+    expect(byCode('7622210449283')?.name).toContain('Prince')
+    expect(byCode('4006381333931')).toBeNull()
     expect(find('Milka').slice(0, 3).map((p) => p.brand)).toEqual(['Milka', 'Milka', 'Milka'])
     expect(find('Milka Alpenmilch')[0].name).toBe('Milka Alpenmilch')
     expect(find('Milca')[0].brand).toBe('Milka')
@@ -214,5 +217,28 @@ describe('Flüssige Knöpfe', () => {
     expect(width(45)).toBeGreaterThan(width(60))
     expect(neck({ y: 0, r: 16 }, { y: 80, r: 16 })).toBe('')
     expect(neck({ y: 0, r: 30 }, { y: 5, r: 14 })).toBe('')
+  })
+})
+
+describe('Ausschnitt der Kamera', () => {
+  const screen = { x: 0, y: 0, width: 390, height: 844 }
+  it('findet den Teil des Bilds hinter dem Rahmen', () => {
+    // Hochkantbild 1440 × 1920 füllt 390 × 844: Seiten fallen weg, die Höhe passt
+    const frame = { width: 1440, height: 1920 }
+    const all = cropOf(frame, screen, screen)
+    expect(all).toMatchObject({ y: 0, height: 1920 })
+    expect(all.width / all.height).toBeCloseTo(390 / 844, 2)
+    expect(all.x + all.width / 2).toBeCloseTo(720, 0)
+    const small = cropOf(frame, screen, { x: 65, y: 284, width: 260, height: 140 })
+    expect(small.width / small.height).toBeCloseTo(260 / 140, 1)
+    expect(small.width).toBeLessThan(600)
+    expect(small.y).toBe(Math.floor((284 / 844) * 1920))
+  })
+  it('zeigt vergrößert einen kleineren Teil und bleibt im Bild', () => {
+    const frame = { width: 1440, height: 1920 }
+    const area = { x: 65, y: 284, width: 260, height: 140 }
+    const near = cropOf(frame, { x: -97.5, y: -177, width: 585, height: 1266 }, area)
+    expect(near.width).toBeCloseTo(cropOf(frame, screen, area).width / 1.5, -1)
+    expect(cropOf(frame, screen, { x: -50, y: -50, width: 900, height: 2000 }, 0.1)).toEqual({ x: 0, y: 0, width: 1440, height: 1920 })
   })
 })
