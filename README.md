@@ -1,6 +1,6 @@
 # Panda Pax
 
-Ein ruhiges Ernährungstagebuch für vier Personen. Essen fotografieren, Barcode scannen oder suchen, Menge prüfen, speichern.
+Ein ruhiges Ernährungstagebuch für vier Personen. Essen fotografieren, Strichcode vor die Kamera halten oder suchen, Menge prüfen, speichern.
 
 App: https://gxdomenik-cell.github.io/Calorientracker/
 
@@ -17,14 +17,33 @@ App: https://gxdomenik-cell.github.io/Calorientracker/
 
 Schlüssel gehören nur dorthin, nie in dieses öffentliche Repo. Suche und Tagebuch laufen auch ohne `GROQ_API_KEY`.
 
-3. **Handy:** App-Adresse öffnen, „Zum ersten Mal hier?“, Konto anlegen. Auf dem iPhone in Safari über Teilen → „Zum Home-Bildschirm“ installieren.
+3. **Handy:** App-Adresse öffnen, „Neues Konto“, Einladungscode eingeben. Danach fragt die App nach dem Ziel. Auf dem iPhone in Safari über Teilen → „Zum Home-Bildschirm“ installieren.
+
+## So rechnet die App das Tagesziel
+
+`src/lib/plan.ts`, reine Formeln ohne KI:
+
+1. Grundumsatz nach Mifflin-St Jeor aus Geschlecht, Alter, Größe und Gewicht.
+2. Mal Bewegung: 1,2 / 1,375 / 1,55 / 1,725.
+3. Abnehmen zieht ab, Zunehmen legt drauf, Halten bleibt gleich. Ein Kilo entspricht 7.700 kcal, das Tempo ist wählbar.
+4. Grenzen: nie unter 1.200 (Frau), 1.500 (Mann) oder 1.350 kcal (divers) und höchstens 30 % unter dem Bedarf. Bei Untergewicht wird kein Abnehmen berechnet.
+5. Eiweiß 1,8 g je Kilo (Halten 1,4 g), Fett 30 % der Kalorien, der Rest Kohlenhydrate. Alles lässt sich überschreiben.
+
+## So arbeitet der Scan
+
+Eine Kamera für alles. Einen Strichcode liest das Handy selbst, sobald er im Bild ist. Der Auslöser schickt das Foto zur Auswertung:
+
+- **Packung:** Die KI liest Marke und Sorte ab. Gesucht wird erst in den eigenen Produkten, dann bei Open Food Facts. Ist die Sorte nicht eindeutig, stehen mehrere zur Wahl.
+- **Teller:** Die KI nennt Zutaten und schätzt Gramm, die Nährwerte kommen aus dem Bundeslebensmittelschlüssel.
+- **Nährwerttabelle:** wird abgelesen und als eigenes Produkt gespeichert.
+- „Stimmt nicht?“ wertet dasselbe Foto mit einem Hinweis noch einmal aus.
 
 ## Gut zu wissen
 
 - Die KI erkennt nur Lebensmittel und schätzt Mengen. Die Nährwerte kommen aus der Datenbank. Mengen immer prüfen, Öl und Nüsse besser wiegen.
 - Fotos gehen zur Auswertung an Groq und werden nirgends gespeichert. Keine Personen oder Dokumente fotografieren.
 - Jede Person sieht in der App nur eigene Einträge. Wer das Supabase-Projekt verwaltet, kann technisch alle einsehen.
-- Pro Person sind acht Fotos am Tag möglich. Barcode und Suche zählen nicht mit.
+- Pro Person sind acht Fotos am Tag möglich. Strichcode und Suche zählen nicht mit.
 - Das kostenlose Supabase-Projekt pausiert nach einer Woche ohne Nutzung und lässt sich im Dashboard wieder starten.
 
 ## Entwicklung
@@ -43,9 +62,11 @@ npm run e2e        # Abläufe im Browser mit nachgebautem Server (vorher bauen)
 | `supabase/functions/` | Server-Funktionen `kz-register`, `kz-import-foods`, `kz-barcode`, `kz-scan` |
 | `supabase/migrations/` | Datenbank, bereits angewendet |
 | `data/bls.csv` | Nährwerte, werden beim ersten Login einmal geladen |
+| `src/assets/food/` | Bilder der Lebensmittel, erzeugt mit `scripts/food.mjs` |
 | `docs/design/` | Vorlagen für das Aussehen |
 
 ## Datenquellen
 
 - Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Lizenz: CC BY 4.0. Daten gekürzt und umformatiert.
-- Produktdaten: Open Food Facts, Open Database License (ODbL).
+- Produktdaten: Open Food Facts, Open Database License (ODbL). Produktfotos: Open Food Facts, CC BY-SA 3.0.
+- Bilder der Lebensmittel: Fluent Emoji von Microsoft, MIT-Lizenz, siehe `src/assets/food/LICENSE.txt`.

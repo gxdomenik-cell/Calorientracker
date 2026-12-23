@@ -69,6 +69,17 @@ describe('kz-scan', () => {
     expect(get).toHaveBeenCalledTimes(1)
   })
 
+  it('rechnet Getränke in ml, auch wenn keine Menge aufgedruckt ist', async () => {
+    const plain = { ...can, pack: { brand: 'Monster', product: 'Fruit Punch', text: 'MONSTER FRUIT PUNCH', amount: null, unit: null } }
+    const { product_quantity_unit: _u, ...grams } = off('5060639123582', 'Monster Pipeline Punch', 37)
+    const get = vi.fn(async (url: string) => (url.includes('groq') ? answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [plain], hidden_fat_question: null }) : new Response(JSON.stringify({ products: [grams] }))))
+    const { call, env } = setup([], { fetch: get as unknown as typeof fetch })
+    env.KZ_CONTACT = 'test@example.com'
+    const { body } = await call()
+    expect(body.items[0]).toMatchObject({ unit: 'ml', grams: 500, sure: false })
+    expect(body.items[0].products[0].base_unit).toBe('ml')
+  })
+
   it('kommt auch zurecht, wenn die Produktsuche ausfällt', async () => {
     const get = vi.fn(async (url: string) => (url.includes('groq') ? answer({ kind: 'food', meal_name: 'Monster', icon: 'drink', items: [can], hidden_fat_question: null }) : new Response('', { status: 503 })))
     const { call, env } = setup([], { fetch: get as unknown as typeof fetch, own: async () => [mine('5060337500401', 'Monster Ultra White', 2)], candidates: async () => [] })

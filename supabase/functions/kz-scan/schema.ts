@@ -53,18 +53,20 @@ function per100(v: unknown): Per100 | null {
   }
 }
 
-function parsePack(v: unknown): VisionItem['pack'] {
+function parsePack(v: unknown, drink: boolean): VisionItem['pack'] {
   const o = obj(v)
   const brand = text(o.brand, 60)
   const product = text(o.product, 80)
   if (!brand && !product) return null
-  return { brand, product, text: text(o.text, 200), amount: num(o.amount, 1, 3000), unit: o.unit === 'ml' ? 'ml' : 'g' }
+  return { brand, product, text: text(o.text, 200), amount: num(o.amount, 1, 3000), unit: o.unit === 'ml' || drink ? 'ml' : 'g' }
 }
 
 export function parseMeal(raw: Json): VisionMeal {
   const kind = (['food', 'label', 'none'] as const).find((k) => k === raw.kind)
   if (!kind || !Array.isArray(raw.items)) throw new InvalidAnswer('Felder fehlen')
   const icon = ICONS.find((i) => i === raw.icon) ?? 'other'
+  // Ist keine Menge aufgedruckt, fehlt oft auch die Einheit
+  const drink = icon === 'drink' && raw.items.length === 1
   const items = kind === 'food' ? raw.items.slice(0, 20).map((entry): VisionItem => {
     const o = obj(entry)
     const name = text(o.name, 80)
@@ -79,7 +81,7 @@ export function parseMeal(raw: Json): VisionMeal {
       grams_max: Math.max(num(o.grams_max, 1, 3000) ?? grams, grams),
       confidence: (['low', 'medium', 'high'] as const).find((c) => c === o.confidence) ?? 'low',
       est: per100(o.est_per_100g),
-      pack: parsePack(o.pack),
+      pack: parsePack(o.pack, drink),
     }
   }) : []
   return {
