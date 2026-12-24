@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { AppError, cache, messageOf } from './lib/api.ts'
+import type { Drunk } from './lib/monsters.ts'
 import type { Settings } from './lib/types.ts'
 
 export interface AppState {
@@ -10,6 +11,8 @@ export interface AppState {
   version: number
   changed: () => void
   toast: (text: string) => void
+  /** Nach dem Speichern einer Mahlzeit. Ist ein Monster dabei, gibt es eine Karte und die Antwort ist true. */
+  drunk: (fresh: Drunk[], old?: Drunk[]) => boolean
 }
 export const AppContext = createContext<AppState>(null as unknown as AppState)
 export const useApp = () => useContext(AppContext)

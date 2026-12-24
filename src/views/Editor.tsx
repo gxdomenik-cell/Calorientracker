@@ -17,7 +17,7 @@ import { usePhotoUrl } from './Scan.tsx'
 /** Rapsöl aus dem Bundeslebensmittelschlüssel, für die Frage nach verstecktem Fett. */
 export const OIL_CODE = 'Q180000'
 export function Editor({ initial, original }: { initial: Draft; original?: Entry[] }) {
-  const { user, changed, toast } = useApp()
+  const { user, changed, toast, drunk } = useApp()
   const products = useData('products', loadProducts)
   const [draft, update] = useState(initial)
   const [renamed, setRenamed] = useState(Boolean(original || initial.photo || initial.name !== defaultName(initial.items)))
@@ -58,7 +58,7 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     await saveMeal(user, draft, original)
     setDraft(null)
     changed()
-    toast('Gespeichert')
+    if (!drunk(items.map((i) => ({ ...i, group_name: draft.name })), original)) toast('Gespeichert')
     home()
   })
   const remove = () => run(async () => {

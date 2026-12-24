@@ -11,7 +11,7 @@ import { MEAL_NAMES, MEALS } from '../lib/types.ts'
 
 /** Essen eintragen: oben die Mahlzeit, darunter suchen, scannen oder Bekanntes mit einem Tipp. */
 export function SearchFood({ target }: { target: Target }) {
-  const { user, changed, toast } = useApp()
+  const { user, changed, toast, drunk } = useApp()
   const meal = MEALS.find((m) => m === target.meal) ?? suggestMeal(berlin().time)
   const place = { day: target.day, meal }
   // Was hier schon eingetragen wurde: Mahlzeit und Name zur Nummer im Tagebuch
@@ -32,7 +32,7 @@ export function SearchFood({ target }: { target: Target }) {
         const groupId = crypto.randomUUID()
         await saveMeal(user, { ...newDraft(place, r.items, r.name, r.icon), groupId })
         setAdded((a) => ({ ...a, [key]: groupId }))
-        toast(`Eingetragen: ${MEAL_NAMES[meal]}`)
+        if (!drunk(r.items.map((i) => ({ ...i, group_name: r.name })))) toast(`Eingetragen: ${MEAL_NAMES[meal]}`)
         navigator.vibrate?.(10)
       }
       changed()

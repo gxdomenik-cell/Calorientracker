@@ -1,4 +1,4 @@
-import { Camera, ChartNoAxesColumn, House, PencilLine, ScanBarcode, ScanSearch, TableProperties, UserRound, X } from 'lucide-react'
+import { Camera, ChartNoAxesColumn, House, PencilLine, Refrigerator, ScanBarcode, ScanSearch, TableProperties, UserRound, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ballOf, column, newDrops, step } from '../lib/liquid.ts'
 
@@ -7,6 +7,9 @@ const TABS = [
   { path: '/verlauf', label: 'Verlauf', Icon: ChartNoAxesColumn },
   { path: '/profil', label: 'Profil', Icon: UserRound },
 ]
+
+/** Erscheint erst mit dem ersten Monster im Tagebuch. */
+const FRIDGE = { path: '/kuehlschrank', label: 'Kühlschrank', Icon: Refrigerator }
 
 export type Way = 'scan' | 'barcode' | 'tabelle' | 'text'
 /** Von unten nach oben: was am häufigsten gebraucht wird, liegt am Daumen. */
@@ -119,13 +122,15 @@ function Snap({ onWay, hint, onHint }: { onWay: (way: Way) => void; hint: boolea
   </>
 }
 
-export function BottomNav({ path, onWay, hint, onHint }: { path: string; onWay: (way: Way) => void; hint: boolean; onHint: (used: boolean) => void }) {
+/** fridge: 'new' lässt das Symbol sichtbar ins Menü wachsen, 'full' nickt kurz, weil eine Karte hineingeflogen ist. */
+export function BottomNav({ path, fridge, onWay, hint, onHint }: { path: string; fridge: false | 'there' | 'new' | 'full'; onWay: (way: Way) => void; hint: boolean; onHint: (used: boolean) => void }) {
+  const tabs = fridge ? [...TABS, FRIDGE] : TABS
   return (
     <div className="dock">
-      <nav className="tabs glass" aria-label="Hauptmenü" style={{ '--index': TABS.findIndex((t) => t.path === path) } as React.CSSProperties}>
+      <nav className="tabs glass" aria-label="Hauptmenü" style={{ '--index': tabs.findIndex((t) => t.path === path) } as React.CSSProperties}>
         <span className="tab-mark" aria-hidden="true" />
-        {TABS.map(({ path: to, label, Icon }) => (
-          <a key={to} href={`#${to}`} aria-label={label} aria-current={path === to ? 'page' : undefined}><Icon size={24} strokeWidth={2.2} /></a>
+        {tabs.map(({ path: to, label, Icon }) => (
+          <a key={to} href={`#${to}`} aria-label={label} aria-current={path === to ? 'page' : undefined} className={to === FRIDGE.path && fridge !== 'there' ? `fridge-tab ${fridge}` : undefined}><Icon size={24} strokeWidth={2.2} /></a>
         ))}
       </nav>
       <Snap key={path} onWay={onWay} hint={hint} onHint={onHint} />
