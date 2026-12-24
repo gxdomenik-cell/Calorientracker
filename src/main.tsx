@@ -1,18 +1,21 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
-import { AppContext, type AppState } from './app.tsx'
+import { AppContext, type AppState, useData } from './app.tsx'
 import { BottomNav } from './components/BottomNav.tsx'
+import { CardWin } from './components/CardWin.tsx'
 import { paint } from './components/Scene.tsx'
 import { Loading, Notice } from './components/ui.tsx'
-import { cache, foodsLoaded, importFoods, isMember, loadSettings, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
+import { cache, foodsLoaded, importFoods, isMember, loadSettings, loadSips, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
 import { today } from './lib/dates.ts'
 import { setDraft, setRecipeDraft } from './lib/draft.ts'
+import { sortOf, type Win, winOf } from './lib/monsters.ts'
 import { openIfBlocked } from './lib/phone.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
 import { Describe } from './views/Describe.tsx'
 import { EditMeal, NewMeal } from './views/Editor.tsx'
+import { Fridge } from './views/Fridge.tsx'
 import { Goals } from './views/Goals.tsx'
 import { History } from './views/History.tsx'
 import { Login } from './views/Login.tsx'
@@ -27,7 +30,7 @@ import { Today } from './views/Today.tsx'
 import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
-const TABS = ['/heute', '/verlauf', '/profil']
+const TABS = ['/heute', '/verlauf', '/profil', '/kuehlschrank']
 const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte']
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
@@ -49,6 +52,18 @@ function useFoods(user: string) {
   return { state, start }
 }
 
+/** Menü unten. Der Kühlschrank gehört erst dazu, wenn ein Monster im Tagebuch steht. */
+function Dock({ path, win, ...rest }: { path: string | null; win: { first: boolean; leaving: boolean } | null } & Omit<Parameters<typeof BottomNav>[0], 'path' | 'fridge'>) {
+  const { data } = useData('sips', loadSips)
+  // Bis die neuen Daten da sind, zählt die gerade gewonnene Karte schon mit
+  const [seen, setSeen] = useState<{ data: unknown } | null>(null)
+  useEffect(() => { if (win) setSeen({ data }) }, [win !== null])
+  const owned = (data?.some((s) => sortOf(s)) ?? false) || (seen !== null && seen.data === data)
+  // Beim ersten Mal wächst das Symbol erst, wenn die Karte losfliegt
+  const fridge = win?.leaving ? (win.first ? 'new' : 'full') : owned && !win?.first && 'there'
+  return path && <BottomNav path={path} fridge={fridge} {...rest} />
+}
+
 function Screens({ user, initial }: { user: string; initial: Settings }) {
   const { path, params } = useRoute()
   const [settings, setSettings] = useState(initial)
@@ -58,6 +73,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const [day, setDay] = useState(today)
   /** Verrät einmal, dass der Kamera-Knopf mehr kann, bis jemand ihn gehalten hat. */
   const [hint, setHint] = useState(() => cache.get(`${user}:held`) !== true)
+  const [win, setWin] = useState<(Win & { leaving: boolean }) | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const foods = useFoods(user)
 
@@ -74,13 +90,18 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
     setSettings: (s) => { setSettings(s); cache.set(`${user}:settings`, s) },
     changed: () => setVersion((v) => v + 1),
     toast: (text) => { setMessage(text); clearTimeout(timer.current); timer.current = setTimeout(() => setMessage(null), 2600) },
+    drunk: (fresh, old = []) => {
+      const won = winOf(fresh, old, cache.get(`${user}:sips`) ?? [])
+      if (won) setWin({ ...won, leaving: false })
+      return won !== null
+    },
   }), [user, settings, version])
 
   const target = targetOf(params)
   // Beim ersten Mal nach dem Ziel fragen. undefined heißt: noch nicht frisch vom Server geladen.
   const asking = settings.goal_type === null && !later && path === '/heute'
   const tab = asking || PAGES.includes(path) || /^\/(eintrag|rezept)\//.test(path) ? null : TABS.find((t) => t === path) ?? '/heute'
-  useEffect(() => paint(path === '/scan' ? 'scan' : tab && tab !== '/verlauf' ? 'scene' : 'ground'), [path, tab, version])
+  useEffect(() => paint(path === '/scan' ? 'scan' : tab === '/heute' || tab === '/profil' ? 'scene' : 'ground'), [path, tab, version])
 
   const screen = () => {
     if (asking) return <Setup first onLater={() => { cache.set(`${user}:later`, true); setLater(true) }} />
@@ -90,6 +111,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
     switch (path) {
       case '/verlauf': return <History />
       case '/profil': return <Profile />
+      case '/kuehlschrank': return <Fridge />
       case '/ziele': return <Goals />
       case '/start': return <Setup />
       case '/scan': return <Scan target={target} mode={scanMode(params.get('art'))} />
@@ -104,12 +126,13 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
     <AppContext value={app}>
       {foods.state !== 'ok' && <div className="banner">{foods.state === 'loading' ? <p role="status">Lebensmittel werden einmalig geladen …</p> : <Notice onRetry={foods.start}>{foods.state}</Notice>}</div>}
       {screen()}
-      {tab && <BottomNav path={tab} hint={hint} onHint={(used) => { setHint(false); if (used) cache.set(`${user}:held`, true) }}
+      <Dock path={tab} win={win} hint={hint && tab !== '/kuehlschrank'} onHint={(used) => { setHint(false); if (used) cache.set(`${user}:held`, true) }}
         onWay={(way) => {
           if (way === 'text') keepKeyboard()
           else openIfBlocked()
           go(`/${way === 'text' ? 'text' : 'scan'}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way === 'barcode' || way === 'tabelle' ? { art: way } : {})}`)
-        }} />}
+        }} />
+      {win && <CardWin win={win} onLeave={() => setWin((w) => w && { ...w, leaving: true })} onClose={() => setWin(null)} />}
       <div className="toast-area" role="status" aria-live="polite">{message && <p className="toast">{message}</p>}</div>
     </AppContext>
   )

@@ -216,7 +216,7 @@ test('Foto einer Dose: Sorte wählen, sonst mit Hinweis neu auswerten', async ({
   await pick(page, await photo())
   await expect(page.getByRole('heading', { name: 'Welche Sorte ist es?' })).toBeVisible()
   await expect(page.locator('.item-open')).toContainText('185 kcal')
-  await expect(page.locator('.number-input')).toContainText('ml')
+  await expect(page.locator('.number-input').first()).toContainText('ml')
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/sorte.png` })
   await page.getByRole('button', { name: /^Monster Rio Punch/ }).click()
   await expect(page.locator('.item-open')).toContainText('150 kcal')

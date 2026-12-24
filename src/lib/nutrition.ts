@@ -5,6 +5,11 @@ export const EMPTY: Per100 = { kcal: null, protein: null, carbs: null, fat: null
 
 export const portion = (per100: number | null, amount: number): number | null => (per100 === null ? null : (per100 * amount) / 100)
 
+/** Die ganze Menge: 20 mal 500 ml sind 10000. */
+export const whole = ({ amount, pieces = 1 }: { amount: number; pieces?: number }) => Math.round(amount * pieces * 1000) / 1000
+/** Aus dem Tagebuch zurück zur Menge für ein Stück. */
+export const pieceOf = ({ amount, pieces = 1 }: Pick<Entry, 'amount' | 'pieces'>) => ({ amount: Math.round((amount / pieces) * 1000) / 1000, pieces })
+
 export interface Total { value: number; missing: boolean; known: boolean }
 
 /** Summe ohne Rundung. missing: mindestens ein Wert fehlt, dann ist die Summe nur ein Mindestwert. */

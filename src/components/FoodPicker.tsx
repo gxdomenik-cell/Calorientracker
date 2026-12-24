@@ -6,10 +6,10 @@ import { normalizeBarcode } from '../lib/barcode.ts'
 import { groupImage } from '../lib/pictures.ts'
 import { itemFromFood, itemFromProduct, itemsFromEntries, itemsFromFavorite, productFromOff } from '../lib/draft.ts'
 import { arrange } from '../lib/find.ts'
-import { int, NA } from '../lib/format.ts'
+import { dec, int, NA } from '../lib/format.ts'
 import { findByCode } from '../lib/lookup.ts'
 import { perPortion } from '../lib/dishes.ts'
-import { EMPTY, groupEntries, iconFor, portion, total } from '../lib/nutrition.ts'
+import { EMPTY, groupEntries, iconFor, portion, total, whole } from '../lib/nutrition.ts'
 import { openIfBlocked } from '../lib/phone.ts'
 import { go, type Target, targetQuery } from '../lib/router.ts'
 import type { Food, Icon, Item, Product } from '../lib/types.ts'
@@ -122,7 +122,7 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
   const match = (s: string) => flat(s).includes(flat(query))
   const own = (saved.data ?? []).filter((p) => match(`${p.name}${p.brand ?? ''}`)).slice(0, query ? 10 : 30)
   const liked: Ready[] = known ? (favorites.data ?? []).filter((f) => match(f.name)).map((f) => ({
-    name: f.name, icon: f.items[0]?.icon ?? iconFor(f.items), items: itemsFromFavorite(f), favorite: f.id, kcal: total(f.items.map((i) => portion(i.per100.kcal, i.amount))).value,
+    name: f.name, icon: f.items[0]?.icon ?? iconFor(f.items), items: itemsFromFavorite(f), favorite: f.id, kcal: total(f.items.map((i) => portion(i.per100.kcal, whole(i)))).value,
   })) : []
   // Jede Mahlzeit nur einmal, die neueste zuerst
   const eaten: Ready[] = known ? groupEntries(recent.data ?? []).reverse()
@@ -141,7 +141,9 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
     setBrands({ query, list })
   })
 
-  const readyRow = (r: Ready) => <Row key={r.favorite ?? r.name} name={r.name} icon={r.icon} image={r.image} kcal={r.kcal} onPick={() => known!.open(r)}
+  // Bei 20 mal 500 ml soll man vor dem Tipp auf Plus sehen, wie viel es wird
+  const timesOf = ([item, more]: Item[]) => (!more && item && (item.pieces ?? 1) > 1 ? `${item.pieces} × ${dec(item.amount)} ${item.unit}` : null)
+  const readyRow = (r: Ready) => <Row key={r.favorite ?? r.name} name={r.name} sub={timesOf(r.items)} icon={r.icon} image={r.image} kcal={r.kcal} onPick={() => known!.open(r)}
     quick={{ added: known!.isAdded(r), toggle: () => known!.toggle(r) }}
     onRemove={editing && r.favorite ? () => setRemoving({ name: r.name, remove: () => deleteFavorite(r.favorite!) }) : undefined} />
   const ownRow = (p: Product) => <Row key={p.id} name={p.name} sub={p.brand} kcal={p.kcal} image={p.image_url} icon={p.base_unit === 'ml' ? 'drink' : 'other'}

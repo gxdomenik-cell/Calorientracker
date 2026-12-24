@@ -31,6 +31,11 @@ export abstract class Memory {
     let out = rows
     for (const [key, raw] of params) {
       if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(key)) continue
+      if (key === 'or') {
+        const rules = raw.slice(1, -1).split(',').map((r) => /^(\w+)\.ilike\.%(.*)%$/.exec(r)!)
+        out = out.filter((r) => rules.some(([, field, part]) => String(r[field] ?? '').toLowerCase().includes(part.toLowerCase())))
+        continue
+      }
       const [, op, value] = /^(\w+)\.(.*)$/s.exec(raw)!
       const list = value.replace(/^\(|\)$/g, '').split(',').map((v) => v.replace(/^"|"$/g, ''))
       out = out.filter((r) => {

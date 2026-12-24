@@ -23,6 +23,15 @@ describe('Rechte', () => {
     expect(rows[0].protein).toBeNull()
     expect(rows[0].user_id).toBe(anna)
   })
+  it('nimmt 20 mal 500 ml an, je Stück höchstens 5000 und ohne Angabe einmal', async () => {
+    const add = (columns: string, values: string) => as(db, ben, () => db.query<{ kcal: string; pieces: number }>(
+      `insert into public.kz_entries (day, meal, name, unit, kcal_100, source, ${columns}) values ('2026-01-01', 'snack', 'Dose', 'ml', 47, 'manual', ${values}) returning kcal, pieces`))
+    const { rows } = await add('amount, pieces', '10000, 20')
+    expect(Number(rows[0].kcal)).toBe(4700)
+    expect((await add('amount', '500')).rows[0].pieces).toBe(1)
+    for (const bad of ['5001, 1', '500, 0', '500, 100', '0, 2', '500, null']) await expect(add('amount, pieces', bad), bad).rejects.toThrow()
+    await as(db, ben, () => db.query("delete from public.kz_entries where day = '2026-01-01'"))
+  })
   it('zeigt Person B keine Daten von Person A', async () => {
     const all = 'select * from public.kz_entries'
     expect((await as(db, anna, () => db.query(all))).rows).toHaveLength(1)

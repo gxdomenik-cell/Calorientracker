@@ -1,6 +1,6 @@
 import type { MealDraft, MealScan, OffProduct } from './api.ts'
 import { berlin, suggestMeal } from './dates.ts'
-import { defaultName, EMPTY, iconFor, per100Of, pickPer100, uid } from './nutrition.ts'
+import { defaultName, EMPTY, iconFor, per100Of, pickPer100, pieceOf, uid } from './nutrition.ts'
 import type { Target } from './router.ts'
 import { type Entry, type Favorite, type Food, type Icon, type Item, MEALS, type Meal, type Product, type ProductInput } from './types.ts'
 
@@ -42,7 +42,7 @@ export const itemsFromFavorite = (f: Favorite): Item[] =>
 
 /** Schon einmal Gegessenes noch einmal, mit denselben Mengen. */
 export const itemsFromEntries = (list: Entry[]): Item[] =>
-  list.map((e) => ({ key: uid(), name: e.name, amount: e.amount, unit: e.unit, per100: per100Of(e), source: e.source, source_ref: e.source_ref }))
+  list.map((e) => ({ key: uid(), name: e.name, ...pieceOf(e), unit: e.unit, per100: per100Of(e), source: e.source, source_ref: e.source_ref }))
 
 /** Kleine Packungen trinkt oder isst man meist ganz, große nicht. */
 const wholePack = (p: OffProduct) => (p.size !== null && p.size <= (p.base_unit === 'ml' ? 500 : 100) ? p.size : null)
@@ -51,7 +51,7 @@ export const productFromOff = ({ prepared: _p, size: _s, own: _o, image, ...p }:
 
 /** Andere Sorte wählen, Menge behalten. */
 export const switchProduct = (item: Item, p: OffProduct): Item => ({
-  ...itemFromProduct(productFromOff(p), !p.own), key: item.key, id: item.id, amount: item.amount, choices: item.choices, sure: true,
+  ...itemFromProduct(productFromOff(p), !p.own), key: item.key, id: item.id, amount: item.amount, pieces: item.pieces, choices: item.choices, sure: true,
 })
 
 export const itemsFromScan = (scan: MealScan): Item[] => scan.items.map((i) => {

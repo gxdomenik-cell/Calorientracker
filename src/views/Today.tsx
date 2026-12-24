@@ -107,7 +107,7 @@ export function Today({ day }: { day: string }) {
               {own.map((g) => (
                 <a key={g.id} className="food-row" href={`#/eintrag/${g.id}`}>
                   <i className="food-tile"><FoodPicture name={g.name} icon={g.icon} src={groupImage(g, products.data)} size={46} /></i>
-                  <strong>{g.name}</strong>
+                  <strong>{g.entries.length === 1 && (g.entries[0].pieces ?? 1) > 1 && `${g.entries[0].pieces} × `}{g.name}</strong>
                   <span>{int(g.kcal)}<small> kcal</small></span>
                   <MacroDots of={g.entries} />
                 </a>
