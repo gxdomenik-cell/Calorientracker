@@ -31,7 +31,14 @@ Schlüssel gehören nur dorthin, nie in dieses öffentliche Repo. Suche und Tage
 
 ## So arbeitet der Scan
 
-Eine Kamera für alles. Einen Barcode liest das Handy selbst, sobald er im Bild ist. Der Auslöser schickt das Foto zur Auswertung. Hält man den Kamera-Knopf gedrückt, steigen vier Knöpfe auf: KI-Scan, Barcode, Nährwerttabelle und Text.
+Eine Kamera mit drei Arten, die sich darin umschalten lassen. Hält man den Kamera-Knopf gedrückt, führen vier Knöpfe direkt dorthin: KI-Scan, Barcode, Nährwerttabelle und Text.
+
+- **KI-Scan:** Der Auslöser schickt das Foto zur Auswertung. Große Barcodes liest das Handy nebenbei selbst.
+- **Barcode:** Das Handy liest von allein, aber nur, was im kleinen Viereck liegt.
+- **Tabelle:** Der Auslöser schickt nur den Rahmen zur Auswertung.
+- Erlaubt der Browser kein Live-Bild, öffnet derselbe Knopf die Kamera des Handys.
+
+Was dabei herauskommt:
 
 - **Packung:** Die KI liest Marke und Sorte ab. Gesucht wird erst in den eigenen Produkten, dann in der Markenliste, dann bei Open Food Facts. Ist die Sorte nicht eindeutig, stehen mehrere zur Wahl.
 - **Teller:** Die KI nennt Zutaten und schätzt Gramm, die Nährwerte kommen aus dem Bundeslebensmittelschlüssel.
@@ -42,6 +49,14 @@ Eine Kamera für alles. Einen Barcode liest das Handy selbst, sobald er im Bild 
 ## So arbeitet die Suche
 
 Beim Tippen sucht die App in zwei Listen gleichzeitig: 7.140 Lebensmittel ohne Marke aus dem Bundeslebensmittelschlüssel und 40.000 Markenprodukte, die in Deutschland verkauft werden. Tippfehler wie „Milca“ gleicht sie aus. „Weitere Marken suchen“ fragt zusätzlich direkt bei Open Food Facts nach.
+
+## So arbeiten die Rezepte
+
+- 48 Rezepte liegen in `src/data/recipes.ts`. Darin stehen nur Zutaten und Mengen, die Nährwerte kommen aus der Lebensmittelliste (BLS). Fehlt eine Zutat dort, fällt das Rezept weg, statt falsch zu rechnen.
+- Eigene Rezepte liegen in der Tabelle `kz_recipes`. Nur die Person, die sie angelegt hat, sieht sie.
+- Die Vorschläge (`src/lib/dishes.ts`) teilen die Kalorien, die vom Tag übrig sind, auf die offenen Mahlzeiten auf. Danach zählen Eiweiß, Ziel und Abwechslung: beim Abnehmen kommt Leichtes und Sättigendes zuerst, beim Zunehmen und Bulking Gehaltvolles, auch mit größerer Portion.
+- Gegessen wird in Portionen oder in genauen Gramm. Die Gramm beziehen sich auf das fertige Gericht. Wie viel es wiegt, ist bei den mitgelieferten Rezepten geschätzt (`cooked`), bei eigenen lässt es sich eintragen (`weight`), sonst gilt die Summe der Zutaten.
+- Eingetragen wird erst nach einem Blick auf die Seite „Prüfen“.
 
 ## Gut zu wissen
 

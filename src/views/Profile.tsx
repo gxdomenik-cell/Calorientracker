@@ -96,7 +96,7 @@ export function Profile() {
       </div>
       {open === 'password' && <Sheet title="Passwort ändern" onClose={() => setOpen(null)}><PasswordForm onDone={() => setOpen(null)} /></Sheet>}
       {open === 'privacy' && <Sheet title="Datenschutz" onClose={() => setOpen(null)}>
-        <p>Nur du siehst deine Einträge und deine Körperdaten in der App. Wer das Supabase-Projekt verwaltet, kann sie technisch einsehen.</p>
+        <p>Nur du siehst deine Einträge, deine Rezepte und deine Körperdaten in der App. Wer das Supabase-Projekt verwaltet, kann sie technisch einsehen.</p>
         <p>Fotos und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Fotos werden nicht gespeichert. Fotografiere keine Personen oder Dokumente mit.</p>
         <p>Barcodes und Markennamen werden bei Open Food Facts nachgeschlagen, ohne deinen Namen. Die Packungsbilder lädt dein Handy direkt von dort.</p>
       </Sheet>}

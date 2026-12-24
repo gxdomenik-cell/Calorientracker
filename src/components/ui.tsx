@@ -1,4 +1,4 @@
-import { ChevronLeft, X } from 'lucide-react'
+import { ChevronLeft, Minus, Plus, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { back } from '../lib/router.ts'
 import { int, parseNumber, plain } from '../lib/format.ts'
@@ -58,12 +58,24 @@ export function useCount(value: number): number {
 }
 
 /** Auswahl nebeneinander mit gleitender Markierung. */
-export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T | null; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
   const index = options.findIndex(([v]) => v === value)
   return (
     <div className="segments" role="group" aria-label={label} style={{ '--count': options.length, '--index': index } as React.CSSProperties}>
       {index >= 0 && <span className="segment-mark" aria-hidden="true" />}
       {options.map(([v, text]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>{text}</button>)}
+    </div>
+  )
+}
+
+/** Zählt in ganzen Schritten hoch und runter. */
+export function Stepper({ label, text, value, min = 1, max, onChange }: { label: string; text: string; value: number; min?: number; max: number; onChange: (n: number) => void }) {
+  const move = (n: number) => { onChange(n); navigator.vibrate?.(5) }
+  return (
+    <div className="stepper" role="group" aria-label={label}>
+      <button type="button" disabled={value <= min} onClick={() => move(value - 1)} aria-label={`${label}: weniger`}><Minus size={18} strokeWidth={2.6} /></button>
+      <strong aria-live="polite">{text}</strong>
+      <button type="button" disabled={value >= max} onClick={() => move(value + 1)} aria-label={`${label}: mehr`}><Plus size={18} strokeWidth={2.6} /></button>
     </div>
   )
 }

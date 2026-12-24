@@ -2,6 +2,7 @@ import { ChevronDown, Plus } from 'lucide-react'
 import { useRef } from 'react'
 import { useApp, useData } from '../app.tsx'
 import { Water, Weight } from '../components/Daily.tsx'
+import { IdeaRail } from '../components/Dishes.tsx'
 import { FoodPicture, Picture } from '../components/Picture.tsx'
 import { MiniRing, Ring } from '../components/Rings.tsx'
 import { Scene } from '../components/Scene.tsx'
@@ -29,7 +30,6 @@ function Macro({ name, food, entries, field, goal }: { name: string; food: strin
 
 export function Today({ day }: { day: string }) {
   const { settings } = useApp()
-  const picker = useRef<HTMLInputElement>(null)
   const swipe = useRef<number | null>(null)
   const start = weekStart(day)
   const now = today()
@@ -46,18 +46,17 @@ export function Today({ day }: { day: string }) {
   const shown = useCount(goal === null ? kcal : Math.abs(rest))
   const select = (d: string) => go(d === now ? '/heute' : `/heute?tag=${d}`, true)
   const add = (meal?: Meal) => go(`/suche${targetQuery({ day: day === now ? undefined : day, meal } as Target)}`)
-  const openPicker = () => {
-    try { picker.current?.showPicker() } catch { picker.current?.focus(); picker.current?.click() }
-  }
 
   return (
     <main className="page today">
       <section className="scene">
         <header className="title-row">
-          <h1 className="day-title">
-            <button type="button" onClick={openPicker} aria-label={`${dayTitle(day)}, anderen Tag wählen`}>{dayTitle(day)}<ChevronDown size={24} strokeWidth={2.6} /></button>
-            <input ref={picker} type="date" tabIndex={-1} aria-hidden="true" value={day} onChange={(e) => e.target.value && select(e.target.value)} />
-          </h1>
+          <div className="day-title">
+            <h1>{dayTitle(day)}<ChevronDown size={24} strokeWidth={2.6} aria-hidden="true" /></h1>
+            {/* Liegt unsichtbar über dem Tag: So öffnet der Fingertipp selbst den Kalender, auch wo ein Programm das nicht darf */}
+            <input type="date" aria-label="Anderen Tag wählen" value={day} onChange={(e) => e.target.value && select(e.target.value)}
+              onClick={(e) => { try { e.currentTarget.showPicker() } catch { /* Der Browser öffnet ihn von allein */ } }} />
+          </div>
           {run > 0 && <a className="streak" href="#/verlauf" aria-label={`${run} ${run === 1 ? 'Tag' : 'Tage'} in Folge`}><Picture name="fire" size={26} />{run}</a>}
         </header>
         <div className="week" role="group" aria-label="Woche, wischen zum Wechseln"
@@ -116,6 +115,7 @@ export function Today({ day }: { day: string }) {
             </section>
           )
         })}
+        {day === now && <IdeaRail day={day} />}
         {day <= now && <div className="tiles"><Water key={day} day={day} saved={daily.data && (daily.data.find((d) => d.day === day)?.water_ml ?? 0)} /><Weight day={day} /></div>}
       </div>
     </main>

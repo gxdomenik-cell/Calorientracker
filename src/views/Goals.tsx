@@ -18,7 +18,7 @@ export function Goals() {
   const type = settings.goal_type && GOAL_NAMES[settings.goal_type]
   return (
     <main className="page sub">
-      <PageHeader title="Mein Ziel" />
+      <PageHeader title="Mein Ziel" fallback="/profil" />
       {type && <div className="card goal-card"><Picture name={type.picture} size={64} /><p><strong>{type.name}</strong>
         <span>{dec(settings.weight_kg)}{settings.target_kg !== null && ` → ${dec(settings.target_kg)}`} kg</span></p></div>}
       <form className="form" onSubmit={(e) => {
@@ -30,7 +30,7 @@ export function Goals() {
           await saveSettings(user, values)
           setSettings({ ...settings, ...values })
           toast('Gespeichert')
-          back()
+          back('/profil')
         })
       }}>
         <div className="card goal-fields">

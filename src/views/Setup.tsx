@@ -8,7 +8,7 @@ import { AppError, cache, saveDaily, saveSettings } from '../lib/api.ts'
 import { addDays, dateShort, today } from '../lib/dates.ts'
 import { dec, int } from '../lib/format.ts'
 import { type Activity, type Body, type GoalType, isFull, macros, PACES, perMonth, plan, type Sex, targetRange, tooThin } from '../lib/plan.ts'
-import { go } from '../lib/router.ts'
+import { back, go } from '../lib/router.ts'
 
 type Step = 'goal' | 'sex' | 'age' | 'height' | 'weight' | 'thin' | 'activity' | 'target' | 'pace' | 'result'
 
@@ -138,7 +138,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
       <header>
         {index > 0 ? <button type="button" className="round-button" aria-label="Zurück" onClick={() => leave(steps[index - 1])}><ChevronLeft size={26} strokeWidth={2.4} /></button>
           : first ? <button type="button" className="link" onClick={onLater}>Später</button>
-          : <button type="button" className="round-button" aria-label="Zurück" onClick={() => window.history.back()}><ChevronLeft size={26} strokeWidth={2.4} /></button>}
+          : <button type="button" className="round-button" aria-label="Zurück" onClick={() => back('/profil')}><ChevronLeft size={26} strokeWidth={2.4} /></button>}
         <div className="growth" role="progressbar" aria-label="Fortschritt" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={index + 1}>
           {steps.map((s, i) => <i key={s} className={i <= index ? 'grown' : ''} />)}
         </div>

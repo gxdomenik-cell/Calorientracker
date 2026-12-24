@@ -169,16 +169,51 @@ test('Text: ein Satz wird zu geprüften Zutaten am richtigen Tag', async ({ page
 test('Barcode-Modus wertet kein Essen aus, Tabellen-Modus führt direkt zum Produkt', async ({ page, server }) => {
   server.functions['kz-scan'] = () => ({ body: { is_label: true, name: 'Knusperkekse', brand: null, base_unit: 'g', ...per100(480, 6, 62, 22) } })
   await page.goto('#/scan?art=barcode')
-  await page.getByLabel('Aus der Galerie').setInputFiles(await photo())
+  { const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Aus der Galerie' }).click(); await (await chooser).setFiles(await photo()) }
   await expect(page.getByRole('alert')).toHaveText('Auf dem Foto ist kein Barcode zu erkennen.')
   expect(server.calls).toHaveLength(0)
 
   await page.goto('#/scan?art=tabelle')
   await expect(page.getByRole('button', { name: 'Werte eintippen' })).toBeVisible()
-  await page.getByLabel('Aus der Galerie').setInputFiles(await photo())
+  { const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Aus der Galerie' }).click(); await (await chooser).setFiles(await photo()) }
   await expect(page.getByLabel('Name')).toHaveValue('Knusperkekse')
   expect(server.calls.map((c) => c.body.mode)).toEqual(['label'])
   await page.getByRole('button', { name: 'Übernehmen' }).click()
   await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
   await expect(page.locator('.food-row')).toContainText('480 kcal')
+})
+
+test('Zurück bleibt in der App, auch wenn eine Seite direkt geöffnet wurde', async ({ page }) => {
+  const hash = () => new URL(page.url()).hash
+  for (const [path, button, home] of [['scan', 'Schließen', '#/heute'], ['suche', 'Zurück', '#/heute'], ['ziele', 'Zurück', '#/profil'], ['start', 'Zurück', '#/profil'], ['rezept/shakshuka/aendern', 'Zurück', '#/rezepte']]) {
+    // Etwas anderes davor im selben Tab, wie nach einem Link aus einer Nachricht
+    await page.goto('icon.svg')
+    await page.goto(`#/${path}`)
+    await page.getByRole('button', { name: button, exact: true }).click()
+    await expect.poll(hash).toBe(home)
+  }
+  // Von dort geht es wieder ganz normal vor und zurück, auch nach dem Umschalten in der Kamera
+  await page.goto('#/verlauf')
+  await page.reload()
+  await snap(page).click()
+  await page.getByRole('button', { name: 'Barcode', exact: true }).click()
+  await expect.poll(hash).toBe('#/scan?art=barcode')
+  await page.getByRole('button', { name: 'Tabelle', exact: true }).click()
+  await page.getByRole('button', { name: 'Schließen' }).click()
+  await expect.poll(hash).toBe('#/verlauf')
+  await page.goBack()
+  await page.goForward()
+  await expect.poll(hash).toBe('#/verlauf')
+})
+
+test('Ein Tipp auf den Tag öffnet den Kalender des Handys', async ({ page }) => {
+  await page.addInitScript(() => { HTMLInputElement.prototype.showPicker = function () { (window as unknown as { shown: string }).shown = this.type } })
+  await page.goto('#/heute')
+  const box = (await page.getByRole('heading', { level: 1 }).boundingBox())!
+  // Über die ganze Breite, vom ersten Buchstaben bis zum Pfeil
+  for (const x of [box.x + 6, box.x + box.width - 6]) expect(await page.evaluate(([a, b]) => (document.elementFromPoint(a, b) as HTMLInputElement).type, [x, box.y + box.height / 2])).toBe('date')
+  await page.mouse.click(box.x + 6, box.y + box.height / 2)
+  expect(await page.evaluate(() => (window as unknown as { shown: string }).shown)).toBe('date')
+  await page.getByLabel('Anderen Tag wählen').fill('2026-12-01')
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/heute?tag=2026-12-01')
 })

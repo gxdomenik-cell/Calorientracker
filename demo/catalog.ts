@@ -21,7 +21,8 @@ export function buildCatalog(tsv: string) {
     return brand.includes(` ${w} `) ? 1.6 : name.includes(` ${w} `) ? 1.2 : brand.includes(` ${w}`) ? 1.1 : name.includes(` ${w}`) ? 1 : tags.includes(` ${w}`) ? 0.8
       : brand.includes(w) || name.includes(w) || tags.includes(w) ? 0.5 : 0
   }
-  return (query: string, max = 25) => {
+  const byCode = new Map(rows.map((e) => [e.row.barcode, e.row]))
+  const search = (query: string, max = 25) => {
     const raw = words(query.slice(0, 80)).replace(/^([a-z0-9]) (([a-z0-9]) )?/, '$1$3')
     const asked = [...new Set(raw.split(' '))].filter((w) => w.length >= 2 && !SKIP.has(w))
     if (asked.length === 0) return []
@@ -46,4 +47,5 @@ export function buildCatalog(tsv: string) {
     }
     return hits.sort((a, b) => Number(b.complete) - Number(a.complete) || b.score - a.score || a.row.name.localeCompare(b.row.name)).slice(0, max).map((h) => plain(h.row))
   }
+  return { search, find: (code: string) => { const row = byCode.get(code); return row ? plain(row) : null } }
 }

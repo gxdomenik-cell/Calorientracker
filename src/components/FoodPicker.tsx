@@ -1,4 +1,4 @@
-import { Camera, Check, ChevronDown, ChevronRight, PencilLine, Plus, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
+import { Camera, Check, ChefHat, ChevronDown, ChevronRight, PencilLine, Plus, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
 import { AppError, deleteFavorite, deleteProduct, loadFavorites, loadProducts, loadRecent, messageOf, type OffProduct, searchBrands, searchCatalog, searchFoods } from '../lib/api.ts'
@@ -8,8 +8,12 @@ import { itemFromFood, itemFromProduct, itemsFromEntries, itemsFromFavorite, pro
 import { arrange } from '../lib/find.ts'
 import { int, NA } from '../lib/format.ts'
 import { findByCode } from '../lib/lookup.ts'
+import { perPortion } from '../lib/dishes.ts'
 import { EMPTY, groupEntries, iconFor, portion, total } from '../lib/nutrition.ts'
+import { openIfBlocked } from '../lib/phone.ts'
+import { go, type Target, targetQuery } from '../lib/router.ts'
 import type { Food, Icon, Item, Product } from '../lib/types.ts'
+import { dishLink, useDishes } from './Dishes.tsx'
 import { FoodPicture, Picture } from './Picture.tsx'
 import { ProductForm } from './ProductForm.tsx'
 import { Confirm, Notice, Segments } from './ui.tsx'
@@ -19,8 +23,8 @@ const flat = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 /** Etwas Bekanntes mit fertigen Mengen: ein Favorit oder schon einmal gegessen. */
 export interface Ready { name: string; icon: Icon; items: Item[]; kcal: number; image?: string | null; favorite?: string }
 interface Known {
-  /** Adresse der Kamera für dieselbe Mahlzeit. */
-  scan: string
+  /** Tag und Mahlzeit, für die gerade eingetragen wird. */
+  place: Target
   open: (r: Ready) => void
   /** Trägt sofort ein, ein zweiter Tipp nimmt es zurück. */
   toggle: (r: Ready) => void
@@ -88,6 +92,7 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
   const saved = useData('products', loadProducts)
   const favorites = useData('favorites', loadFavorites)
   const recent = useData('recent', loadRecent)
+  const { dishes } = useDishes()
   const query = text.trim()
   const code = normalizeBarcode(query)
 
@@ -150,6 +155,9 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
       row={(f) => <Row key={f.code} name={f.name} kcal={f.kcal} icon={iconFor([{ source: 'bls', source_ref: f.code, unit: 'g' }])} onPick={() => onPick(itemFromFood(f))} />} />,
     <Results key={`m${state.done}`} title="Marken" note="je 100 g oder ml" list={products} row={productRow} />,
   ]
+  const cookable = known && query.length >= 2 ? dishes.filter((d) => match(d.name)) : []
+  const dishRow = (own: boolean) => <Results key={`r${own}${query}`} title={own ? 'Deine Rezepte' : 'Rezeptideen'} note="je Portion" list={cookable.filter((d) => d.own === own)}
+    row={(d) => <Row key={d.id} name={d.name} icon={d.icon} kcal={perPortion(d).kcal.value} onPick={() => go(dishLink(d, known!.place).slice(1))} />} />
   const create = () => setCreating({ barcode: code, name: code ? '' : query })
   // Ohne eigene Wahl steht die erste Liste vorn, in der etwas ist
   const tab: Tab = chosen ?? (eaten.length ? 'recent' : liked.length ? 'liked' : own.length ? 'own' : 'recent')
@@ -165,7 +173,8 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
       {code && <button type="button" className="button" disabled={extra.busy} onClick={byCode}><ScanBarcode size={21} />Barcode suchen</button>}
       {known && !query && <>
         <div className="tiles ways">
-          <a className="card" href={known.scan}><i><Camera size={22} strokeWidth={2.2} /></i>Foto oder Barcode</a>
+          <a className="card" href={`#/scan${targetQuery(known.place)}`} onClick={openIfBlocked}><i><Camera size={22} strokeWidth={2.2} /></i>Foto oder Barcode</a>
+          <a className="card" href={`#/rezepte${targetQuery(known.place)}`}><i><ChefHat size={22} strokeWidth={2.2} /></i>Rezepte</a>
           <button type="button" className="card" onClick={create}><i><PencilLine size={22} strokeWidth={2.2} /></i>Selbst eintragen</button>
         </div>
         <Segments label="Listen" value={tab} options={[['recent', 'Zuletzt'], ['liked', 'Favoriten'], ['own', 'Produkte']]} onChange={(t) => { setChosen(t); setEditing(false) }} />
@@ -174,6 +183,7 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
           : loaded && <div className="empty"><Picture name={EMPTY_TEXTS[tab][0]} size={96} /><p>{EMPTY_TEXTS[tab][1]}</p></div>}
       </>}
       {known && query && <>
+        {dishRow(true)}
         {liked.length > 0 && <Rows title="Favoriten">{liked.map(readyRow)}</Rows>}
         {eaten.some((r) => !liked.some((f) => f.name === r.name)) && <Rows title="Zuletzt gegessen">{eaten.filter((r) => !liked.some((f) => f.name === r.name)).slice(0, 4).map(readyRow)}</Rows>}
       </>}
@@ -182,7 +192,8 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
       {query.length >= 2 && !code && <>
         {found.brandsFirst ? lists.reverse() : lists}
         {state.busy && state.foods.length + products.length === 0 && <p className="empty" role="status">Suche läuft …</p>}
-        {!state.busy && !state.error && state.done === query && state.foods.length + products.length + own.length === 0 && <p className="empty">Nichts gefunden.</p>}
+        {!state.busy && !state.error && state.done === query && state.foods.length + products.length + own.length + cookable.length === 0 && <p className="empty">Nichts gefunden.</p>}
+        {!state.busy && dishRow(false)}
         {query.length >= 3 && !state.busy && brands?.query !== query && <button type="button" className="button quiet" disabled={extra.busy} onClick={byBrand}><ShoppingBasket size={20} />{extra.busy ? 'Suche läuft …' : products.length ? 'Weitere Marken suchen' : 'Marken suchen'}</button>}
       </>}
       {extra.error && <p className="error" role="alert">{extra.error}</p>}

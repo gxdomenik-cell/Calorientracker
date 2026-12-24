@@ -47,6 +47,24 @@ describe('Rechte', () => {
     expect((await as(db, ben, () => db.query(days))).rows).toHaveLength(0)
     for (const t of ['kz_daily', 'kz_diary_days']) await expect(as(db, null, () => db.query(`select * from public.${t}`))).rejects.toThrow()
   })
+  it('hält eigene Rezepte privat und lehnt unvollständige ab', async () => {
+    const save = (values: string) => `insert into public.kz_recipes (name, meals, portions, items) values (${values}) returning id`
+    const good = `'Kartoffelsuppe', '{mittag,abend}', 4, '[{"name":"Kartoffel","amount":800}]'`
+    await as(db, anna, () => db.query(save(good)))
+    const weigh = (grams: string) => as(db, anna, () => db.query(`update public.kz_recipes set weight = ${grams}`))
+    for (const ok of ['2100', 'null']) expect((await weigh(ok)).affectedRows).toBe(1)
+    for (const bad of ['0', '-5', '100001']) await expect(weigh(bad)).rejects.toThrow()
+    const all = 'select name, portions from public.kz_recipes'
+    expect((await as(db, anna, () => db.query(all))).rows).toEqual([{ name: 'Kartoffelsuppe', portions: 4 }])
+    for (const other of [ben, fremd]) expect((await as(db, other, () => db.query(all))).rows).toHaveLength(0)
+    expect((await as(db, ben, () => db.query('update public.kz_recipes set portions = 1'))).affectedRows).toBe(0)
+    expect((await as(db, ben, () => db.query('delete from public.kz_recipes'))).affectedRows).toBe(0)
+    await expect(as(db, fremd, () => db.query(save(good)))).rejects.toThrow()
+    await expect(as(db, null, () => db.query(all))).rejects.toThrow()
+    await expect(as(db, ben, () => db.query(`insert into public.kz_recipes (user_id, name, items) values ('${anna}', 'Fremd', '[1]')`))).rejects.toThrow()
+    for (const bad of [`' ', '{}', 1, '[1]'`, `'Leer', '{}', 1, '[]'`, `'Kein Feld', '{}', 1, '{}'`, `'Null', '{}', 0, '[1]'`, `'Brunch', '{brunch}', 1, '[1]'`])
+      await expect(as(db, anna, () => db.query(save(bad)))).rejects.toThrow()
+  })
   it('sperrt Fremde ohne Mitgliedschaft und Abgemeldete aus', async () => {
     expect((await as(db, fremd, () => db.query('select * from public.kz_foods'))).rows).toHaveLength(0)
     await expect(as(db, fremd, () => db.query(entry))).rejects.toThrow()

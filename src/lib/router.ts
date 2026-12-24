@@ -16,8 +16,29 @@ export function useRoute(): Route {
   return read(useSyncExternalStore(subscribe, () => window.location.hash))
 }
 
+// Wie viele Schritte es innerhalb der App zurückgeht. history.length zählt auch fremde Seiten mit, damit führte Zurück aus der App hinaus.
+let steps = 0
+let replacing = false
+export function trackSteps() {
+  const stepOf = () => (window.history.state as { step?: number } | null)?.step
+  const mark = () => window.history.replaceState({ step: steps }, '')
+  steps = stepOf() ?? 0
+  mark()
+  window.addEventListener('hashchange', () => {
+    const known = stepOf()
+    if (known === undefined) {
+      if (!replacing) steps++
+      mark()
+    } else steps = known
+    replacing = false
+  })
+}
+
 export function go(path: string, replace = false) {
-  if (replace) window.location.replace(`#${path}`)
+  if (replace) {
+    replacing = window.location.hash !== `#${path}`
+    window.location.replace(`#${path}`)
+  }
   else window.location.hash = path
   window.scrollTo(0, 0)
 }
@@ -34,7 +55,7 @@ export function keepKeyboard() {
 
 /** Zurück, oder zum Ziel, falls die App direkt hier geöffnet wurde. */
 export function back(fallback = '/heute') {
-  if (window.history.length > 1) window.history.back()
+  if (steps > 0) window.history.back()
   else go(fallback, true)
 }
 

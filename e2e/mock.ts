@@ -6,7 +6,7 @@ export { entry, session, USER } from '../demo/server.ts'
 // Nachgebauter Server im Arbeitsspeicher. Die Tests sprechen nie mit dem echten Projekt.
 const HOST = 'https://pihvkoicldgcddmopcwj.supabase.co'
 
-export const FOODS = [
+export const FOODS: Row[] = [
   { code: 'C133000', name: 'Hafer Flocken', ...nutrients(348, 13.22, 53.3, 6.65) },
   { code: 'C352111', name: 'Reis poliert, gekocht', ...nutrients(128, 2.7, 28, 0.2) },
   { code: 'T410111', name: 'Lachs, roh', ...nutrients(180, 20, 0, 11) },
@@ -18,11 +18,11 @@ export class Server extends Memory {
     kz_members: [{ user_id: USER }],
     kz_settings: [{ user_id: USER, display_name: 'Domenik', goal_kcal: 2500, goal_protein: 120, goal_carbs: 210, goal_fat: 65,
       goal_type: 'maintain', sex: 'male', birth_year: 1996, height_cm: 180, weight_kg: 78, target_kg: null, activity: 'light', pace: null }],
-    kz_foods: FOODS, kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [],
+    kz_foods: FOODS, kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [], kz_recipes: [],
   }
   functions: Record<string, (body: Row) => { status?: number; body: unknown }> = {}
   calls: { name: string; body: Row; headers: Record<string, string> }[] = []
-  match = (term: string) => FOODS.filter((f) => f.name.toLowerCase().replaceAll(' ', '').includes(term.replaceAll(' ', '')))
+  match = (term: string) => FOODS.filter((f) => String(f.name).toLowerCase().replaceAll(' ', '').includes(term.replaceAll(' ', '')))
 
   async handle(route: Route) {
     const request = route.request()
@@ -53,15 +53,15 @@ export class Server extends Memory {
   }
 }
 
-/** Zeichnet einen EAN-13-Strichcode. */
-export function barcodeSvg(code: string) {
+/** Zeichnet einen EAN-13-Strichcode auf eine weiße Fläche. */
+export function barcodeSvg(code: string, { width, height, x, y, bar, tall } = { width: 640, height: 480, x: 178, y: 130, bar: 3, tall: 190 }) {
   const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011']
   const parity = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][Number(code[0])]
   const flip = (s: string) => [...s].map((c) => (c === '1' ? '0' : '1')).join('')
   const left = [...code.slice(1, 7)].map((d, i) => (parity[i] === 'L' ? L[Number(d)] : [...flip(L[Number(d)])].reverse().join(''))).join('')
   const bits = `101${left}01010${[...code.slice(7)].map((d) => flip(L[Number(d)])).join('')}101`
-  const bars = [...bits].map((b, i) => (b === '1' ? `<rect x="${178 + i * 3}" y="130" width="3" height="190"/>` : '')).join('')
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#fff"/>${bars}</svg>`)
+  const bars = [...bits].map((b, i) => (b === '1' ? `<rect x="${x + i * bar}" y="${y}" width="${bar}" height="${tall}"/>` : '')).join('')
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/>${bars}</svg>`)
 }
 
 export const signedIn = (page: Page) => page.addInitScript((s) => {
