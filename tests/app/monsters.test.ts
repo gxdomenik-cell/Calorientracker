@@ -36,7 +36,9 @@ describe('Monster erkennen', () => {
 
 describe('Karten', () => {
   it('eine je Dose', () => {
-    expect([100, 355, 500, 700, 1000, 1500].map(cansOf)).toEqual([1, 1, 1, 1, 2, 3])
+    expect([100, 355, 500, 700, 1000, 1500].map((amount) => cansOf({ amount }))).toEqual([1, 1, 1, 1, 2, 3])
+    // 20 mal 500 ml, 20 kleine Dosen, 3 mal ein Liter
+    expect([[10000, 20], [5000, 20], [3000, 3]].map(([amount, pieces]) => cansOf({ amount, pieces }))).toEqual([20, 20, 6])
     const cards = collect([sip('Monster', { day: '2026-12-01' }), sip('Apfel'), sip('Monster Energy Ultra', { amount: 1000 }), sip('Monster Energy Original')])
     expect(cards.map((c) => [c.sort.id, c.count, c.first])).toEqual([['original', 2, '2026-12-01'], ['ultra', 2, '2026-12-24']])
   })

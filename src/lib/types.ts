@@ -24,7 +24,9 @@ export interface Entry {
   day: string
   meal: Meal
   name: string
+  /** Die ganze Menge, also alle Stück zusammen. */
   amount: number
+  pieces?: number
   unit: Unit
   kcal_100: number
   protein_100: number | null
@@ -66,7 +68,10 @@ export interface Item {
   key: string
   id?: string
   name: string
+  /** Menge für ein Stück. */
   amount: number
+  /** Wie oft, ohne Angabe einmal. */
+  pieces?: number
   unit: Unit
   per100: Per100
   source: Source

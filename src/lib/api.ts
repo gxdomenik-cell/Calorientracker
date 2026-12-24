@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_KEY, SUPABASE_URL } from '../config.ts'
 import { berlin, fromBerlin } from './dates.ts'
 import type { Sip } from './monsters.ts'
-import { pickPer100 } from './nutrition.ts'
+import { pickPer100, whole } from './nutrition.ts'
 import type { Entry, Favorite, FavoriteItem, Food, Icon, Item, Meal, OwnRecipe, Per100, Product, ProductInput, Settings, Source } from './types.ts'
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -235,7 +235,7 @@ export const loadRecent = async () =>
   (await run(supabase.from('kz_entries').select('*').lte('day', berlin().day).order('eaten_at', { ascending: false }).limit(60))) as Entry[]
 /** Vom ältesten zum neuesten. */
 export const loadSips = async () =>
-  (await run(supabase.from('kz_entries').select('id,name,group_name,amount,unit,day,kcal_100').or('name.ilike.%monster%,group_name.ilike.%monster%')
+  (await run(supabase.from('kz_entries').select('id,name,group_name,amount,pieces,unit,day,kcal_100').or('name.ilike.%monster%,group_name.ilike.%monster%')
     .order('eaten_at').order('created_at').order('id').limit(1000))) as Sip[]
 
 export interface MealDraft {
@@ -256,7 +256,7 @@ export async function saveMeal(user: string, draft: MealDraft, original: Entry[]
   const group_id = draft.groupId ?? crypto.randomUUID()
   const rows = draft.items.map((item) => ({
     id: item.id ?? crypto.randomUUID(),
-    user_id: user, day: berlin(eaten_at).day, meal: draft.meal, name: item.name, amount: item.amount, unit: item.unit,
+    user_id: user, day: berlin(eaten_at).day, meal: draft.meal, name: item.name, amount: whole(item), pieces: item.pieces ?? 1, unit: item.unit,
     ...Object.fromEntries(Object.entries(pickPer100(item.per100)).map(([k, v]) => [`${k}_100`, v])),
     source: item.source, source_ref: item.source_ref, eaten_at, group_id, group_name: draft.name.trim().slice(0, 120) || null, icon: draft.icon,
   }))

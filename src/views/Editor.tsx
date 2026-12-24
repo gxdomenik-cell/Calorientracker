@@ -8,7 +8,7 @@ import { Confirm, Field, Loading, Notice, PageHeader, Sheet } from '../component
 import { addFavorite, deleteGroup, loadFood, loadGroup, loadProducts, messageOf, saveMeal } from '../lib/api.ts'
 import { berlin, dayTitle } from '../lib/dates.ts'
 import { type Draft, getDraft, itemFromFood, setAgain, setDraft } from '../lib/draft.ts'
-import { defaultName, groupEntries, iconFor, per100Of, portion, total } from '../lib/nutrition.ts'
+import { defaultName, groupEntries, iconFor, per100Of, pieceOf, portion, total, whole } from '../lib/nutrition.ts'
 import { MEAL_PICTURES } from '../lib/pictures.ts'
 import { go, targetQuery } from '../lib/router.ts'
 import { type Entry, type Item, MEAL_NAMES, MEALS } from '../lib/types.ts'
@@ -41,16 +41,16 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     // Besteht die neue Mahlzeit nur aus diesem Produkt, zieht der Name mit
     if (items.length === 1 && !original) set({ name: defaultName([next]) })
   }
-  const amountOf = (key: string) => (amount: number) => setItems(items.map((i) => (i.key === key ? { ...i, amount } : i)))
-  const sum = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => total(items.map((i) => portion(i.per100[k], i.amount)))
+  const change = (key: string, patch: Partial<Item>) => setItems(items.map((i) => (i.key === key ? { ...i, ...patch } : i)))
+  const sum = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => total(items.map((i) => portion(i.per100[k], whole(i))))
   const top = useMemo(() => {
     if (!initial.photo || items.length < 2) return null
-    return items.reduce((a, b) => ((portion(b.per100.kcal, b.amount) ?? 0) > (portion(a.per100.kcal, a.amount) ?? 0) ? b : a)).key
+    return items.reduce((a, b) => ((portion(b.per100.kcal, whole(b)) ?? 0) > (portion(a.per100.kcal, whole(a)) ?? 0) ? b : a)).key
   }, [items, initial.photo])
 
   const problem = items.length === 0 ? 'Bitte füge etwas hinzu.'
     : items.some((i) => i.per100.kcal === null) ? 'Bei einem Lebensmittel fehlen die Werte.'
-    : items.some((i) => !(i.amount > 0)) ? 'Bitte trage überall eine Menge ein.'
+    : items.some((i) => !(whole(i) > 0)) ? 'Bitte trage überall eine Menge ein.'
     : !draft.day || !draft.time ? 'Bitte wähle Datum und Uhrzeit.' : null
   const home = () => go(draft.day === berlin().day ? '/heute' : `/heute?tag=${draft.day}`, true)
 
@@ -58,7 +58,7 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     await saveMeal(user, draft, original)
     setDraft(null)
     changed()
-    if (!drunk(items.map((i) => ({ ...i, group_name: draft.name })), original)) toast('Gespeichert')
+    if (!drunk(items.map((i) => ({ ...i, amount: whole(i), group_name: draft.name })), original)) toast('Gespeichert')
     home()
   })
   const remove = () => run(async () => {
@@ -69,8 +69,8 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     home()
   })
   const favorite = () => run(async () => {
-    await addFavorite((draft.name.trim() || defaultName(items)).slice(0, 120), items.map(({ name, amount, unit, per100, source, source_ref }) => (
-      { name, amount, unit, per100, source, source_ref, icon: draft.icon })))
+    await addFavorite((draft.name.trim() || defaultName(items)).slice(0, 120), items.map(({ name, amount, pieces, unit, per100, source, source_ref }) => (
+      { name, amount, pieces, unit, per100, source, source_ref, icon: draft.icon })))
     changed()
     toast('Als Favorit gemerkt')
   })
@@ -123,7 +123,7 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
         <section className="card items" aria-label="Zutaten">
         <ul>
           {items.map((item) => (
-            <ItemRow key={item.key} item={item} image={imageOf(item, products.data)} check={item.key === top} alone={items.length === 1} onChange={amountOf(item.key)} onSwitch={swap}
+            <ItemRow key={item.key} item={item} image={imageOf(item, products.data)} check={item.key === top} alone={items.length === 1} onChange={(amount) => change(item.key, { amount })} onPieces={(pieces) => change(item.key, { pieces })} onSwitch={swap}
               onOpen={() => setSheet({ kind: 'item', key: item.key })} onReplace={() => replace(item)} />
           ))}
         </ul>
@@ -140,12 +140,12 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
       {sheet?.kind === 'pick' && <Sheet title={sheet.replace ? 'Austauschen' : 'Zutat'} onClose={() => setSheet(null)}>
         <FoodPicker start={sheet.query} onPick={(picked) => {
           const old = items.find((i) => i.key === sheet.replace)
-          if (old) swap({ ...picked, key: old.key, id: old.id, amount: old.amount || picked.amount, range: old.range })
+          if (old) swap({ ...picked, key: old.key, id: old.id, amount: old.amount || picked.amount, pieces: old.pieces, range: old.range })
           else setItems([...items, picked])
           setSheet(null)
         }} />
       </Sheet>}
-      {open && <ItemSheet item={open} image={imageOf(open, products.data)} onClose={() => setSheet(null)} onChange={amountOf(open.key)} onSwitch={swap} onReplace={() => replace(open)}
+      {open && <ItemSheet item={open} image={imageOf(open, products.data)} onClose={() => setSheet(null)} onChange={(amount) => change(open.key, { amount })} onPieces={(pieces) => change(open.key, { pieces })} onSwitch={swap} onReplace={() => replace(open)}
         onRemove={() => { setItems(items.filter((i) => i.key !== open.key)); setSheet(null) }} />}
       {sheet?.kind === 'when' && <Sheet title="Wann?" onClose={() => setSheet(null)}>
         <div className="meal-choice" role="group" aria-label="Mahlzeit">
@@ -191,7 +191,7 @@ export function EditMeal({ id }: { id: string }) {
     const { day, time } = berlin(group.eatenAt)
     return <Editor original={entries} initial={{
       groupId: id, name: group.name, icon: group.icon, meal: group.meal, day, time,
-      items: entries.map((e) => ({ key: e.id, id: e.id, name: e.name, amount: e.amount, unit: e.unit, per100: per100Of(e), source: e.source, source_ref: e.source_ref })),
+      items: entries.map((e) => ({ key: e.id, id: e.id, name: e.name, ...pieceOf(e), unit: e.unit, per100: per100Of(e), source: e.source, source_ref: e.source_ref })),
     }} />
   }
   return (

@@ -6,6 +6,7 @@ import { PageHeader } from '../components/ui.tsx'
 import { deleteGroup, messageOf, saveMeal } from '../lib/api.ts'
 import { berlin, dayTitle, suggestMeal } from '../lib/dates.ts'
 import { newDraft, setDraft } from '../lib/draft.ts'
+import { whole } from '../lib/nutrition.ts'
 import { go, type Target, targetQuery } from '../lib/router.ts'
 import { MEAL_NAMES, MEALS } from '../lib/types.ts'
 
@@ -32,7 +33,7 @@ export function SearchFood({ target }: { target: Target }) {
         const groupId = crypto.randomUUID()
         await saveMeal(user, { ...newDraft(place, r.items, r.name, r.icon), groupId })
         setAdded((a) => ({ ...a, [key]: groupId }))
-        if (!drunk(r.items.map((i) => ({ ...i, group_name: r.name })))) toast(`Eingetragen: ${MEAL_NAMES[meal]}`)
+        if (!drunk(r.items.map((i) => ({ ...i, amount: whole(i), group_name: r.name })))) toast(`Eingetragen: ${MEAL_NAMES[meal]}`)
         navigator.vibrate?.(10)
       }
       changed()

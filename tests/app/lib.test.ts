@@ -6,7 +6,7 @@ import { addDays, addMonths, berlin, dayTitle, fromBerlin, monthDays, suggestMea
 import { grams, int, parseNumber, plain } from '../../src/lib/format.ts'
 import { average, sumByDay } from '../../src/lib/history.ts'
 import { ballOf, column, neck, newDrops, restY, step } from '../../src/lib/liquid.ts'
-import { defaultName, EMPTY, groupEntries, iconFor, looksWrong, portion, shares, total } from '../../src/lib/nutrition.ts'
+import { defaultName, EMPTY, groupEntries, iconFor, looksWrong, portion, shares, total, pieceOf, whole } from '../../src/lib/nutrition.ts'
 import type { Entry } from '../../src/lib/types.ts'
 import { streak } from '../../src/lib/streak.ts'
 import { niceMax } from '../../src/views/History.tsx'
@@ -240,5 +240,18 @@ describe('Ausschnitt der Kamera', () => {
     const near = cropOf(frame, { x: -97.5, y: -177, width: 585, height: 1266 }, area)
     expect(near.width).toBeCloseTo(cropOf(frame, screen, area).width / 1.5, -1)
     expect(cropOf(frame, screen, { x: -50, y: -50, width: 900, height: 2000 }, 0.1)).toEqual({ x: 0, y: 0, width: 1440, height: 1920 })
+  })
+})
+
+describe('Anzahl', () => {
+  it('rechnet Stück und ganze Menge ohne Rundungsreste hin und zurück', () => {
+    expect(whole({ amount: 500 })).toBe(500)
+    expect(whole({ amount: 500, pieces: 20 })).toBe(10000)
+    expect(whole({ amount: 0.1, pieces: 3 })).toBe(0.3)
+    expect(whole({ amount: 500, pieces: 0 })).toBe(0)
+    expect(pieceOf({ amount: 10000, pieces: 20 })).toEqual({ amount: 500, pieces: 20 })
+    expect(pieceOf({ amount: 0.3, pieces: 3 })).toEqual({ amount: 0.1, pieces: 3 })
+    // Einträge von früher kennen keine Anzahl
+    expect(pieceOf({ amount: 250 })).toEqual({ amount: 250, pieces: 1 })
   })
 })

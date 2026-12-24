@@ -3,7 +3,7 @@ import type { Entry } from './types.ts'
 
 /** can: Farbe der Dose, mark: Gesicht darauf, from und to: Hintergrund der Karte, pic: Bild neben der Dose. */
 export interface Sort { id: string; name: string; can: string; mark: string; from: string; to: string; pic: string }
-export type Sip = Pick<Entry, 'id' | 'name' | 'group_name' | 'amount' | 'unit' | 'day' | 'kcal_100'>
+export type Sip = Pick<Entry, 'id' | 'name' | 'group_name' | 'amount' | 'pieces' | 'unit' | 'day' | 'kcal_100'>
 export interface Card { sort: Sort; count: number; first: string; kcal: number }
 
 type Row = [rule: RegExp, id: string, name: string, can: string, mark: string, from: string, to: string, pic: string]
@@ -81,7 +81,7 @@ export function sortOf(e: Pick<Sip, 'name' | 'group_name' | 'unit'>): Sort | nul
 }
 
 /** Eine Dose hat 500 ml. Auch eine kleinere gibt eine Karte. */
-export const cansOf = (amount: number) => Math.min(99, Math.max(1, Math.round(amount / 500)))
+export const cansOf = ({ amount, pieces = 1 }: Pick<Entry, 'amount' | 'pieces'>) => pieces * Math.max(1, Math.round(amount / pieces / 500))
 
 /** Je mehr Dosen einer Sorte, desto edler ihre Karte. Es zählt alles seit der ersten Dose. */
 export const TIERS = [
@@ -97,12 +97,12 @@ export function collect(sips: Sip[]): Card[] {
     const sort = sortOf(sip)
     if (!sort) continue
     const card = cards.get(sort.id)
-    if (card) { card.count += cansOf(sip.amount); card.kcal = sip.kcal_100 } else cards.set(sort.id, { sort, count: cansOf(sip.amount), first: sip.day, kcal: sip.kcal_100 })
+    if (card) { card.count += cansOf(sip); card.kcal = sip.kcal_100 } else cards.set(sort.id, { sort, count: cansOf(sip), first: sip.day, kcal: sip.kcal_100 })
   }
   return [...cards.values()]
 }
 
-export type Drunk = Pick<Sip, 'name' | 'group_name' | 'unit' | 'amount'>
+export type Drunk = Pick<Sip, 'name' | 'group_name' | 'unit' | 'amount' | 'pieces'>
 /** before: Karten dieser Sorte vor dem Eintragen. */
 export interface Win { cards: { sort: Sort; gained: number; before: number }[]; first: boolean }
 /** Was beim Speichern dazukommt. old: die Zeilen derselben Mahlzeit vor dem Bearbeiten, had: alles bisher Gesammelte. */
@@ -111,7 +111,7 @@ export function winOf(fresh: Drunk[], old: Drunk[], had: Sip[]): Win | null {
     const sums = new Map<string, { sort: Sort; n: number }>()
     for (const d of list) {
       const sort = sortOf(d)
-      if (sort) sums.set(sort.id, { sort, n: (sums.get(sort.id)?.n ?? 0) + cansOf(d.amount) })
+      if (sort) sums.set(sort.id, { sort, n: (sums.get(sort.id)?.n ?? 0) + cansOf(d) })
     }
     return sums
   }

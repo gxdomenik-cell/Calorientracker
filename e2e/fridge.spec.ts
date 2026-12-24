@@ -163,3 +163,79 @@ test('Mit 5, 15, 30 und 50 Dosen einer Sorte wird die Karte Bronze, Silber, Gold
   await fridge(page).click()
   await expect(page.getByRole('button', { name: 'Ultra Gold, 1 Karte', exact: true })).toBeVisible()
 })
+
+test('20 mal 500 ml in einem Schritt: Kalorien, Karten und Tagebuch zählen alle Dosen', async ({ page, server }) => {
+  server.brands = () => [product('5060517888510', 'Monster Juiced - Mango Loco')]
+  await page.goto('#/suche')
+  await page.getByLabel('Lebensmittel suchen').fill('mango')
+  await page.locator('.food-row').getByText('Mango Loco').first().click()
+  const pieces = page.getByRole('textbox', { name: /^Anzahl/ })
+  await expect(page.getByRole('textbox', { name: /^Menge/ })).toHaveValue('500')
+  await expect(pieces).toHaveValue('1')
+  await page.getByRole('button', { name: /einmal mehr/ }).click()
+  await expect(pieces).toHaveValue('2')
+  await expect(page.locator('.sum')).toContainText('470')
+  // Gedrückt halten zählt weiter, bis der Finger weggeht
+  const plus = (await page.getByRole('button', { name: /einmal mehr/ }).boundingBox())!
+  await page.mouse.move(plus.x + 20, plus.y + 20)
+  await page.mouse.down()
+  await expect.poll(async () => Number(await pieces.inputValue())).toBeGreaterThan(6)
+  await page.mouse.up()
+  const now = await pieces.inputValue()
+  await page.waitForTimeout(350)
+  await expect(pieces).toHaveValue(now)
+  // Leer geht nicht, zu viel wird begrenzt
+  await pieces.fill('')
+  await expect(page.getByRole('button', { name: 'Ins Tagebuch' })).toBeDisabled()
+  await pieces.fill('500')
+  await expect(pieces).toHaveValue('99')
+  await pieces.fill('20')
+  await expect(page.locator('.item')).toContainText('4.700 kcal')
+  if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/anzahl.png` }) }
+  await page.getByRole('button', { name: 'Als Favorit merken' }).click()
+  await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
+  await expect(card(page).getByRole('heading', { name: 'Kühlschrank entdeckt' })).toBeVisible()
+  await expect(card(page).locator('.mcard-count')).toHaveText('×20')
+  await leave(page)
+  expect(server.tables.kz_entries[0]).toMatchObject({ amount: 10000, pieces: 20, kcal: 4700, unit: 'ml' })
+  await expect(page.locator('a.food-row')).toContainText(/20 × .*Mango Loco/)
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/anzahl-heute.png` })
+
+  // Wieder öffnen, um eins senken: keine neue Karte
+  await page.locator('a.food-row').click()
+  await expect(page.getByRole('textbox', { name: /^Menge/ })).toHaveValue('500')
+  await expect(pieces).toHaveValue('20')
+  await page.getByRole('button', { name: /einmal weniger/ }).click()
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByText('Gespeichert')).toBeVisible()
+  await expect(card(page)).toHaveCount(0)
+  expect(server.tables.kz_entries[0]).toMatchObject({ amount: 9500, pieces: 19 })
+
+  // In der Liste steht die Anzahl dabei, ein Tipp auf Plus trägt alle ein
+  await page.goto('#/suche')
+  await expect(page.locator('.food-row').first()).toContainText('19 × 500 ml')
+  await page.getByRole('button', { name: 'Favoriten' }).click()
+  await expect(page.locator('.food-row').first()).toContainText('20 × 500 ml')
+  await expect(page.locator('.food-row').first()).toContainText('4.700 kcal')
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/anzahl-suche.png` })
+  await page.locator('.quick').first().click()
+  await expect(card(page).locator('.mcard-count')).toHaveText('×39')
+  await leave(page)
+  expect(server.tables.kz_entries[1]).toMatchObject({ amount: 10000, pieces: 20 })
+})
+
+test('Auch bei mehreren Zutaten lässt sich die Anzahl einstellen', async ({ page, server }) => {
+  const at = { time: '00:01', group: '33333333-3333-4333-8333-333333333333', groupName: 'Brotzeit', icon: 'bread' as const }
+  const rows = [entry({ name: 'Ei', kcal: 150, ...at }), entry({ name: 'Brot', kcal: 200, ...at })]
+  server.tables.kz_entries = rows as never
+  await page.goto(`#/eintrag/${at.group}`)
+  await page.getByRole('button', { name: 'Ei, Einzelheiten' }).click()
+  await page.getByRole('textbox', { name: 'Anzahl Ei' }).fill('3')
+  await expect(page.locator('.sheet')).toContainText('450 kcal')
+  if (SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${SHOTS}/anzahl-zutat.png` }) }
+  await page.getByRole('button', { name: 'Schließen' }).click()
+  await expect(page.locator('.items')).toContainText('3 × Ei')
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/anzahl-mehrere.png` })
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.locator('a.food-row')).toContainText('Brotzeit650 kcal')
+})
