@@ -1,7 +1,8 @@
-import { Camera, Check, ChefHat, ChevronDown, ChevronRight, PencilLine, Plus, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { Camera, Check, ChefHat, ChevronDown, ChevronRight, Croissant, PencilLine, Plus, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
-import { AppError, deleteFavorite, deleteProduct, loadFavorites, loadProducts, loadRecent, messageOf, type OffProduct, searchBrands, searchCatalog, searchFoods } from '../lib/api.ts'
+import { AppError, deleteFavorite, deleteProduct, loadBakery, loadFavorites, loadProducts, loadRecent, messageOf, type OffProduct, searchBrands, searchCatalog, searchFoods } from '../lib/api.ts'
+import { allPieces, findPieces, itemFromPiece, pieceKcal } from '../lib/bakery.ts'
 import { normalizeBarcode } from '../lib/barcode.ts'
 import { groupImage } from '../lib/pictures.ts'
 import { itemFromFood, itemFromProduct, itemsFromEntries, itemsFromFavorite, productFromOff } from '../lib/draft.ts'
@@ -93,6 +94,8 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
   const favorites = useData('favorites', loadFavorites)
   const recent = useData('recent', loadRecent)
   const { dishes } = useDishes()
+  const baker = useData('bakery', loadBakery)
+  const pieces = useMemo(() => allPieces(baker.data ?? []), [baker.data])
   const query = text.trim()
   const code = normalizeBarcode(query)
 
@@ -148,7 +151,9 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
     onRemove={editing && r.favorite ? () => setRemoving({ name: r.name, remove: () => deleteFavorite(r.favorite!) }) : undefined} />
   const ownRow = (p: Product) => <Row key={p.id} name={p.name} sub={p.brand} kcal={p.kcal} image={p.image_url} icon={p.base_unit === 'ml' ? 'drink' : 'other'}
     onPick={() => onPick(itemFromProduct(p))} onRemove={editing ? () => setRemoving({ name: p.name, remove: () => deleteProduct(p.id) }) : undefined} />
-  const products = [...state.products, ...(brands?.query === query ? brands.list : [])].filter((p) => !own.some((o) => o.barcode === p.barcode))
+  const baked = findPieces(code ? '' : query, pieces)
+  const products = [...state.products, ...(brands?.query === query ? brands.list : [])]
+    .filter((p) => !own.some((o) => o.barcode === p.barcode) && !baked.list.some((b) => b.shop && b.ref === p.barcode))
   const found = arrange(query, state.foods, products)
   const productRow = (p: OffProduct) => <Row key={p.barcode} name={p.name} sub={p.brand} kcal={p.kcal} image={p.image} icon={p.base_unit === 'ml' ? 'drink' : 'other'}
     onPick={() => onPick(itemFromProduct(productFromOff(p), true))} />
@@ -157,6 +162,8 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
       row={(f) => <Row key={f.code} name={f.name} kcal={f.kcal} icon={iconFor([{ source: 'bls', source_ref: f.code, unit: 'g' }])} onPick={() => onPick(itemFromFood(f))} />} />,
     <Results key={`m${state.done}`} title="Marken" note="je 100 g oder ml" list={products} row={productRow} />,
   ]
+  const bakes = <Results key={`b${query}`} title="Vom Bäcker" note="je Stück" list={baked.list}
+    row={(p) => <Row key={p.id} name={p.name} sub={`${p.shop ? `${p.shop} · ` : ''}${dec(p.grams)} g`} kcal={pieceKcal(p)} onPick={() => onPick(itemFromPiece(p))} />} />
   const cookable = known && query.length >= 2 ? dishes.filter((d) => match(d.name)) : []
   const dishRow = (own: boolean) => <Results key={`r${own}${query}`} title={own ? 'Deine Rezepte' : 'Rezeptideen'} note="je Portion" list={cookable.filter((d) => d.own === own)}
     row={(d) => <Row key={d.id} name={d.name} icon={d.icon} kcal={perPortion(d).kcal.value} onPick={() => go(dishLink(d, known!.place).slice(1))} />} />
@@ -176,6 +183,7 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
       {known && !query && <>
         <div className="tiles ways">
           <a className="card" href={`#/scan${targetQuery(known.place)}`} onClick={openIfBlocked}><i><Camera size={22} strokeWidth={2.2} /></i>Foto oder Barcode</a>
+          <a className="card" href={`#/baecker${targetQuery(known.place)}`}><i><Croissant size={22} strokeWidth={2.2} /></i>Bäcker</a>
           <a className="card" href={`#/rezepte${targetQuery(known.place)}`}><i><ChefHat size={22} strokeWidth={2.2} /></i>Rezepte</a>
           <button type="button" className="card" onClick={create}><i><PencilLine size={22} strokeWidth={2.2} /></i>Selbst eintragen</button>
         </div>
@@ -192,9 +200,11 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
       {(!known || query) && own.length > 0 && <Rows title="Deine Produkte">{own.map(ownRow)}</Rows>}
       {state.error && <Notice onRetry={() => setAttempt((n) => n + 1)}>{state.error}</Notice>}
       {query.length >= 2 && !code && <>
+        {baked.sure && bakes}
         {found.brandsFirst ? lists.reverse() : lists}
-        {state.busy && state.foods.length + products.length === 0 && <p className="empty" role="status">Suche läuft …</p>}
-        {!state.busy && !state.error && state.done === query && state.foods.length + products.length + own.length + cookable.length === 0 && <p className="empty">Nichts gefunden.</p>}
+        {!baked.sure && !state.busy && bakes}
+        {state.busy && state.foods.length + products.length + (baked.sure ? baked.list.length : 0) === 0 && <p className="empty" role="status">Suche läuft …</p>}
+        {!state.busy && !state.error && state.done === query && state.foods.length + products.length + own.length + cookable.length + baked.list.length === 0 && <p className="empty">Nichts gefunden.</p>}
         {!state.busy && dishRow(false)}
         {query.length >= 3 && !state.busy && brands?.query !== query && <button type="button" className="button quiet" disabled={extra.busy} onClick={byBrand}><ShoppingBasket size={20} />{extra.busy ? 'Suche läuft …' : products.length ? 'Weitere Marken suchen' : 'Marken suchen'}</button>}
       </>}
