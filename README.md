@@ -50,6 +50,14 @@ Was dabei herauskommt:
 
 Beim Tippen sucht die App in zwei Listen gleichzeitig: 7.140 Lebensmittel ohne Marke aus dem Bundeslebensmittelschlüssel und 40.000 Markenprodukte, die in Deutschland verkauft werden. Tippfehler wie „Milca“ gleicht sie aus. „Weitere Marken suchen“ fragt zusätzlich direkt bei Open Food Facts nach.
 
+## So arbeitet der Bäcker
+
+- `src/data/bakery.ts` nennt, was beim Bäcker in der Theke liegt, mit Alltagsnamen (Semmel, Schrippe, Weckle …). Die Nährwerte kommen aus der Lebensmittelliste (BLS). Das Gewicht je Stück ist ein Richtwert aus üblichen Packungsangaben und lässt sich beim Eintragen ändern.
+- `src/data/shops.ts` enthält Backwaren aus Supermärkten. `scripts/shops.mjs` erzeugt die Datei aus einer von Hand gewählten Liste von Strichcodes, die Nährwerte stammen aus Open Food Facts. „Backecke“ heißt frisch aus dem Markt, „Aus der Packung“ meist zum Aufbacken.
+- Kaufland, Lidl und Aldi nennen im Internet keine Nährwerte zu loser Ware. Ihre Backecken (`FRESH` in `src/data/bakery.ts`) zeigen deshalb, was es dort laut Markt gibt, gerechnet mit den üblichen Werten der Sorte. In der App steht dort „Übliche Werte“.
+- Bei fünf Sorten (`TYPICAL`, etwa Franzbrötchen) weicht der Bundeslebensmittelschlüssel stark von allem ab, was es zu kaufen gibt. Dort gilt ein echtes Produkt nahe am Mittelwert.
+- Die Bilder der Backwaren zeichnet `scripts/rolls.mjs`.
+
 ## So arbeiten die Rezepte
 
 - 48 Rezepte liegen in `src/data/recipes.ts`. Darin stehen nur Zutaten und Mengen, die Nährwerte kommen aus der Lebensmittelliste (BLS). Fehlt eine Zutat dort, fällt das Rezept weg, statt falsch zu rechnen.
@@ -91,5 +99,5 @@ npm run e2e        # Abläufe im Browser mit nachgebautem Server (vorher bauen)
 ## Datenquellen
 
 - Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Lizenz: CC BY 4.0. Daten gekürzt und umformatiert.
-- Produktdaten, auch `data/products.tsv` (gekürzt und umformatiert, ebenfalls ODbL): Open Food Facts, Open Database License (ODbL). Produktfotos: Open Food Facts, CC BY-SA 3.0.
+- Produktdaten, auch `data/products.tsv` und `src/data/shops.ts` (gekürzt und umformatiert, ebenfalls ODbL): Open Food Facts, Open Database License (ODbL). Produktfotos: Open Food Facts, CC BY-SA 3.0.
 - Bilder der Lebensmittel: Fluent Emoji von Microsoft, MIT-Lizenz, siehe `src/assets/food/LICENSE.txt`.

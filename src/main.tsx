@@ -13,6 +13,7 @@ import { sortOf, type Win, winOf } from './lib/monsters.ts'
 import { openIfBlocked } from './lib/phone.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
+import { Bakery } from './views/Bakery.tsx'
 import { Describe } from './views/Describe.tsx'
 import { EditMeal, NewMeal } from './views/Editor.tsx'
 import { Fridge } from './views/Fridge.tsx'
@@ -31,7 +32,7 @@ import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
 const TABS = ['/heute', '/verlauf', '/profil', '/kuehlschrank']
-const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte']
+const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker']
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
   const [state, setState] = useState<'ok' | 'loading' | string>('ok')
@@ -118,6 +119,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       case '/text': return <Describe target={target} />
       case '/suche': return <SearchFood target={target} />
       case '/mahlzeit': return <NewMeal />
+      case '/baecker': return <Bakery target={target} />
       case '/rezepte': return <Recipes target={target} />
       default: return <Today key={day} day={target.day ?? day} />
     }

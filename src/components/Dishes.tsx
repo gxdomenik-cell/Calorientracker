@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { useApp, useData } from '../app.tsx'
 import { loadEntries, loadIngredients, loadRecipes } from '../lib/api.ts'
 import { addDays, berlin } from '../lib/dates.ts'
-import { budgetFor, builtIn, type Dish, INGREDIENT_CODES, nextMeal, ownDish, perPortion, portionText, suggest } from '../lib/dishes.ts'
+import { budgetFor, builtIn, type Dish, nextMeal, ownDish, perPortion, portionText, suggest } from '../lib/dishes.ts'
 import { int, NA } from '../lib/format.ts'
 import { stillLife } from '../lib/pictures.ts'
 import { targetQuery, type Target } from '../lib/router.ts'
@@ -12,7 +12,7 @@ import { Picture } from './Picture.tsx'
 
 /** Alle Rezepte, die eigenen zuerst. */
 export function useDishes() {
-  const foods = useData('ingredients', () => loadIngredients(INGREDIENT_CODES))
+  const foods = useData('ingredients', loadIngredients)
   const own = useData('recipes', loadRecipes)
   const dishes = useMemo(() => [...(own.data ?? []).map(ownDish), ...builtIn(foods.data ?? [])], [own.data, foods.data])
   return { dishes, ready: foods.data !== undefined && own.data !== undefined, error: foods.error ?? own.error, retry: () => { foods.retry(); own.retry() } }

@@ -6,19 +6,30 @@ const urls = Object.fromEntries(Object.entries(files).map(([path, url]) => [path
 export const picture = (name: string): string => urls[name] ?? urls.plate
 
 /** Welches Bild zu welchem Wort passt. Die erste passende Zeile gewinnt, Gerichte stehen vor Zutaten. */
+const ROLL = '(?:brötchen|broetchen|semmel(?!kn|br|m)|weck(?:en|le)?\\b|krusti)'
+/** „Mohnbrötchen“ und „Brötchen mit Mohn“ */
+const roll = (what: string) => new RegExp(`(?:${what})[^ ]*[- ]?${ROLL}|${ROLL}.* (?:${what})`)
 const WORDS: [RegExp, string][] = [
+  [/(leberkäs|fleischkäs|fisch|matjes|schinken|salami|mozzarella|frikadelle|\bei(?!w))[^ ]*[- ]?(brötchen|semmel|weck|baguette)|(brötchen|semmel)[^ ]* mit (fleisch|leber|tomate|parma|salami|ei\b|kochsch|kabeljau)/, 'belegt'],
+  [/pizza ?-?(stange|schnecke|zunge|donut)/, 'pizzastange'], [/käse-speck-stange/, 'kaesebroetchen'], [/laugen-?ecke?\b/, 'laugenecke'], [/(?<!salz|mini )breze[ln]?/, 'pretzel'], [/laugen[^ ]*(stange|zopf|zöpf)|käse-?stange/, 'laugenstange'], [/laugen[^ ]*[- ]?(brötchen|semmel|weck|brioche)/, 'laugenbroetchen'],
+  [/croissant|(nuss|nougat|nougat-|schoko|mandel|plunder|schinken)hörnchen/, 'croissant'], [/franzbrötchen/, 'franzbroetchen'], [/pudding-?(schnecke|brezel|plunder)|plunder|quark-?tasche/, 'puddingschnecke'], [/apfel-?tasche/, 'apfeltasche'], [/börek|(käse|spinat|blätterteig)-?tasche/, 'blaetterteig'],
+  [/mohn-?schnecke/, 'mohnschnecke'], [/nu(ss|ß)-?schnecke/, 'nussschnecke'], [/(?<!wurst|grill)schnecken?\b/, 'schnecke'], [/nuss-?ecke/, 'nussecke'], [/schweine?s?-?ohr/, 'schweineohr'], [/quarkbällchen/, 'quarkbaellchen'], [/amerikaner|streuselchen/, 'amerikaner'],
+  [/donut|doughnut/, 'donut'], [/muffin/, 'muffin'], [/\bberliner\b(?! (wei|land|pils|kindl|luft|curry))|krapfen|kreppel/, 'berliner'],
+  [/milch-?(brötchen|semmel)|brioche/, 'milchbroetchen'], [roll('rosinen'), 'rosinenbroetchen'], [roll('schoko'), 'schokobroetchen'], [roll('kürbis'), 'kuerbiskern'], [roll('sonnenblumen'), 'sonnenblume'], [roll('mohn'), 'mohnbroetchen'], [roll('sesam'), 'sesambroetchen'],
+  [roll('zwiebel'), 'zwiebelbroetchen'], [roll('käse'), 'kaesebroetchen'], [roll('mehrkorn|körner|saaten|weltmeister|fitness|vital|brunch|protein|eiweiß|kernig|chia|ölsamen'), 'koerner'], [/kernige.*(brötchen|semmel)|mehrkorn-landbrötchen/, 'koerner'],
+  [/röggelchen/, 'roggen'], [roll('roggen|dunkles'), 'roggen'], [/dunkles kart/, 'roggen'], [roll('vollkorn'), 'vollkorn'], [roll('dinkel|misch|land|bauern|krusten|steinofen'), 'dinkel'], [roll('kaiser|rosen'), 'kaiser'],
   [/(skyr|joghurt|quark|smoothie|müsli|porridge)[- ]?bowl/, 'bowl'], [/bowl|bento/, 'bento'], [/döner|doner|kebab|falafel|pita/, 'doner'], [/burrito|wrap|dürüm/, 'burrito'], [/taco|tortilla/, 'taco'], [/burger/, 'burger'],
   [/hot ?dog|bratwurst|wiener|würstchen|currywurst/, 'hotdog'], [/pizza|flammkuchen/, 'pizza'], [/pommes|kroketten/, 'fries'], [/sushi|maki|nigiri/, 'sushi'],
   [/ramen|nudelsuppe|pho\b/, 'ramen'], [/maultasche|gyoza|teigtasche|tortellini|ravioli/, 'dumpling'], [/sandwich|toast|belegt/, 'sandwich'],
   [/curry/, 'curry'], [/suppe|eintopf|gulasch|chili|brühe/, 'pot'], [/salat/, 'salad'], [/haferriegel|müsliriegel|müsli-riegel/, 'cookie'], [/porridge|oats|müsli|haferflocken|hafer ?flocken|cornflakes|granola/, 'bowl'],
   [/pfannkuchen|pancake|eierkuchen|crêpe/, 'pancakes'], [/waffel/, 'waffle'], [/spiegelei|rührei|omelett/, 'friedegg'],
   [/spaghetti|nudel|pasta|penne|teigwaren|lasagne|bolognese|spätzle|gnocchi/, 'spaghetti'], [/risotto|\breis\b|reis /, 'rice'], [/paella|pfanne|auflauf|shakshuka/, 'pan'], [/(pell|brat|back|ofen|salz)kartoffel/, 'potato'],
-  [/schoko|choco|kakao|nutella|riegel|milka|toffifee|lindt|ritter sport|snickers|\bmars\b|twix|bounty|kitkat|merci|kinder (bueno|country|joy)|raffaello|rocher/, 'chocolate'], [/eiscreme|speiseeis|\beis\b|gelato/, 'icecream'], [/donut|krapfen|berliner/, 'donut'], [/keks|cookie|plätzchen|waffeln/, 'cookie'],
-  [/kuchen|torte|muffin|gebäck/, 'cake'], [/bonbon|gummi|süßigkeit|haribo/, 'candy'], [/chips|popcorn|flips/, 'popcorn'], [/honig|marmelade|konfitüre|sirup/, 'honey'],
+  [/schoko|choco|kakao|nutella|riegel|milka|toffifee|lindt|ritter sport|snickers|\bmars\b|twix|bounty|kitkat|merci|kinder (bueno|country|joy)|raffaello|rocher/, 'chocolate'], [/eiscreme|speiseeis|\beis\b|gelato/, 'icecream'], [/keks|cookie|plätzchen|waffeln/, 'cookie'],
+  [/kuchen|torte|gebäck/, 'cake'], [/bonbon|gummi|süßigkeit|haribo/, 'candy'], [/chips|popcorn|flips/, 'popcorn'], [/honig|marmelade|konfitüre|sirup/, 'honey'],
   [/bubble/, 'juice'], [/kaffee|espresso|cappuccino|latte/, 'coffee'], [/\btee\b/, 'tea'], [/bier\b|radler/, 'beer'], [/(?<!sch)wein\b|sekt|aperol/, 'wine'], [/(?<!eigenen )saft|schorle|smoothie|shake|lassi/, 'juice'],
   [/wasser(?!melone)/, 'water'], [/(?<!cho|ru)cola|limo|fanta|sprite|energy|monster|red bull|drink(?!.*hafer)|eistee/, 'soda'],
   [/kokosmilch|kokosnuss/, 'coconut'], [/milch|haferdrink|joghurt|quark|skyr|kefir|sahne|pudding/, 'milk'], [/käse|halloumi|mozzarella|gouda|feta|parmesan|camembert/, 'cheese'], [/butter|margarine/, 'butter'], [/\böl\b|öl\//, 'olive'],
-  [/croissant|hörnchen/, 'croissant'], [/brezel|laugen/, 'pretzel'], [/bagel/, 'bagel'], [/baguette|brötchen|semmel|ciabatta/, 'baguette'], [/brot/, 'bread'],
+  [/croissant|hörnchen/, 'croissant'], [/brezel|laugen/, 'pretzel'], [/bagel/, 'bagel'], [/baguette|ciabatta/, 'baguette'], [new RegExp(`${ROLL}|schrippe`), 'broetchen'], [/brot/, 'bread'],
   [/hähnchen|huhn|pute|geflügel|chicken/, 'chicken'], [/speck|schinken|bacon|wurst|salami|aufschnitt/, 'bacon'], [/rind|steak|schwein|hack|fleisch|schnitzel|lamm|frikadelle/, 'steak'],
   [/garnele|shrimp|krabbe/, 'shrimp'], [/lachs|fisch|thunfisch|forelle|kabeljau|hering/, 'fish'], [/\bei\b|\beier\b|hühnerei/, 'egg'],
   [/mandel|nuss|nüsse|cashew|pistazie|kerne\b|sesam|leinsamen|chia/, 'peanuts'], [/dattel|marone/, 'chestnut'], [/bohne|linse|kichererbse|hummus|tofu/, 'beans'], [/avocado|guacamole/, 'avocado'],
