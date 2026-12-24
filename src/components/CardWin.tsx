@@ -1,6 +1,6 @@
 import { Refrigerator } from 'lucide-react'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
-import type { Win } from '../lib/monsters.ts'
+import { tierIndex, tierOf, type Win } from '../lib/monsters.ts'
 import { CardBack, CardFace, Tilt } from './MonsterCard.tsx'
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -19,6 +19,8 @@ export function CardWin({ win, onLeave, onClose }: { win: Win; onLeave: () => vo
   const [leaving, setLeaving] = useState(false)
   const { sort, gained, before } = win.cards[index]
   const last = index === win.cards.length - 1
+  const tier = tierOf(before + gained)
+  const rise = tierIndex(before + gained) > tierIndex(before)
 
   useLayoutEffect(() => {
     const el = dialog.current
@@ -26,7 +28,7 @@ export function CardWin({ win, onLeave, onClose }: { win: Win; onLeave: () => vo
     return () => el?.close()
   }, [])
   useEffect(() => {
-    const timer = setTimeout(() => { setTurned(false); navigator.vibrate?.([12, 60, 24]) }, calm() ? 0 : 650)
+    const timer = setTimeout(() => { setTurned(false); navigator.vibrate?.(rise ? [14, 50, 24, 50, 60] : [12, 60, 24]) }, calm() ? 0 : 650)
     return () => clearTimeout(timer)
   }, [index])
 
@@ -49,9 +51,9 @@ export function CardWin({ win, onLeave, onClose }: { win: Win; onLeave: () => vo
   }
 
   return (
-    <dialog ref={dialog} className={`card-win${leaving ? ' leaving' : ''}`} aria-labelledby="card-win" onCancel={(e) => { e.preventDefault(); next() }}>
+    <dialog ref={dialog} className={`card-win ${tier.id}${leaving ? ' leaving' : ''}`} aria-labelledby="card-win" onCancel={(e) => { e.preventDefault(); next() }}>
       <div className="card-win-body" style={{ '--to': sort.to, '--from': sort.from } as React.CSSProperties}>
-        <h2 id="card-win">{win.first ? 'Kühlschrank entdeckt' : before === 0 ? 'Neue Sorte' : 'Noch eine Karte'}</h2>
+        <h2 id="card-win">{win.first ? 'Kühlschrank entdeckt' : rise ? `${tier.name}-Karte` : before === 0 ? 'Neue Sorte' : 'Noch eine Karte'}</h2>
         <div key={index} ref={flight} className="card-win-flight">
           <i className="rays" aria-hidden="true" />
           <Tilt turned={turned}><CardFace sort={sort} count={before + gained} /><CardBack /></Tilt>

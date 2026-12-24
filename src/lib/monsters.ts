@@ -83,6 +83,13 @@ export function sortOf(e: Pick<Sip, 'name' | 'group_name' | 'unit'>): Sort | nul
 /** Eine Dose hat 500 ml. Auch eine kleinere gibt eine Karte. */
 export const cansOf = (amount: number) => Math.min(99, Math.max(1, Math.round(amount / 500)))
 
+/** Je mehr Dosen einer Sorte, desto edler ihre Karte. Es zählt alles seit der ersten Dose. */
+export const TIERS = [
+  { id: 'normal', name: 'Normal', from: 1 }, { id: 'bronze', name: 'Bronze', from: 5 }, { id: 'silver', name: 'Silber', from: 15 }, { id: 'gold', name: 'Gold', from: 30 }, { id: 'rainbow', name: 'Rainbow', from: 50 },
+] as const
+export const tierIndex = (count: number) => Math.max(0, TIERS.findLastIndex((t) => count >= t.from))
+export const tierOf = (count: number) => TIERS[tierIndex(count)]
+
 /** Alle Karten in der Reihenfolge, in der sie dazukamen. sips: vom ältesten zum neuesten. */
 export function collect(sips: Sip[]): Card[] {
   const cards = new Map<string, Card>()

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { cansOf, collect, type Sip, sortOf, winOf } from '../../src/lib/monsters.ts'
+import { cansOf, collect, type Sip, sortOf, tierOf, winOf } from '../../src/lib/monsters.ts'
 
 const sip = (name: string, more: Partial<Sip> = {}): Sip => ({ id: name, name, group_name: null, amount: 500, unit: 'ml', day: '2026-12-24', kcal_100: 47, ...more })
 const id = (name: string, more: Partial<Sip> = {}) => sortOf(sip(name, more))?.id ?? null
@@ -39,6 +39,9 @@ describe('Karten', () => {
     expect([100, 355, 500, 700, 1000, 1500].map(cansOf)).toEqual([1, 1, 1, 1, 2, 3])
     const cards = collect([sip('Monster', { day: '2026-12-01' }), sip('Apfel'), sip('Monster Energy Ultra', { amount: 1000 }), sip('Monster Energy Original')])
     expect(cards.map((c) => [c.sort.id, c.count, c.first])).toEqual([['original', 2, '2026-12-01'], ['ultra', 2, '2026-12-24']])
+  })
+  it('werden mit der Zahl der Dosen edler', () => {
+    expect([1, 4, 5, 14, 15, 29, 30, 49, 50, 400].map((n) => tierOf(n).name)).toEqual(['Normal', 'Normal', 'Bronze', 'Bronze', 'Silber', 'Silber', 'Gold', 'Gold', 'Rainbow', 'Rainbow'])
   })
   it('beim Speichern zählt nur, was dazukommt', () => {
     expect(winOf([sip('Apfel')], [], [])).toBeNull()

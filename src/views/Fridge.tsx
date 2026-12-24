@@ -5,7 +5,7 @@ import { CardBack, CardFace, Tilt } from '../components/MonsterCard.tsx'
 import { Picture } from '../components/Picture.tsx'
 import { Loading, Panda } from '../components/ui.tsx'
 import { loadSips } from '../lib/api.ts'
-import { type Card, collect } from '../lib/monsters.ts'
+import { type Card, collect, tierIndex, tierOf } from '../lib/monsters.ts'
 import { go } from '../lib/router.ts'
 
 const PER_SHELF = 3
@@ -49,7 +49,7 @@ export function Fridge() {
         {shelves.map((row, i) => (
           <ul key={i} className="shelf">
             {row.map((card) => (
-              <li key={card.sort.id}><button type="button" className={card.count > 1 ? 'many' : undefined} aria-label={`${card.sort.name}, ${card.count} ${card.count === 1 ? 'Karte' : 'Karten'}`} onClick={() => setOpen(card.sort.id)}><CardFace sort={card.sort} count={card.count} /></button></li>
+              <li key={card.sort.id}><button type="button" className={card.count > 1 ? 'many' : undefined} aria-label={`${card.sort.name}, ${card.count} ${card.count === 1 ? 'Karte' : 'Karten'}${tierIndex(card.count) ? `, ${tierOf(card.count).name}` : ''}`} onClick={() => setOpen(card.sort.id)}><CardFace sort={card.sort} count={card.count} /></button></li>
             ))}
             {row.length === 0 && i === shelves.length - 1 && <li className="guest" aria-hidden="true"><Panda /></li>}
           </ul>

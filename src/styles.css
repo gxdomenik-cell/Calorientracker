@@ -644,15 +644,41 @@ input::placeholder, textarea::placeholder { color: #66705A; opacity: 1; }
 .mcard-name { position: relative; display: grid; place-items: center; min-height: 29cqw; padding: 0 3cqw 1cqw; background: var(--ink); color: #fff; font-size: 12.4cqw; font-weight: 750; line-height: 1; text-align: center; text-wrap: balance; }
 .mcard-count { position: absolute; top: 3cqw; right: 3cqw; min-width: 23cqw; padding: 2.5cqw 4cqw; border-radius: 12cqw; background: #fff; color: var(--ink); font-size: 12.5cqw; font-weight: 750; line-height: 1.1; text-align: center; box-shadow: 0 1px 3px rgb(12 17 8 / .3); }
 .mcard::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(115deg, transparent 32%, rgb(255 255 255 / .38) 46%, transparent 56%); pointer-events: none; }
-.mcard.back .mcard-in { align-items: center; justify-content: center; gap: 9cqw; padding: 6cqw; background: radial-gradient(circle at 50% 40%, #35452A, var(--ink) 80%); color: #fff; }
+.mcard.back .mcard-in { align-items: center; justify-content: center; gap: 7cqw; padding: 6cqw; background: radial-gradient(circle at 50% 40%, #35452A, var(--ink) 80%); color: #fff; }
 .mcard.back:not([style]) { --from: #C5DD95; --to: #5E9430; }
 .mcard.back .panda { width: 62%; height: auto; }
 .mcard-title { font-size: 13cqw; font-weight: 750; line-height: 1.05; text-align: center; text-wrap: balance; }
-.mcard-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8cqw 4cqw; width: 100%; }
+.mcard-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6cqw 4cqw; width: 100%; }
 .mcard-facts span { display: flex; flex-direction: column; align-items: center; font-size: 6.6cqw; line-height: 1.2; text-align: center; }
 .mcard-facts b { font-size: 14cqw; line-height: 1.05; }
 .mcard-facts .wide { grid-column: 1 / -1; }
 .mcard-facts .wide b { font-size: 8.4cqw; white-space: nowrap; }
+
+/* Stufen: Bronze, Silber, Gold, Rainbow. --metal ist der Rahmen, --plate das Namensschild */
+.mcard.bronze { --metal: linear-gradient(135deg, #7A421B, #E9AA70 22%, #8E4E22 42%, #F6CFA2 58%, #A25F2E 78%, #6B3714); --plate: linear-gradient(100deg, #D9925A, #F2C296 45%, #CD8349); }
+.mcard.silver { --metal: linear-gradient(135deg, #76828A, #F4F8FA 22%, #8E9AA3 42%, #FFF 58%, #A3AEB6 78%, #67737B); --plate: linear-gradient(100deg, #B9C4CC, #F5F8FA 45%, #AEBAC3); }
+.mcard.gold { --metal: linear-gradient(135deg, #9A6A08, #FFE68E 22%, #B98310 42%, #FFF8D2 58%, #D9A21F 78%, #8A5C04); --plate: linear-gradient(100deg, #E9B93A, #FFF0AE 45%, #DDA526); }
+.mcard.rainbow { --metal: conic-gradient(from 210deg, #FF5D73, #FFB45C, #FFEE6B, #62E39A, #4FC3FF, #9A7BFF, #FF6CCB, #FF5D73); --plate: linear-gradient(100deg, #FFB9C2, #FFE1A6 25%, #CDF5B4 48%, #ACE4FF 72%, #DCC6FF); }
+.mcard:is(.bronze, .silver, .gold, .rainbow) { background: var(--metal); }
+.mcard:is(.bronze, .silver, .gold, .rainbow) .mcard-in { inset: 5.5cqw; }
+.mcard:is(.bronze, .silver, .gold, .rainbow) .mcard-name { background: var(--plate); color: var(--ink); }
+.mcard.gold:not(.back) .mcard-in { background: repeating-conic-gradient(from 4deg at 46% 42%, rgb(255 255 255 / .34) 0 8deg, transparent 8deg 20deg), radial-gradient(circle at 46% 42%, #FFFBE3, #FFD95E 48%, #C58A10); }
+.mcard.rainbow:not(.back) .mcard-in { background: radial-gradient(circle at 46% 42%, rgb(255 255 255 / .85), transparent 58%), linear-gradient(125deg, #FF8FA0, #FFD08A 22%, #FFF59A 38%, #94EDB6 54%, #86D5FF 70%, #B9A2FF 86%, #FF9BDA); }
+.mcard-shine { position: absolute; inset: 0; overflow: hidden; pointer-events: none; display: none; }
+.mcard:is(.silver, .gold, .rainbow) .mcard-shine { display: block; }
+.mcard-shine::before { content: ''; position: absolute; top: -20%; bottom: -20%; left: -70%; width: 55%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .75), transparent); transform: rotate(18deg); animation: shine 4.5s ease-in-out infinite; }
+.mcard.rainbow .mcard-shine::before { left: -110%; width: 95%; background: linear-gradient(90deg, transparent, rgb(255 150 190 / .32), rgb(255 246 170 / .4), rgb(160 255 210 / .36), rgb(160 215 255 / .32), transparent); animation-duration: 3.4s; }
+@keyframes shine { 0%, 25% { transform: translateX(0) rotate(18deg); } 85%, to { transform: translateX(480%) rotate(18deg); } }
+.mcard.rainbow .mcard-shine::before { animation-name: shine-wide; }
+@keyframes shine-wide { 0%, 15% { transform: translateX(0) rotate(18deg); } 90%, to { transform: translateX(260%) rotate(18deg); } }
+.mcard-title em { display: block; width: fit-content; margin: 3cqw auto 0; padding: 1.6cqw 5cqw; border-radius: 8cqw; background: var(--plate); color: var(--ink); font-size: 7cqw; font-style: normal; }
+.mcard-facts .level > i { width: 100%; height: 3.6cqw; margin-bottom: 2cqw; border-radius: 2cqw; background: rgb(255 255 255 / .2); overflow: hidden; }
+.mcard-facts .level > i > i { display: block; height: 100%; min-width: 3.6cqw; border-radius: inherit; background: linear-gradient(90deg, #A3CE63, #C5DD95); }
+.mcard:is(.bronze, .silver, .gold, .rainbow) .level > i > i { background: var(--plate); }
+.card-win.bronze .rays { --from: #E9AA70; }
+.card-win.silver .rays { --from: #E4ECF1; }
+.card-win.gold .rays { --from: #FFD95E; }
+.card-win.rainbow .rays { background: repeating-conic-gradient(#FF6F86 0 9deg, transparent 9deg 20deg, #FFC46B 20deg 29deg, transparent 29deg 40deg, #7BE8A8 40deg 49deg, transparent 49deg 60deg, #6CCBFF 60deg 69deg, transparent 69deg 80deg, #B197FF 80deg 89deg, transparent 89deg 100deg, #FF86D0 100deg 109deg, transparent 109deg 120deg); }
 
 /* Kippen und umdrehen */
 .tilt-place { display: block; width: min(270px, 70vw, 44dvh); perspective: 900px; touch-action: none; }

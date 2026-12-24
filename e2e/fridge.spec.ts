@@ -133,3 +133,33 @@ test('Auf einem kleinen Handy passt alles, mit wenig Bewegung geht es auch', asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/kuehlschrank-klein.png`, fullPage: true })
 })
+
+test('Mit 5, 15, 30 und 50 Dosen einer Sorte wird die Karte Bronze, Silber, Gold und Rainbow', async ({ page, server }) => {
+  const can = (n: number, name: string, amount: number) => ({ ...entry({ name, time: '00:01', kcal: 47, day: `2026-01-${10 + n}` }), amount, unit: 'ml' })
+  server.brands = () => [product('5060517888510', 'Monster Juiced - Mango Loco')]
+  const steps = [['Bronze', 5, 'Noch 10 bis Silber'], ['Silber', 15, 'Noch 15 bis Gold'], ['Gold', 30, 'Noch 20 bis Rainbow'], ['Rainbow', 50, 'Höchste Stufe']] as const
+  for (const [name, count, next] of steps) {
+    // Eine Dose fehlt noch zur nächsten Stufe
+    server.tables.kz_entries = [can(1, 'Monster Ultra Gold', 500), ...Array.from({ length: count - 1 }, (_, n) => can(2 + (n % 18), 'Monster Mango Loco', 500))] as never
+    await page.goto('#/verlauf')
+    await page.reload()
+    await expect(tabs(page)).toHaveCount(4)
+    await log(page, 'mango', /Mango Loco/)
+    await expect(card(page).getByRole('heading', { name: `${name}-Karte` })).toBeVisible()
+    await expect(card(page).locator('.mcard-count')).toHaveText(`×${count}`)
+    if (SHOTS) { await page.waitForTimeout(1700); await page.screenshot({ path: `${SHOTS}/stufe-${count}.png` }) }
+    await leave(page)
+    await fridge(page).click()
+    await page.getByRole('button', { name: `Mango Loco, ${count} Karten, ${name}` }).click()
+    await page.getByRole('button', { name: 'Umdrehen', exact: true }).click()
+    await expect(page.locator('.card-view .back')).toContainText(next)
+    if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/stufe-${count}-hinten.png` }) }
+    await page.getByRole('button', { name: 'Schließen' }).click()
+  }
+  // Dazwischen bleibt die Stufe, und jede Sorte zählt für sich
+  await log(page, 'mango', /Mango Loco/)
+  await expect(card(page).getByRole('heading', { name: 'Noch eine Karte' })).toBeVisible()
+  await leave(page)
+  await fridge(page).click()
+  await expect(page.getByRole('button', { name: 'Ultra Gold, 1 Karte', exact: true })).toBeVisible()
+})

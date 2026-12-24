@@ -1,6 +1,6 @@
 import { type PointerEvent, type ReactNode, useId, useRef } from 'react'
 import { int } from '../lib/format.ts'
-import type { Card, Sort } from '../lib/monsters.ts'
+import { type Card, type Sort, TIERS, tierIndex, tierOf } from '../lib/monsters.ts'
 import { dateLong } from '../lib/dates.ts'
 import { Picture } from './Picture.tsx'
 import { Panda } from './ui.tsx'
@@ -48,9 +48,10 @@ const colors = ({ from, to }: Sort) => ({ '--from': from, '--to': to }) as React
 /** Vorderseite einer Sammelkarte. Alles darin wächst mit der Breite der Karte. */
 export function CardFace({ sort, count = 1 }: { sort: Sort; count?: number }) {
   return (
-    <span className="mcard" style={colors(sort)}>
+    <span className={`mcard ${tierOf(count).id}`} style={colors(sort)}>
       <span className="mcard-in">
         <span className="mcard-art"><Picture name={sort.pic} className="mcard-pic" /><Can sort={sort} /></span>
+        <i className="mcard-shine" aria-hidden="true" />
         <span className="mcard-name">{sort.name}</span>
         {count > 1 && <span className="mcard-count" aria-hidden="true">×{count}</span>}
       </span>
@@ -60,14 +61,20 @@ export function CardFace({ sort, count = 1 }: { sort: Sort; count?: number }) {
 
 /** Rückseite. Ohne Karte bleibt sie geheimnisvoll. */
 export function CardBack({ card }: { card?: Card }) {
+  const step = tierIndex(card?.count ?? 1)
+  const [tier, next] = [TIERS[step], TIERS.at(step + 1)]
   return (
-    <span className="mcard back" style={card && colors(card.sort)}>
+    <span className={`mcard back${card ? ` ${tier.id}` : ''}`} style={card && colors(card.sort)}>
       <span className="mcard-in">
         {card ? <>
-          <span className="mcard-title">{card.sort.name}</span>
+          <span className="mcard-title">{card.sort.name}{step > 0 && <em>{tier.name}</em>}</span>
           <span className="mcard-facts">
             <span><b>{card.count}</b>{card.count === 1 ? 'Dose' : 'Dosen'}</span>
             <span><b>{int(card.kcal * 5)}</b>kcal je 500{'\u00a0'}ml</span>
+            <span className="wide level">
+              <i><i style={{ width: `${next ? ((card.count - tier.from) / (next.from - tier.from)) * 100 : 100}%` }} /></i>
+              {next ? `Noch ${next.from - card.count} bis ${next.name}` : 'Höchste Stufe'}
+            </span>
             <span className="wide">Zuerst am<b>{dateLong(card.first).replace(/^\S+ /, '')} {card.first.slice(0, 4)}</b></span>
           </span>
         </> : <Panda />}
