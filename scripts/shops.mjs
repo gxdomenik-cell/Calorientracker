@@ -59,8 +59,10 @@ const SHOPS = {
     ['Amerikaner', '2003291783018', 100], ['Vanille-Donut', '2002120240005', 70], ['Nuss-Nougat-Donut', '2002120241002', 60], ['Karamell-Donut', '2070000237582', 69], ['Cheesecake-Muffin', '2070000192195', 100],
   ] },
 }
+/** Hier weicht die Lebensmittelliste stark von allem ab, was es zu kaufen gibt. Dafür steht ein echtes Produkt nahe am Mittelwert. */
+const TYPICAL = { Franzbrötchen: '2000004581022', Donut: '4056489569510', Quarkbällchen: '4056489485940', Mohnschnecke: '4056489294719', Börek: '91001179' }
 const FIELDS = ['energy-kcal_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g', 'sugars_100g', 'fiber_100g', 'saturated-fat_100g', 'salt_100g']
-const wanted = new Set(Object.values(SHOPS).flatMap((s) => Object.values(s).flat().map(([, code]) => code)))
+const wanted = new Set(Object.values(SHOPS).flatMap((s) => Object.values(s).flat().map(([, code]) => code)).concat(Object.values(TYPICAL)))
 const found = new Map()
 let head
 for await (const line of createInterface({ input: createReadStream(process.argv[2], 'utf8') })) {
@@ -70,22 +72,33 @@ for await (const line of createInterface({ input: createReadStream(process.argv[
 }
 const value = (text) => (text === '' || text === undefined || !Number.isFinite(Number(text)) ? null : Math.round(Number(text) * 100) / 100)
 const lines = []
+/** Alle Werte einer Zeile oder null, wenn sie sich nicht zu den Kalorien aufrechnen. */
+function read(name, code) {
+  const row = found.get(code)
+  if (!row) return console.error(`fehlt: ${name} ${code}`), null
+  const v = FIELDS.map((f) => value(row[f]))
+  const [kcal, protein, carbs, fat] = v
+  const sum = 4 * protein + 4 * carbs + 9 * fat
+  if ([kcal, protein, carbs, fat].includes(null) || Math.abs(sum - kcal) / kcal > 0.12) return console.error(`unstimmig: ${name} ${code} ${kcal} kcal, Rechnung ${Math.round(sum)}`), null
+  return `[${v.map(String).join(', ')}]`
+}
 for (const [shop, kinds] of Object.entries(SHOPS)) {
   lines.push(`  ['${shop}', [`)
   for (const kind of ['frisch', 'pack']) for (const [name, code, grams] of kinds[kind] ?? []) {
-    const row = found.get(code)
-    if (!row) { console.error(`fehlt: ${shop} ${name} ${code}`); continue }
-    const v = FIELDS.map((f) => value(row[f]))
-    const [kcal, protein, carbs, fat] = v
-    const sum = 4 * protein + 4 * carbs + 9 * fat
-    if (kcal === null || protein === null || carbs === null || fat === null || Math.abs(sum - kcal) / kcal > 0.12) { console.error(`unstimmig: ${shop} ${name} ${code} ${kcal} kcal, Rechnung ${Math.round(sum)}`); continue }
-    if (process.env.LISTE) console.log([shop, name, grams, row.product_name, row.quantity, row.serving_size, kcal].join(' | '))
-    lines.push(`    ['${name}', ${grams}, '${code}', ${kind === 'frisch'}, [${v.map(String).join(', ')}]],`)
+    const values = read(`${shop} ${name}`, code)
+    if (!values) continue
+    if (process.env.LISTE) console.log([shop, name, grams, ...['product_name', 'quantity', 'serving_size'].map((k) => found.get(code)[k]), values].join(' | '))
+    lines.push(`    ['${name}', ${grams}, '${code}', ${kind === 'frisch'}, ${values}],`)
   }
   lines.push('  ]],')
 }
 await writeFile('src/data/shops.ts', `// Erzeugt mit scripts/shops.mjs. Nährwerte: Open Food Facts, ODbL.
-export type ShopItem = readonly [name: string, grams: number, code: string, fresh: boolean, per100: readonly [kcal: number, protein: number, carbs: number, fat: number, sugar: number | null, fiber: number | null, satFat: number | null, salt: number | null]]
+type Values = readonly [kcal: number, protein: number, carbs: number, fat: number, sugar: number | null, fiber: number | null, satFat: number | null, salt: number | null]
+export type ShopItem = readonly [name: string, grams: number, code: string, fresh: boolean, per100: Values]
+/** Typische Produkte für Sorten, bei denen die Lebensmittelliste stark abweicht. */
+export const TYPICAL: Readonly<Record<string, Values>> = {
+${Object.entries(TYPICAL).map(([name, code]) => `  '${code}': ${read(name, code)}, // ${name}`).join('\n')}
+}
 export const SHOPS: readonly (readonly [shop: string, items: readonly ShopItem[]])[] = [
 ${lines.join('\n')}
 ]

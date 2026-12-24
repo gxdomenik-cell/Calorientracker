@@ -54,6 +54,8 @@ Beim Tippen sucht die App in zwei Listen gleichzeitig: 7.140 Lebensmittel ohne M
 
 - `src/data/bakery.ts` nennt, was beim Bäcker in der Theke liegt, mit Alltagsnamen (Semmel, Schrippe, Weckle …). Die Nährwerte kommen aus der Lebensmittelliste (BLS). Das Gewicht je Stück ist ein Richtwert aus üblichen Packungsangaben und lässt sich beim Eintragen ändern.
 - `src/data/shops.ts` enthält Backwaren aus Supermärkten. `scripts/shops.mjs` erzeugt die Datei aus einer von Hand gewählten Liste von Strichcodes, die Nährwerte stammen aus Open Food Facts. „Backecke“ heißt frisch aus dem Markt, „Aus der Packung“ meist zum Aufbacken.
+- Kaufland, Lidl und Aldi nennen im Internet keine Nährwerte zu loser Ware. Ihre Backecken (`FRESH` in `src/data/bakery.ts`) zeigen deshalb, was es dort laut Markt gibt, gerechnet mit den üblichen Werten der Sorte. In der App steht dort „Übliche Werte“.
+- Bei fünf Sorten (`TYPICAL`, etwa Franzbrötchen) weicht der Bundeslebensmittelschlüssel stark von allem ab, was es zu kaufen gibt. Dort gilt ein echtes Produkt nahe am Mittelwert.
 - Die Bilder der Backwaren zeichnet `scripts/rolls.mjs`.
 
 ## So arbeiten die Rezepte

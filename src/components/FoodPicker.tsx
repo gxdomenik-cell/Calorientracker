@@ -163,7 +163,7 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
     <Results key={`m${state.done}`} title="Marken" note="je 100 g oder ml" list={products} row={productRow} />,
   ]
   const bakes = <Results key={`b${query}`} title="Vom Bäcker" note="je Stück" list={baked.list}
-    row={(p) => <Row key={p.id} name={p.name} sub={`${p.shop ? `${p.shop} · ` : ''}${dec(p.grams)} g`} kcal={pieceKcal(p)} onPick={() => onPick(itemFromPiece(p))} />} />
+    row={(p) => <Row key={p.id} name={p.name} sub={`${p.shop ? `${p.shop}${p.group === 'Backecke' ? ' Backecke' : ''} · ` : ''}${dec(p.grams)} g`} kcal={pieceKcal(p)} onPick={() => onPick(itemFromPiece(p))} />} />
   const cookable = known && query.length >= 2 ? dishes.filter((d) => match(d.name)) : []
   const dishRow = (own: boolean) => <Results key={`r${own}${query}`} title={own ? 'Deine Rezepte' : 'Rezeptideen'} note="je Portion" list={cookable.filter((d) => d.own === own)}
     row={(d) => <Row key={d.id} name={d.name} icon={d.icon} kcal={perPortion(d).kcal.value} onPick={() => go(dishLink(d, known!.place).slice(1))} />} />

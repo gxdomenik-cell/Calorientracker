@@ -48,7 +48,7 @@ export function Bakery({ target }: { target: Target }) {
       {shop === null && !foods.data && !foods.error && <Loading text="Lädt …" />}
       {groups.map((group) => (
         <section key={`${shop}${group}`} aria-label={group}>
-          <div className="list-head"><h2>{group}</h2></div>
+          <div className="list-head"><h2>{group}</h2>{shown.some((p) => p.group === group && p.average) && <small>Übliche Werte</small>}</div>
           <div className="bakes">
             {shown.filter((p) => p.group === group).map((p) => {
               const one = pieceKcal(p)

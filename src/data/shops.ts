@@ -1,5 +1,14 @@
 // Erzeugt mit scripts/shops.mjs. Nährwerte: Open Food Facts, ODbL.
-export type ShopItem = readonly [name: string, grams: number, code: string, fresh: boolean, per100: readonly [kcal: number, protein: number, carbs: number, fat: number, sugar: number | null, fiber: number | null, satFat: number | null, salt: number | null]]
+type Values = readonly [kcal: number, protein: number, carbs: number, fat: number, sugar: number | null, fiber: number | null, satFat: number | null, salt: number | null]
+export type ShopItem = readonly [name: string, grams: number, code: string, fresh: boolean, per100: Values]
+/** Typische Produkte für Sorten, bei denen die Lebensmittelliste stark abweicht. */
+export const TYPICAL: Readonly<Record<string, Values>> = {
+  '2000004581022': [428, 6.3, 51, 20, 20, null, 13, 0.86], // Franzbrötchen
+  '4056489569510': [421, 5.1, 45, 24, 13, 2.5, 14, 1], // Donut
+  '4056489485940': [268, 7.8, 33, 11, 10, null, 2.6, 0.8], // Quarkbällchen
+  '4056489294719': [302, 5.5, 52, 7.5, 23, null, 0.7, 0.48], // Mohnschnecke
+  '91001179': [309, 9.2, 27.9, 16.7, 1.9, null, 8, 1], // Börek
+}
 export const SHOPS: readonly (readonly [shop: string, items: readonly ShopItem[]])[] = [
   ['Kaufland', [
     ['Weizenbrötchen', 60, '4337185624612', false, [254, 8.7, 51, 1, 2.8, 3.1, 0.3, 1.1]],

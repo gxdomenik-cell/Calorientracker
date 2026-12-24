@@ -18,8 +18,11 @@ test('Beim Bäcker mehreres in die Tüte legen und zusammen eintragen', async ({
 
   // Die Tüte bleibt, auch wenn man bei einem anderen Laden weiterschaut
   await page.getByRole('button', { name: 'Lidl', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Aus der Packung' })).toBeVisible()
-  await page.getByRole('button', { name: 'Laugenbrezel dazulegen', exact: true }).click()
+  // Backecke zuerst, mit Hinweis auf übliche Werte, darunter die Packungen
+  const fresh = page.getByRole('region', { name: 'Backecke' })
+  await expect(fresh).toContainText('Übliche Werte')
+  await expect(fresh.getByRole('button', { name: 'Laugenbrezel dazulegen', exact: true })).toContainText('248 kcal')
+  await page.getByRole('region', { name: 'Aus der Packung' }).getByRole('button', { name: 'Laugenbrezel dazulegen', exact: true }).click()
   // 2 × 60 g zu 280, 55 g zu 426, 87 g zu 291 kcal
   const bag = page.getByRole('button', { name: 'Eintragen' })
   await expect(bag).toContainText('4 Stück · 823 kcal')
@@ -66,7 +69,7 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 700 })
     await page.goto('./#/baecker')
     await page.getByRole('button', { name: 'Sonnenblumenbrötchen dazulegen' }).click()
-    for (const shop of ['Bäcker', 'Rewe', 'Globus']) {
+    for (const shop of ['Bäcker', 'Kaufland', 'Rewe', 'Globus']) {
       await page.getByRole('button', { name: shop, exact: true }).click()
       const bad = await page.evaluate(() => {
         const wide = document.documentElement.scrollWidth > innerWidth ? ['Seite zu breit'] : []

@@ -1,25 +1,34 @@
 // Backwaren: vom Bäcker (BLS) und aus Supermärkten (Open Food Facts), immer mit dem Gewicht eines Stücks.
-import { BAKERY } from '../data/bakery.ts'
-import { SHOPS } from '../data/shops.ts'
+import { BAKERY, FRESH } from '../data/bakery.ts'
+import { type ShopItem, SHOPS, TYPICAL } from '../data/shops.ts'
 import { pickPer100, portion, uid } from './nutrition.ts'
 import type { Food, Item, Per100, Source } from './types.ts'
 
-export interface Piece { id: string; name: string; group: string; also: string; grams: number; per100: Per100; source: Source; ref: string; shop?: string }
+export interface Piece { id: string; name: string; group: string; also: string; grams: number; per100: Per100; source: Source; ref: string; shop?: string
+  /** Übliche Werte der Sorte, keine Angabe des Marktes. */
+  average?: boolean }
 
-export const BAKERY_CODES = [...new Set(BAKERY.flatMap(([, list]) => list.map(([, code]) => code)))]
+export const BAKERY_CODES = [...new Set(BAKERY.flatMap(([, list]) => list.map(([, code]) => code)))].filter((code) => !(code in TYPICAL))
 export const SHOP_NAMES = SHOPS.map(([shop]) => shop)
 
-const SHOP_PIECES: Piece[] = SHOPS.flatMap(([shop, list]) => list.map(([name, grams, code, fresh, [kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt]]) => ({
-  id: `${shop}:${code}`, name, group: fresh ? 'Backecke' : 'Aus der Packung', also: '', grams, per100: { kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt }, source: 'product' as const, ref: code, shop,
+const per100 = ([kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt]: ShopItem[4]): Per100 => ({ kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt })
+const SHOP_PIECES: Piece[] = SHOPS.flatMap(([shop, list]) => list.map(([name, grams, code, fresh, values]) => ({
+  id: `${shop}:${code}`, name, group: fresh ? 'Backecke' : 'Aus der Packung', also: '', grams, per100: per100(values), source: 'product' as const, ref: code, shop,
 })))
 
 /** Alles auf einmal. Was der Lebensmittelliste fehlt, fehlt auch hier. */
 export function allPieces(foods: Food[]): Piece[] {
   const known = new Map(foods.map((f) => [f.code, f]))
-  return [...BAKERY.flatMap(([group, list]) => list.flatMap(([name, code, grams, also = '']) => {
-    const food = known.get(code)
-    return food ? [{ id: name, name, group, also, grams, per100: pickPer100(food), source: 'bls' as const, ref: code }] : []
-  })), ...SHOP_PIECES]
+  const baker = BAKERY.flatMap(([group, list]) => list.flatMap(([name, code, grams, also = '']): Piece[] => {
+    const food = known.get(code), typical = TYPICAL[code]
+    const piece = { id: name, name, group, also, grams, ref: code }
+    return typical ? [{ ...piece, per100: per100(typical), source: 'product' }] : food ? [{ ...piece, per100: pickPer100(food), source: 'bls' }] : []
+  }))
+  const fresh = FRESH.flatMap(([shop, list]) => list.flatMap(([name, like, grams]) => {
+    const same = baker.find((p) => p.name === like)
+    return same ? [{ ...same, id: `${shop}:${name}`, name, group: 'Backecke', also: '', grams: grams ?? same.grams, shop, average: true }] : []
+  }))
+  return [...baker, ...fresh, ...SHOP_PIECES]
 }
 
 export const pieceKcal = (p: Piece) => portion(p.per100.kcal, p.grams)
@@ -37,11 +46,14 @@ export function findPieces(query: string, all: Piece[]): { list: Piece[]; sure: 
   const text = flat(query)
   const asked = text.split(' ').filter(Boolean).map(stem)
   if (text.length < 2) return { list: [], sure: false }
-  const start = asked.join(' ')
+  // „Lidl Croissant“ meint zuerst das Croissant
+  const start = asked.filter((w) => !SHOP_NAMES.some((s) => flat(s) === w)).join(' ')
   const hits = all.flatMap((p) => {
+    // Dieselben Werte nicht für jeden Markt wiederholen, außer jemand nennt den Markt
+    if (p.average && !text.includes(flat(p.shop!))) return []
     const name = ` ${flat(p.name)}`, rest = ` ${flat(`${p.also} ${p.shop ?? ''}`)}`
     if (!asked.every((w) => name.includes(w.length > 2 ? w : ` ${w}`) || rest.includes(` ${w}`))) return []
-    return [{ p, rank: name.trim() === text || stem(name.trim()) === start ? 3 : rest.includes(` ${start}`) ? 2 : name.startsWith(` ${start}`) ? 1 : 0 }]
+    return [{ p, rank: !start ? 0 : stem(name.trim()) === start ? 3 : rest.includes(` ${start}`) ? 2 : name.startsWith(` ${start}`) ? 1 : 0 }]
   }).sort((a, b) => b.rank - a.rank)
   return { list: hits.map((h) => h.p), sure: hits[0]?.rank === 3 || BAKED.test(text) }
 }
