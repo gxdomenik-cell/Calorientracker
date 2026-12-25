@@ -8,7 +8,7 @@ import type { Sip } from './monsters.ts'
 import { pickPer100, whole } from './nutrition.ts'
 import { KIT_CODES } from './kit.ts'
 import { SNACK_CODES } from './snacks.ts'
-import type { Entry, Favorite, Food, Icon, Item, Meal, OwnRecipe, Per100, Product, ProductInput, Settings, Source } from './types.ts'
+import type { Entry, Favorite, Food, Icon, Item, Meal, OwnRecipe, Per100, Place, Product, ProductInput, Settings, Source } from './types.ts'
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { storageKey: 'kz-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -308,12 +308,20 @@ export const deleteRecipe = (id: string) => run(supabase.from('kz_recipes').dele
 // ---------- Lieblinge ----------
 
 export const loadFavorites = async () =>
-  (await run(supabase.from('kz_favorites').select('id,name,items').order('name'))) as Favorite[]
+  (await run(supabase.from('kz_favorites').select('id,name,items,place_id').order('name'))) as Favorite[]
 export async function saveFavorite(favorite: Favorite) {
   needOnline()
   await run(supabase.from('kz_favorites').upsert(favorite))
 }
 export const deleteFavorite = (id: string) => run(supabase.from('kz_favorites').delete().eq('id', id))
+
+export const loadPlaces = async () => (await run(supabase.from('kz_places').select('id,name,picture').order('name'))) as Place[]
+export async function savePlace(place: Place) {
+  needOnline()
+  await run(supabase.from('kz_places').upsert(place))
+}
+/** Nimmt die Gerichte darin mit. */
+export const deletePlace = (id: string) => run(supabase.from('kz_places').delete().eq('id', id))
 
 // ---------- Freunde ----------
 

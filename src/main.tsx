@@ -27,6 +27,7 @@ import { Goals } from './views/Goals.tsx'
 import { History } from './views/History.tsx'
 import { Login } from './views/Login.tsx'
 import { MenuCard } from './views/MenuCard.tsx'
+import { PlacePage, Places } from './views/Places.tsx'
 import { Profile } from './views/Profile.tsx'
 import { Recipe } from './views/Recipe.tsx'
 import { RecipeEditor } from './views/RecipeEditor.tsx'
@@ -41,7 +42,7 @@ import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
 const TABS = ['/heute', '/verlauf', '/profil', '/kuehlschrank']
-const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte', '/freunde']
+const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte', '/freunde', '/lokale']
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
   const [state, setState] = useState<'ok' | 'loading' | string>('ok')
@@ -112,13 +113,15 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const target = targetOf(params)
   // Beim ersten Mal nach dem Ziel fragen. undefined heißt: noch nicht frisch vom Server geladen.
   const asking = settings.goal_type === null && !later && path === '/heute'
-  const tab = asking || PAGES.includes(path) || /^\/(eintrag|rezept|liebling)\//.test(path) ? null : TABS.find((t) => t === path) ?? '/heute'
+  const tab = asking || PAGES.includes(path) || /^\/(eintrag|rezept|liebling|lokal)\//.test(path) ? null : TABS.find((t) => t === path) ?? '/heute'
   useEffect(() => paint(path === '/scan' ? 'scan' : tab === '/heute' || tab === '/profil' ? 'scene' : 'ground'), [path, tab, version])
 
   const screen = () => {
     if (asking) return <Setup first onLater={() => { cache.set(`${user}:later`, true); setLater(true) }} />
     if (path.startsWith('/eintrag/')) return <EditMeal key={path} id={path.slice(9)} />
-    if (path.startsWith('/liebling/')) return <FavoriteEditor key={path} id={path.slice(10)} />
+    if (path.startsWith('/liebling/')) return <FavoriteEditor key={path} id={path.slice(10)} place={params.get('lokal')} />
+    const [, place, rename] = /^\/lokal\/([^/]+)(\/aendern)?$/.exec(path) ?? []
+    if (place) return <PlacePage key={path} id={place} change={rename !== undefined} target={target} />
     const [, recipe, change] = /^\/rezept\/([^/]+)(\/aendern)?$/.exec(path) ?? []
     if (recipe) return recipe === 'neu' || change ? <RecipeEditor key={path} id={change && recipe} target={target} /> : <Recipe key={path} id={recipe} target={target} portion={params.get('portion')} />
     switch (path) {
@@ -126,6 +129,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       case '/profil': return <Profile />
       case '/kuehlschrank': return <Fridge />
       case '/freunde': return <Friends />
+      case '/lokale': return <Places target={target} />
       case '/ziele': return <Goals />
       case '/start': return <Setup />
       case '/scan': return <Scan target={target} mode={scanMode(params.get('art'))} />

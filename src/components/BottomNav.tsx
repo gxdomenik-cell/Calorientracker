@@ -1,4 +1,4 @@
-import { BookOpenText, Camera, ChartNoAxesColumn, CookingPot, House, type LucideIcon, Mic, NotebookPen, PencilLine, Refrigerator, ScanBarcode, ScanSearch, TableProperties, UserRound, X } from 'lucide-react'
+import { BookOpenText, Camera, ChartNoAxesColumn, CookingPot, House, type LucideIcon, Mic, NotebookPen, PencilLine, Refrigerator, ScanBarcode, ScanSearch, Store, TableProperties, UserRound, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ballOf, layout, newDrops, shape, step } from '../lib/liquid.ts'
 import { Picture } from './Picture.tsx'
@@ -13,7 +13,7 @@ const TABS = [
 const FRIDGE = { path: '/kuehlschrank', label: 'Kühlschrank', Icon: Refrigerator }
 
 export interface Way { label: string; path: string; art?: string; Icon?: LucideIcon; pic?: string; /** Braucht die Kamera. */ camera?: true }
-/** Alle Wege zum Eintragen, in Vierergruppen von unten nach oben. Die erste Gruppe steht rechts am Daumen. */
+/** Alle Wege zum Eintragen, in Vierergruppen von unten nach oben. Die erste Gruppe steht rechts am Daumen, was übrig bleibt, oben in der Mitte. */
 export const WAYS: readonly Way[] = [
   { label: 'KI-Scan', path: '/scan', Icon: ScanSearch, camera: true },
   { label: 'Barcode', path: '/scan', art: 'barcode', Icon: ScanBarcode, camera: true },
@@ -27,6 +27,7 @@ export const WAYS: readonly Way[] = [
   { label: 'Bäcker', path: '/baecker', pic: 'broetchen' },
   { label: 'Getränke', path: '/getraenke', pic: 'cola' },
   { label: 'Baukasten', path: '/baukasten', pic: 'cheeseburger' },
+  { label: 'Stammlokal', path: '/lokale', Icon: Store },
 ]
 
 const HOLD = 280

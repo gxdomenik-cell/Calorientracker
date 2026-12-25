@@ -72,6 +72,10 @@ Beim Tippen sucht die App in zwei Listen gleichzeitig: 7.140 Lebensmittel ohne M
 
 Ganze Mahlzeiten unter eigenem Namen (`kz_favorites`). Ein Tipp auf „Heute“ trägt sie ein, der nächste nimmt sie zurück.
 
+## Stammlokale
+
+Ein Lokal hat Name und Bild (`kz_places`), seine Gerichte sind Lieblinge mit `place_id`. Verschwindet das Lokal, gehen seine Gerichte mit, Einträge im Tagebuch bleiben. `src/lib/places.ts` kennt die Bilder und findet zum Namen das passende.
+
 ## Freunde
 
 Die Datenbankfunktion `kz_friends()` ist die einzige Stelle, die etwas über andere verrät: Name, Tage in Folge und Rekord. Das Essen von heute nur, wenn die Person es selbst einschaltet (`kz_settings.share_food`). Nie Gewicht, Ziele, E-Mail oder eine Kennung.

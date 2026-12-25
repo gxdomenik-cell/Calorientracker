@@ -37,18 +37,18 @@ test('Kamera-Knopf halten: alle Wege steigen auf, jeder führt woandershin', asy
   await page.goto('')
   const rest = await snap(page).boundingBox()
   await hold(page)
-  await expect(page.locator('.drops button')).toHaveText(['KI-Scan', 'Barcode', 'Tabelle', 'Speisekarte', 'Text', 'Einsprechen', 'Rezepte', 'Selbst eintragen', 'Imbiss', 'Bäcker', 'Getränke', 'Baukasten'])
+  await expect(page.locator('.drops button')).toHaveText(['KI-Scan', 'Barcode', 'Tabelle', 'Speisekarte', 'Text', 'Einsprechen', 'Rezepte', 'Selbst eintragen', 'Imbiss', 'Bäcker', 'Getränke', 'Baukasten', 'Stammlokal'])
   const boxes = await Promise.all((await page.locator('.drops i').all()).map((i) => i.boundingBox()))
   for (const [i, box] of boxes.entries()) {
     expect(box!.width).toBeGreaterThanOrEqual(60)
     if (i % 4) expect(box!.y + box!.height).toBeLessThan(boxes[i - 1]!.y)
-    if (i > 3) expect(box!.x + box!.width).toBeLessThan(boxes[i - 4]!.x)
+    if (i > 3 && i < 12) expect(box!.x + box!.width).toBeLessThan(boxes[i - 4]!.x)
   }
   expect(await page.locator('.liquid path').getAttribute('d')).toContain('a30 30')
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/tropfen.png` })
 
   for (const [name, hash] of [['Barcode', '#/scan?art=barcode'], ['Tabelle', '#/scan?art=tabelle'], ['KI-Scan', '#/scan'], ['Speisekarte', '#/scan?art=karte'], ['Text', '#/text'], ['Einsprechen', '#/text?art=sprechen'],
-    ['Rezepte', '#/rezepte'], ['Selbst eintragen', '#/suche?art=selbst'], ['Imbiss', '#/imbiss'], ['Bäcker', '#/baecker'], ['Getränke', '#/getraenke'], ['Baukasten', '#/baukasten']]) {
+    ['Rezepte', '#/rezepte'], ['Selbst eintragen', '#/suche?art=selbst'], ['Imbiss', '#/imbiss'], ['Bäcker', '#/baecker'], ['Getränke', '#/getraenke'], ['Baukasten', '#/baukasten'], ['Stammlokal', '#/lokale']]) {
     if (name !== 'Barcode') await hold(page)
     await drop(page, name).click()
     await expect.poll(() => new URL(page.url()).hash).toBe(hash)

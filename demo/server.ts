@@ -87,6 +87,8 @@ export abstract class Memory {
     if (method === 'DELETE') {
       const gone = this.filter(rows, params)
       this.tables[table] = rows.filter((r) => !gone.includes(r))
+      // Ein Stammlokal nimmt seine Gerichte mit
+      if (table === 'kz_places') this.tables.kz_favorites = this.tables.kz_favorites.filter((f) => !gone.some((p) => p.id === f.place_id))
       return { status: 204 }
     }
     const keys = params.get('on_conflict')?.split(',') ?? (table === 'kz_settings' ? ['user_id'] : table === 'kz_push' ? ['endpoint'] : ['id'])

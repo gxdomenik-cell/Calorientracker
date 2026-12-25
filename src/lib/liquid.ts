@@ -13,13 +13,22 @@ const PITCH = 100
 const REACH = 78
 export const BUTTON: Ball = { x: 0, y: 0, r: 30 }
 
+/** Gruppe und Reihe. Was keine ganze Gruppe füllt, krönt die mittlere. */
+const seat = (i: number, count: number) => {
+  const groups = Math.max(1, Math.floor(count / ROWS))
+  return i < groups * ROWS ? { group: Math.floor(i / ROWS), row: i % ROWS } : { group: Math.floor(groups / 2), row: i - (groups - 1) * ROWS }
+}
+
 /** Plätze rund um die Bildschirmmitte, gemessen vom Knopf aus, y nach oben. Die erste Gruppe steht rechts, über dem Daumen. Quer gehalten stehen die Gruppen zweireihig. */
 export function layout(count: number, width: number, height: number, button: number): { spots: Spot[]; cell: number } {
-  const rows = height < 540 ? ROWS / 2 : ROWS
-  const columns = Math.ceil(count / rows)
+  const flat = height < 540
+  const at = (i: number) => (flat ? { group: Math.floor(i / (ROWS / 2)), row: i % (ROWS / 2) } : seat(i, count))
+  const seats = Array.from({ length: count }, (_, i) => at(i))
+  const rows = Math.max(...seats.map((s) => s.row)) + 1
+  const columns = Math.max(...seats.map((s) => s.group)) + 1
   const cell = Math.min(116, (width - 16) / columns)
   const pitch = Math.min(PITCH, (height - 60) / (rows + 0.6))
-  return { cell, spots: Array.from({ length: count }, (_, i) => ({ x: width / 2 + ((columns - 1) / 2 - Math.floor(i / rows)) * cell - button, y: 104 + (i % rows) * pitch })) }
+  return { cell, spots: seats.map(({ group, row }) => ({ x: width / 2 + ((columns - 1) / 2 - group) * cell - button, y: 104 + row * pitch })) }
 }
 export const newDrops = (count: number): Drop[] => Array.from({ length: count }, () => ({ p: 0, v: 0, hot: 0 }))
 
@@ -28,8 +37,9 @@ export function step(drops: Drop[], open: boolean, hot: number, seconds: number)
   let still = true
   drops.forEach((d, i) => {
     const goal = open ? 1 : 0
-    const lead = (i % ROWS) / (ROWS - 1)
-    const pull = open ? 200 + 100 * lead - 18 * Math.floor(i / ROWS) : 420 - 120 * lead
+    const { group, row } = seat(i, drops.length)
+    const lead = row / (ROWS - 1)
+    const pull = open ? 200 + 100 * lead - 18 * group : 420 - 120 * lead
     const drag = open ? 22 : 38
     // Kleine Schritte halten die Feder auch bei langsamen Bildern ruhig
     for (let t = 0; t < 4; t++) {
@@ -77,5 +87,9 @@ const circle = ({ x, y, r }: Ball) => `M${(x - r).toFixed(2)} ${(-y).toFixed(2)}
 /** Alles als eine Form. Jeder Tropfen hängt am nächsten darunter, der unterste einer Gruppe an der Gruppe daneben, der erste am Knopf. */
 export function shape(drops: Drop[], spots: Spot[]): string {
   const balls = drops.map((d, i) => ballOf(d, spots[i]))
-  return balls.map((b, i) => neck(i === 0 ? BUTTON : balls[i % ROWS ? i - 1 : i - ROWS], b) + circle({ ...b, r: Number(b.r.toFixed(2)) })).join('')
+  const below = (i: number) => {
+    const { group, row } = seat(i, balls.length)
+    return i === 0 ? BUTTON : balls[row === ROWS ? group * ROWS + ROWS - 1 : row ? i - 1 : i - ROWS]
+  }
+  return balls.map((b, i) => neck(below(i), b) + circle({ ...b, r: Number(b.r.toFixed(2)) })).join('')
 }

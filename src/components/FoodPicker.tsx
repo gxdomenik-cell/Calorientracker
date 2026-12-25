@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ChevronRight, PencilLine, Plus, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
-import { AppError, deleteFavorite, deleteProduct, loadBakery, loadDrinks, loadFavorites, loadProducts, loadRecent, loadSnacks, messageOf, type OffProduct, searchBrands, searchCatalog, searchFoods } from '../lib/api.ts'
+import { AppError, deleteFavorite, deleteProduct, loadBakery, loadDrinks, loadFavorites, loadPlaces, loadProducts, loadRecent, loadSnacks, messageOf, type OffProduct, searchBrands, searchCatalog, searchFoods } from '../lib/api.ts'
 import { allPieces, BAKED } from '../lib/bakery.ts'
 import { normalizeBarcode } from '../lib/barcode.ts'
 import { groupImage } from '../lib/pictures.ts'
@@ -93,6 +93,7 @@ export function FoodPicker({ onPick, known, start = '', own: byHand = false }: {
   const extra = useAction()
   const saved = useData('products', loadProducts)
   const favorites = useData('favorites', loadFavorites)
+  const places = useData('places', loadPlaces)
   const recent = useData('recent', loadRecent)
   const { dishes } = useDishes()
   const baker = useData('bakery', loadBakery)
@@ -130,7 +131,7 @@ export function FoodPicker({ onPick, known, start = '', own: byHand = false }: {
   }
   const match = (s: string) => flat(s).includes(flat(query))
   const own = (saved.data ?? []).filter((p) => match(`${p.name}${p.brand ?? ''}`)).slice(0, query ? 10 : 30)
-  const liked: Ready[] = known ? (favorites.data ?? []).filter((f) => match(f.name)).map(readyOf) : []
+  const liked: Ready[] = known ? (favorites.data ?? []).map((f) => ({ ...readyOf(f), place: places.data?.find((p) => p.id === f.place_id)?.name })).filter((f) => match(`${f.name}${f.place ?? ''}`)) : []
   // Jede Mahlzeit nur einmal, die neueste zuerst
   const eaten: Ready[] = known ? groupEntries(recent.data ?? []).reverse()
     .filter((g, i, all) => match(g.name) && !known.hidden.includes(g.id) && all.findIndex((o) => o.name === g.name && !known.hidden.includes(o.id)) === i)
@@ -150,7 +151,7 @@ export function FoodPicker({ onPick, known, start = '', own: byHand = false }: {
 
   // Bei 20 mal 500 ml soll man vor dem Tipp auf Plus sehen, wie viel es wird
   const timesOf = ([item, more]: Item[]) => (!more && item && (item.pieces ?? 1) > 1 ? `${item.pieces} × ${dec(item.amount)} ${item.unit}` : null)
-  const readyRow = (r: Ready) => <Row key={r.favorite ?? r.name} name={r.name} sub={timesOf(r.items)} icon={r.icon} image={r.image} kcal={r.kcal} onPick={() => known!.open(r)}
+  const readyRow = (r: Ready) => <Row key={r.favorite ?? r.name} name={r.name} sub={timesOf(r.items) ?? r.place} icon={r.icon} image={r.image} kcal={r.kcal} onPick={() => known!.open(r)}
     quick={{ added: known!.isAdded(r), toggle: () => known!.toggle(r) }}
     onRemove={editing && r.favorite ? () => setRemoving({ name: r.name, remove: () => deleteFavorite(r.favorite!) }) : undefined} />
   const ownRow = (p: Product) => <Row key={p.id} name={p.name} sub={p.brand} kcal={p.kcal} image={p.image_url} icon={p.base_unit === 'ml' ? 'drink' : 'other'}

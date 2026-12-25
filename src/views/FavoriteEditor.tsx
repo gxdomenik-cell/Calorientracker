@@ -13,13 +13,13 @@ import { favoriteItems, itemsFromEntries, itemsFromFavorite } from '../lib/draft
 import { int } from '../lib/format.ts'
 import { groupEntries, iconFor, portion, total, whole } from '../lib/nutrition.ts'
 import { groupImage } from '../lib/pictures.ts'
-import { go } from '../lib/router.ts'
+import { back, go } from '../lib/router.ts'
 import type { Favorite, Item, Meal } from '../lib/types.ts'
 
 const MAX_ITEMS = 40
 
-/** Eine ganze Mahlzeit unter eigenem Namen, zum Beispiel „Mein Bürofrühstück“. */
-function Form({ favorite }: { favorite?: Favorite }) {
+/** Eine ganze Mahlzeit unter eigenem Namen, zum Beispiel „Mein Bürofrühstück“. place: ein Gericht aus diesem Stammlokal. */
+function Form({ favorite, place }: { favorite?: Favorite; place: string | null }) {
   const { changed, toast } = useApp()
   const [name, setName] = useState(favorite?.name ?? '')
   const [meal, setMeal] = useState<Meal>(favorite?.items[0]?.meal ?? suggestMeal(berlin().time))
@@ -36,30 +36,31 @@ function Form({ favorite }: { favorite?: Favorite }) {
   /** Zum Anfangen: was es zuletzt gab, jede Mahlzeit nur einmal. */
   const last = favorite ? [] : groupEntries(recent.data ?? []).reverse().filter((g, i, all) => all.findIndex((o) => o.name === g.name) === i).slice(0, 5)
   const problem = items.length === 0 ? 'Bitte füge etwas hinzu.'
-    : !name.trim() ? 'Wie soll die Mahlzeit heißen?'
+    : !name.trim() ? `Wie soll ${place ? 'das Gericht' : 'die Mahlzeit'} heißen?`
     : items.some((i) => i.per100.kcal === null) ? 'Bei einem Lebensmittel fehlen die Werte.'
     : items.some((i) => !(whole(i) > 0)) ? 'Bitte trage überall eine Menge ein.' : null
 
+  const leave = () => (place ? back(`/lokal/${place}`) : go('/heute', true))
   const save = () => run(async () => {
-    await saveFavorite({ id: favorite?.id ?? crypto.randomUUID(), name: name.trim(), items: favoriteItems(items, icon ?? iconFor(items), meal) })
+    await saveFavorite({ id: favorite?.id ?? crypto.randomUUID(), name: name.trim(), items: favoriteItems(items, icon ?? iconFor(items), meal), place_id: place })
     changed()
-    toast('Liebling gespeichert')
-    go('/heute', true)
+    toast(place ? 'Gericht gespeichert' : 'Liebling gespeichert')
+    leave()
   })
   const remove = () => run(async () => {
     setSheet(null)
     await deleteFavorite(favorite!.id)
     changed()
     toast('Gelöscht')
-    go('/heute', true)
+    leave()
   })
   return (
     <main className="page sub recipe has-bar">
-      <PageHeader title={favorite ? 'Liebling ändern' : 'Neuer Liebling'} />
+      <PageHeader title={place ? (favorite ? 'Gericht ändern' : 'Neues Gericht') : favorite ? 'Liebling ändern' : 'Neuer Liebling'} />
       {items.length > 0 && <div className="recipe-hero"><Still dish={{ name, icon: icon ?? iconFor(items), items }} size={112} parts={4} /></div>}
-      <input className="card recipe-title" value={name} maxLength={120} placeholder="Mein Bürofrühstück" aria-label="Name der Mahlzeit" autoComplete="off" enterKeyHint="done"
+      <input className="card recipe-title" value={name} maxLength={120} placeholder={place ? 'Name des Gerichts' : 'Mein Bürofrühstück'} aria-label={place ? 'Name des Gerichts' : 'Name der Mahlzeit'} autoComplete="off" enterKeyHint="done"
         onChange={(e) => { setError(null); setName(e.target.value) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-      <MealTabs value={[meal]} onPick={setMeal} />
+      {!place && <MealTabs value={[meal]} onPick={setMeal} />}
       <section className="card items" aria-label="Zutaten">
         <ul>{items.map((item) => <ItemRow key={item.key} item={item} image={imageOf(item, products.data)} check={false} alone={items.length === 1} onChange={(amount) => change(item.key, { amount })} onPieces={(pieces) => change(item.key, { pieces })}
           onSwitch={(next) => change(item.key, next)} onOpen={() => setSheet({ kind: 'item', key: item.key })} onReplace={() => setSheet({ kind: 'pick', replace: item.key })} />)}</ul>
@@ -89,16 +90,16 @@ function Form({ favorite }: { favorite?: Favorite }) {
       </Sheet>}
       {open && <ItemSheet item={open} image={imageOf(open, products.data)} onClose={() => setSheet(null)} onChange={(amount) => change(open.key, { amount })} onPieces={(pieces) => change(open.key, { pieces })} onSwitch={(next) => change(open.key, next)}
         onReplace={() => setSheet({ kind: 'pick', replace: open.key })} onRemove={() => { edit(items.filter((i) => i.key !== open.key)); setSheet(null) }} />}
-      {sheet?.kind === 'delete' && <Confirm title="Liebling löschen?" text={`„${name}“ wird entfernt. Dein Tagebuch bleibt.`} action="Löschen" onConfirm={remove} onClose={() => setSheet(null)} />}
+      {sheet?.kind === 'delete' && <Confirm title={place ? 'Gericht löschen?' : 'Liebling löschen?'} text={`„${name}“ wird entfernt. Dein Tagebuch bleibt.`} action="Löschen" onConfirm={remove} onClose={() => setSheet(null)} />}
     </main>
   )
 }
 
-export function FavoriteEditor({ id }: { id: string }) {
+export function FavoriteEditor({ id, place }: { id: string; place: string | null }) {
   const { data, error, retry } = useData('favorites', loadFavorites)
-  if (id === 'neu') return <Form />
+  if (id === 'neu') return <Form place={place} />
   const favorite = data?.find((f) => f.id === id)
-  if (favorite) return <Form favorite={favorite} />
+  if (favorite) return <Form favorite={favorite} place={favorite.place_id ?? null} />
   return (
     <main className="page sub">
       <PageHeader title="Liebling" />
