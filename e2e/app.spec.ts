@@ -683,10 +683,9 @@ test('Bekanntes mit einem Tipp eintragen und zurücknehmen', async ({ page, serv
   await expect(page.locator('.week [aria-pressed=true]')).toHaveText('M21')
   await expect(page.locator('.meal h2')).toHaveText(['Frühstück', 'Abendessen'])
 
-  // Kamera und Handeingabe behalten Tag und Mahlzeit
-  await page.getByRole('button', { name: 'Snack hinzufügen' }).click()
-  await page.getByRole('link', { name: 'Foto', exact: true }).click()
-  await expect(page).toHaveURL(/#\/scan\?tag=2026-12-21&mahlzeit=snack$/)
+  // Die Kamera behält den Tag
+  await page.getByRole('button', { name: 'Essen hinzufügen' }).click()
+  await expect(page).toHaveURL(/#\/scan\?tag=2026-12-21$/)
 })
 
 test('Wasser ohne Internet springt zurück und erklärt den Grund', async ({ page, context }) => {

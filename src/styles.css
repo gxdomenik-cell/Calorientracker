@@ -292,10 +292,10 @@ a.food-row:active { transform: scale(.985); }
 @keyframes appear { from { opacity: 0; } }
 .liquid { position: absolute; left: 31px; top: 31px; width: 1px; height: 1px; overflow: visible; fill: var(--ink); pointer-events: none; }
 .drops { position: absolute; inset: 0; pointer-events: none; }
-.drops button { position: absolute; right: 0; top: 0; display: flex; align-items: center; height: 62px; pointer-events: auto; will-change: transform; }
-.drops i { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; color: var(--paper); opacity: var(--seen, 0); transform: scale(var(--size, .5)); transition: background .15s; }
+.drops button { position: absolute; left: calc(31px - var(--cell) / 2); top: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; width: var(--cell); height: 96px; pointer-events: auto; will-change: transform; }
+.drops i { display: grid; place-items: center; flex: none; width: 62px; height: 62px; border-radius: 50%; color: var(--paper); opacity: var(--seen, 0); transform: scale(var(--size, .5)); transition: background .15s; }
 .drops .hot i { background: var(--cane-low); }
-.drops span { padding: 0 14px 0 20px; font-size: 20px; font-weight: 650; white-space: nowrap; opacity: var(--seen, 0); transform: translateX(calc((1 - var(--seen, 0)) * 16px)); }
+.drops span { font-size: 16px; font-weight: 650; line-height: 1.05; text-align: center; opacity: var(--named, 0); }
 .hold-hint { position: absolute; right: 0; bottom: 80px; padding: 9px 15px; border-radius: 19px; background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 600; white-space: nowrap; pointer-events: none; animation: pop .35s 1.2s var(--spring) backwards, fade .5s 7s forwards; }
 .hold-hint::after { content: ''; position: absolute; right: 26px; bottom: -11px; width: 9px; height: 9px; border-radius: 50%; background: inherit; }
 
@@ -509,13 +509,6 @@ input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
 .meal-tabs { display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px; }
 .meal-tabs button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 9px 0 8px; border-radius: 22px; font-size: 14px; font-weight: 550; transition: background .2s; }
 .meal-tabs [aria-pressed='true'] { background: var(--field); font-weight: 700; }
-.ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.picker .ways .card { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 13px 2px 12px; border-radius: 24px; font-size: 16px; font-weight: 650; line-height: 1.15; transition: transform .2s var(--spring); }
-.ways .card:active { transform: scale(.96); }
-.ways i { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--ink); color: var(--paper); }
-.counters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.picker .counters .card { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 11px 4px 12px; border-radius: 24px; font-size: 16px; font-weight: 650; line-height: 1.15; text-align: center; transition: transform .2s var(--spring); }
-.counters .card:active { transform: scale(.95); }
 .picker .link { display: block; margin: 0 auto; }
 .page.has-bar { padding-bottom: calc(var(--safe-bottom) + 124px); }
 .remove { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--danger); color: var(--red); }
@@ -876,8 +869,6 @@ input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
 .denied { justify-content: center; }
 
 @media (max-width: 370px) {
-  .ways .card { gap: 8px; padding: 10px 8px; font-size: 16px; }
-  .ways i { width: 40px; height: 40px; }
   .bakes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .meal-tabs button { font-size: 13px; }
   .result-hero .number-input input { font-size: 52px; }

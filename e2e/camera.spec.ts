@@ -72,7 +72,7 @@ const mode = (page: Page, name: string) => page.getByRole('group', { name: 'Was 
 test('Die Kamera erscheint über jeden Knopf, der zu ihr führt', async () => {
   const { page, close } = await phone(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920"><rect width="1080" height="1920" fill="#c96"/></svg>'))
   await page.goto(URL)
-  for (const [way, chosen] of [['tippen', 'KI-Scan'], ['KI-Scan', 'KI-Scan'], ['Barcode', 'Barcode'], ['Nährwerttabelle', 'Tabelle']] as const) {
+  for (const [way, chosen] of [['tippen', 'KI-Scan'], ['KI-Scan', 'KI-Scan'], ['Barcode', 'Barcode'], ['Tabelle', 'Tabelle'], ['Speisekarte', 'Speisekarte']] as const) {
     if (way === 'tippen') await snap(page).tap()
     else await hold(page, way)
     await seesPicture(page)
@@ -81,8 +81,7 @@ test('Die Kamera erscheint über jeden Knopf, der zu ihr führt', async () => {
     await page.getByRole('button', { name: 'Schließen' }).click()
     await expect(snap(page)).toBeVisible()
   }
-  await page.goto(`${URL}#/suche?mahlzeit=mittag`)
-  await page.getByRole('link', { name: 'Foto', exact: true }).click()
+  await page.goto(`${URL}#/scan?mahlzeit=mittag`)
   await seesPicture(page)
 
   // Umschalten lässt die Kamera einfach weiterlaufen
@@ -170,7 +169,7 @@ test('Ohne Live-Bild öffnet jeder Knopf gleich die Handykamera', async () => {
   await next
   await page.getByRole('button', { name: 'Schließen' }).click()
 
-  for (const [way, button] of [['KI-Scan', 'Foto machen'], ['Nährwerttabelle', 'Tabelle fotografieren'], ['Barcode', 'Barcode fotografieren']] as const) {
+  for (const [way, button] of [['KI-Scan', 'Foto machen'], ['Tabelle', 'Tabelle fotografieren'], ['Speisekarte', 'Speisekarte fotografieren'], ['Barcode', 'Barcode fotografieren']] as const) {
     next = chooser()
     await hold(page, way)
     await next
@@ -184,9 +183,9 @@ test('Ohne Live-Bild öffnet jeder Knopf gleich die Handykamera', async () => {
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Kekse')
   expect(server.calls.map((c) => c.name)).toEqual(['kz-barcode'])
 
-  await page.goto(`${URL}#/suche`)
+  await page.goto(`${URL}#/heute`)
   next = chooser()
-  await page.getByRole('link', { name: 'Foto', exact: true }).click()
+  await snap(page).tap()
   await (await next).setFiles(await jpg(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#7a5"/></svg>')))
   await expect(page.getByRole('alert')).toHaveText('Hier habe ich kein Essen erkannt.')
   next = chooser()

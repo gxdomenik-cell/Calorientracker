@@ -36,7 +36,7 @@ export function Builder({ target, start }: { target: Target; start: string | nul
 
   return (
     <main className="page sub builder has-bar">
-      <PageHeader title="Baukasten" fallback="/suche">
+      <PageHeader title="Baukasten" fallback="/heute">
         <button type="button" className="round-button" aria-label="Von vorn" onClick={() => change({ chosen: [] })} disabled={chosen.length === 0}><RotateCcw size={21} strokeWidth={2.4} /></button>
       </PageHeader>
       <div className="card meal-tabs" role="group" aria-label="Was möchtest du bauen?">

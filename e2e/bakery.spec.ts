@@ -7,8 +7,7 @@ const foods = parseFoods(readFileSync('data/bls.csv', 'utf8')).filter((f) => BAK
 test.beforeEach(({ server }) => { server.tables.kz_foods = [...server.tables.kz_foods, ...foods] })
 
 test('Beim Bäcker mehreres in die Tüte legen und zusammen eintragen', async ({ page, server }) => {
-  await page.goto('./#/suche?mahlzeit=fruehstueck')
-  await page.getByRole('link', { name: 'Bäcker', exact: true }).click()
+  await page.goto('./#/baecker?mahlzeit=fruehstueck')
   await expect(page.getByRole('heading', { name: 'Brötchen' })).toBeVisible()
   await page.getByRole('button', { name: 'Brötchen dazulegen', exact: true }).click()
   await page.getByRole('button', { name: 'Brötchen, 1 mal dazulegen', exact: true }).click()
@@ -86,7 +85,7 @@ for (const width of [320, 390]) {
     if (process.env.SHOTS) {
       await page.screenshot({ path: `${process.env.SHOTS}/theke-${width}-tief.png`, animations: 'disabled' })
       await page.goto('./#/suche')
-      await page.getByRole('link', { name: 'Bäcker', exact: true }).waitFor()
+      await page.getByRole('searchbox').waitFor()
       await page.screenshot({ path: `${process.env.SHOTS}/theke-${width}-eintragen.png`, animations: 'disabled' })
       await page.getByRole('searchbox').fill('Laugen')
       await page.getByText('Laugenbrezel').first().waitFor()

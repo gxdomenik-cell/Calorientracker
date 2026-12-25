@@ -84,8 +84,7 @@ test('Ohne Ziel gibt es Ideen und den Weg zur Zielberechnung', async ({ page, se
 })
 
 test('Eigenes Rezept anlegen, eintragen, ändern und löschen', async ({ page, server }) => {
-  await page.goto('#/suche?mahlzeit=abend')
-  await page.getByRole('link', { name: 'Rezepte' }).click()
+  await page.goto('#/rezepte?mahlzeit=abend')
   await page.getByRole('link', { name: 'Eigenes Rezept anlegen' }).last().click()
   await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
   await page.getByLabel('Name des Rezepts').fill('Omas Nudeltopf')

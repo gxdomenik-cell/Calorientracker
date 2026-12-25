@@ -47,7 +47,7 @@ export function Counter({ title, target, tabs, data, top, start }: {
 
   return (
     <main className={`page sub counter${count ? ' has-bar' : ''}`}>
-      <PageHeader title={title} fallback="/suche">{target.day && <span className="pill">{dayTitle(target.day)}</span>}</PageHeader>
+      <PageHeader title={title} fallback="/heute">{target.day && <span className="pill">{dayTitle(target.day)}</span>}</PageHeader>
       {top?.(chosen)}
       <div className="shelf-list">
         {tabs.length > 1 && <div className="shops" role="group" aria-label="Auswahl">

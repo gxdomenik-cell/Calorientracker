@@ -7,14 +7,14 @@ import { mealOf, useQuick } from '../lib/quick.ts'
 import { go, type Target, targetQuery } from '../lib/router.ts'
 
 /** Essen eintragen: oben die Mahlzeit, darunter suchen, scannen oder Bekanntes mit einem Tipp. */
-export function SearchFood({ target }: { target: Target }) {
+export function SearchFood({ target, own }: { target: Target; /** Gleich mit eigenen Werten statt mit der Suche. */ own: boolean }) {
   const place = { day: target.day, meal: mealOf(target) }
   const { added, isAdded, toggle } = useQuick()
   return (
     <main className={`page sub add${added.length ? ' has-bar' : ''}`}>
-      <PageHeader title="Eintragen">{target.day && <span className="pill">{dayTitle(target.day)}</span>}</PageHeader>
-      <MealTabs value={[place.meal]} onPick={(m) => go(`/suche${targetQuery({ day: target.day, meal: m })}`, true)} />
-      <FoodPicker onPick={(item) => { setDraft(newDraft(place, [item])); go('/mahlzeit') }}
+      <PageHeader title={own ? 'Selbst eintragen' : 'Eintragen'}>{target.day && <span className="pill">{dayTitle(target.day)}</span>}</PageHeader>
+      <MealTabs value={[place.meal]} onPick={(m) => go(`/suche${targetQuery({ day: target.day, meal: m }, own ? { art: 'selbst' } : {})}`, true)} />
+      <FoodPicker own={own} onPick={(item) => { setDraft(newDraft(place, [item])); go('/mahlzeit') }}
         known={{
           place, hidden: added, isAdded: (r) => isAdded(r, place), toggle: (r) => toggle(r, place),
           open: (r) => { setDraft(newDraft(place, r.items, r.name, r.icon)); go('/mahlzeit') },

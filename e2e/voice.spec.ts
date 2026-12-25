@@ -7,8 +7,7 @@ const item = (name: string, grams: number, kcal: number, source = 'bls') => ({ n
 test('Einsprechen: Der Satz wird aufgeschrieben, ausgewertet und geprüft', async ({ page, server }) => {
   server.functions['kz-scan'] = (body) => ({ body: body.mode === 'voice' ? { text: 'Zwei Brötchen mit Käse' }
     : { kind: 'meal', is_food: true, meal_name: 'Brötchen mit Käse', icon: 'bread', hidden_fat_question: null, items: [item('Weizenbrötchen', 110, 270), item('Gouda', 40, 360)] } })
-  await page.goto('./#/suche?mahlzeit=fruehstueck')
-  await page.getByRole('link', { name: 'Einsprechen' }).click()
+  await page.goto('./#/text?art=sprechen&mahlzeit=fruehstueck')
   await expect(page.getByText('Ich höre zu …')).toBeVisible()
   await page.waitForTimeout(700)
   await page.getByRole('button', { name: 'Fertig gesprochen' }).click()
@@ -46,8 +45,7 @@ const MENU = { is_menu: true, dishes: [
 test('Speisekarte: Was noch reinpasst, steht oben, ein Tipp führt zur Prüfansicht', async ({ page, server }) => {
   server.functions['kz-scan'] = () => ({ body: MENU })
   server.tables.kz_entries = [entry({ name: 'Frühstück', time: '00:01', kcal: 1700 })] as never
-  await page.goto('./#/suche?mahlzeit=abend')
-  await page.getByRole('link', { name: 'Speisekarte' }).click()
+  await page.goto('./#/scan?art=karte&mahlzeit=abend')
   await expect(page.getByText('Eine Seite der Speisekarte')).toBeVisible()
   await page.getByRole('button', { name: 'Fotografieren', exact: true }).click()
   await expect(page.locator('.menu-rest')).toContainText('800 kcal')

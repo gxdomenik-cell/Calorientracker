@@ -130,7 +130,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       case '/start': return <Setup />
       case '/scan': return <Scan target={target} mode={scanMode(params.get('art'))} />
       case '/text': return <Describe key={params.get('art')} target={target} speak={params.get('art') === 'sprechen'} />
-      case '/suche': return <SearchFood target={target} />
+      case '/suche': return <SearchFood key={params.get('art')} target={target} own={params.get('art') === 'selbst'} />
       case '/mahlzeit': return <NewMeal />
       case '/baecker': return <Bakery target={target} />
       case '/imbiss': return <Snacks target={target} />
@@ -147,9 +147,9 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       {screen()}
       <Dock path={tab} win={win} hint={hint && tab !== '/kuehlschrank'} onHint={(used) => { setHint(false); if (used) cache.set(`${user}:held`, true) }}
         onWay={(way) => {
-          if (way === 'text') keepKeyboard()
-          else openIfBlocked()
-          go(`/${way === 'text' ? 'text' : 'scan'}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way === 'barcode' || way === 'tabelle' ? { art: way } : {})}`)
+          if (way.camera) openIfBlocked()
+          else if (way.path === '/text' && !way.art) keepKeyboard()
+          go(`${way.path}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way.art ? { art: way.art } : {})}`)
         }} />
       {win && <CardWin win={win} onLeave={() => setWin((w) => w && { ...w, leaving: true })} onClose={() => setWin(null)} />}
       <div className="toast-area" role="status" aria-live="polite">{message && <p className="toast">{message}</p>}</div>

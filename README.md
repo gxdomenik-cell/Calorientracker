@@ -31,7 +31,7 @@ Schlüssel gehören nur dorthin, nie in dieses öffentliche Repo. Suche und Tage
 
 ## So arbeitet der Scan
 
-Eine Kamera mit vier Arten, die sich darin umschalten lassen. Hält man den Kamera-Knopf gedrückt, führen vier Knöpfe direkt dorthin: KI-Scan, Barcode, Nährwerttabelle und Text.
+Eine Kamera mit vier Arten, die sich darin umschalten lassen. Hält man den Kamera-Knopf gedrückt, steigen alle Wege zum Eintragen auf: KI-Scan, Barcode, Tabelle und Speisekarte, daneben Text, Einsprechen, Rezepte und eigene Werte, dann Imbiss, Bäcker, Getränke und Baukasten. Die Seite hinter dem Plus einer Mahlzeit bleibt dafür schlicht: Mahlzeit, Suche und Listen.
 
 - **KI-Scan:** Der Auslöser schickt das Foto zur Auswertung. Große Barcodes liest das Handy nebenbei selbst.
 - **Barcode:** Das Handy liest von allein, aber nur, was im kleinen Viereck liegt.

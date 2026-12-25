@@ -15,8 +15,7 @@ test.beforeEach(async ({ page, server }) => {
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).click()
 
 test('Imbiss: Größe wechseln, mehreres nehmen, zusammen eintragen', async ({ page, server }) => {
-  await page.goto('./#/suche?mahlzeit=mittag')
-  await page.getByRole('link', { name: 'Imbiss', exact: true }).click()
+  await page.goto('./#/imbiss?mahlzeit=mittag')
   await press(page, 'Döner, normal dazulegen')
   const size = page.getByRole('button', { name: /^Pommes: Größe/ })
   const before = await size.textContent()
@@ -142,12 +141,18 @@ for (const width of [320, 390]) {
         const wide = document.documentElement.scrollWidth > innerWidth ? ['Seite zu breit'] : []
         // Kleine runde Knöpfe reagieren auch ein Stück daneben, sieben Wochentage teilen sich die Breite
         const small = [...document.querySelectorAll('main button:not(.plus, .week button), main a')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && (r.width < 43.5 || r.height < 43.5) }).map((b) => `zu klein: ${b.getAttribute('aria-label') ?? b.textContent}`)
-        const cut = [...document.querySelectorAll('.bake strong, .ways a, .tiles a, .scan-modes button, .perch strong, .hours button, .looks button')].filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => `abgeschnitten: ${s.textContent}`)
+        const cut = [...document.querySelectorAll('.bake strong, .drops button, .tiles a, .scan-modes button, .perch strong, .hours button, .looks button')].filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => `abgeschnitten: ${s.textContent}`)
         return [...wide, ...small, ...cut]
       })
       expect.soft(bad, place).toEqual([])
     }
-    for (const path of ['heute', 'suche', 'liebling/neu', 'freunde', 'profil']) {
+    await page.goto('./#/heute')
+    await page.locator('.snap').focus()
+    await page.keyboard.press('ArrowUp')
+    await page.waitForTimeout(700)
+    await check('Kamera-Knopf gehalten')
+    await page.keyboard.press('Escape')
+    for (const path of ['heute', 'suche', 'suche?art=selbst', 'liebling/neu', 'freunde', 'profil']) {
       await page.goto(`./#/${path}`)
       await page.locator('main .card').first().waitFor()
       await check(path)

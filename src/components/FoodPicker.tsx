@@ -1,4 +1,4 @@
-import { BookOpenText, Camera, Check, ChevronDown, ChevronRight, Mic, PencilLine, Plus, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, PencilLine, Plus, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
 import { AppError, deleteFavorite, deleteProduct, loadBakery, loadDrinks, loadFavorites, loadProducts, loadRecent, loadSnacks, messageOf, type OffProduct, searchBrands, searchCatalog, searchFoods } from '../lib/api.ts'
@@ -12,10 +12,9 @@ import { dec, int, NA } from '../lib/format.ts'
 import { findByCode } from '../lib/lookup.ts'
 import { perPortion } from '../lib/dishes.ts'
 import { EMPTY, groupEntries, iconFor } from '../lib/nutrition.ts'
-import { openIfBlocked } from '../lib/phone.ts'
 import { amountText, findPieces, itemFromPiece, pieceKcal } from '../lib/pieces.ts'
 import type { Ready } from '../lib/quick.ts'
-import { go, type Target, targetQuery } from '../lib/router.ts'
+import { go, type Target } from '../lib/router.ts'
 import { allSnacks } from '../lib/snacks.ts'
 import type { Food, Icon, Item, Product } from '../lib/types.ts'
 import { dishLink, useDishes } from './Dishes.tsx'
@@ -79,16 +78,13 @@ const EMPTY_TEXTS: Record<Tab, [picture: string, text: string]> = {
   own: ['milk', 'Gescannte und eigene Produkte stehen hier.'],
 }
 
-/** Was es zum Antippen gibt. [Seite, Bild, Name] */
-const COUNTERS = [['baecker', 'broetchen', 'Bäcker'], ['imbiss', 'doner', 'Imbiss'], ['getraenke', 'cola', 'Getränke'], ['baukasten', 'cheeseburger', 'Baukasten'], ['rezepte', 'pan', 'Rezepte']] as const
-
 const NOTHING = { foods: [], products: [], busy: false, done: '' }
 
-export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item) => void; known?: Known; start?: string }) {
+export function FoodPicker({ onPick, known, start = '', own: byHand = false }: { onPick: (item: Item) => void; known?: Known; start?: string; own?: boolean }) {
   const { changed, toast } = useApp()
   const [text, setText] = useState(start)
   const [state, setState] = useState<{ foods: Food[]; products: OffProduct[]; busy: boolean; error?: string; done: string }>(NOTHING)
-  const [creating, setCreating] = useState<{ barcode: string | null; name: string } | null>(null)
+  const [creating, setCreating] = useState<{ barcode: string | null; name: string } | null>(byHand ? { barcode: null, name: '' } : null)
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState<{ name: string; remove: () => Promise<unknown> } | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -190,15 +186,6 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
       </div>
       {code && <button type="button" className="button" disabled={extra.busy} onClick={byCode}><ScanBarcode size={21} />Barcode suchen</button>}
       {known && !query && <>
-        <div className="ways">
-          <a className="card" href={`#/scan${targetQuery(known.place)}`} onClick={openIfBlocked}><i><Camera size={23} strokeWidth={2.2} /></i>Foto</a>
-          <a className="card" href={`#/text${targetQuery(known.place, { art: 'sprechen' })}`}><i><Mic size={23} strokeWidth={2.2} /></i>Einsprechen</a>
-          <a className="card" href={`#/scan${targetQuery(known.place, { art: 'karte' })}`} onClick={openIfBlocked}><i><BookOpenText size={23} strokeWidth={2.2} /></i>Speisekarte</a>
-        </div>
-        <div className="counters">
-          {COUNTERS.map(([path, pic, label]) => <a key={path} className="card" href={`#/${path}${targetQuery(known.place)}`}><Picture name={pic} size={54} />{label}</a>)}
-          <button type="button" className="card" onClick={create}><Picture name="memo" size={54} />Selbst eintragen</button>
-        </div>
         <Segments label="Listen" value={tab} options={[['recent', 'Zuletzt'], ['liked', 'Lieblinge'], ['own', 'Produkte']]} onChange={(t) => { setChosen(t); setEditing(false) }} />
         {(tab === 'recent' ? eaten : tab === 'liked' ? liked : own).length > 0
           ? <Rows action={tab !== 'recent' && edit}>{tab === 'recent' ? eaten.slice(0, 12).map(readyRow) : tab === 'liked' ? liked.map(readyRow) : own.map(ownRow)}</Rows>
