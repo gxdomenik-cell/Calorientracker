@@ -95,6 +95,10 @@ Die Datenbankfunktion `kz_friends()` ist die einzige Stelle, die etwas über and
 - Gegessen wird in Portionen oder in genauen Gramm. Die Gramm beziehen sich auf das fertige Gericht. Wie viel es wiegt, ist bei den mitgelieferten Rezepten geschätzt (`cooked`), bei eigenen lässt es sich eintragen (`weight`), sonst gilt die Summe der Zutaten.
 - Eingetragen wird erst nach einem Blick auf die Seite „Prüfen“.
 
+## Neue Versionen
+
+`src/lib/worker.ts` findet eine neue Version beim Öffnen und jedes Mal, wenn die App wieder nach vorn kommt. Ist sie ganz geladen und gibt gerade niemand etwas ein (`src/lib/update.ts`), erscheint die große Ladeseite und die App wechselt von allein. Danach zeigt sie einmal, was neu ist. Zu jeder Veröffentlichung gehören deshalb in `src/data/news.ts` eine neue `id` und neue Kacheln.
+
 ## Gut zu wissen
 
 - Die KI erkennt nur Lebensmittel und schätzt Mengen. Die Nährwerte kommen aus der Datenbank. Mengen immer prüfen, Öl und Nüsse besser wiegen.

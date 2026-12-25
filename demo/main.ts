@@ -1,6 +1,8 @@
 import csv from '../data/bls.csv?url'
 import tsv from '../data/products.tsv?url'
+import { NEWS } from '../src/data/news.ts'
 import { fromBerlin } from '../src/lib/dates.ts'
+import { offer, SEEN, showNews } from '../src/lib/update.ts'
 import { buildCatalog } from './catalog.ts'
 import { SUPABASE_URL } from './config.ts'
 import { daily, diary, dishes, favorites, friends, menu, parseFoods, places, PRODUCTS, read, recipes, scan, settings } from './data.ts'
@@ -73,7 +75,7 @@ const keep = () => {
 }
 for (const event of ['pagehide', 'hashchange', 'visibilitychange']) window.addEventListener(event, keep)
 
-async function start(asked: boolean, kept?: Record<string, Row[]>) {
+async function start(asked: boolean, kept?: Record<string, Row[]>, fresh = false) {
   if (running) return
   running = true
   const [foods, brands] = await Promise.all([csv, tsv].map(async (url) => (await real(url)).text())).then(([a, b]) => [parseFoods(a), buildCatalog(b)] as const)
@@ -92,11 +94,13 @@ async function start(asked: boolean, kept?: Record<string, Row[]>) {
   localStorage.clear()
   localStorage.setItem('kz-auth', JSON.stringify(session()))
   document.getElementById('wahl')!.remove()
+  localStorage.setItem(SEEN, NEWS.id)
   await import('../src/main.tsx')
+  if (fresh) offer(showNews)
 }
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('#wahl button')) {
-  button.addEventListener('click', () => { button.disabled = true; start(button.value === 'app') })
+  button.addEventListener('click', () => { button.disabled = true; start(button.value !== 'fragen', undefined, button.value === 'neu') })
 }
 // Eine neue Fassung der Testversion übernimmt, was schon ausprobiert wurde
 hot?.snapshot(() => (running ? { tables: { ...demo.tables, kz_foods: [] } } : null))

@@ -1,6 +1,5 @@
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
-import { registerSW } from 'virtual:pwa-register'
 import { AppContext, type AppState, useData } from './app.tsx'
 import { BottomNav } from './components/BottomNav.tsx'
 import { CardWin } from './components/CardWin.tsx'
@@ -15,6 +14,8 @@ import { openIfBlocked } from './lib/phone.ts'
 import { pushOff, pushSync } from './lib/push.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
+import { currentPhase, onPhase } from './lib/update.ts'
+import { watch } from './lib/worker.ts'
 import { Bakery } from './views/Bakery.tsx'
 import { Builder, clearBuilt } from './views/Builder.tsx'
 import { Describe } from './views/Describe.tsx'
@@ -22,6 +23,7 @@ import { Drinks } from './views/Drinks.tsx'
 import { EditMeal, NewMeal } from './views/Editor.tsx'
 import { FavoriteEditor } from './views/FavoriteEditor.tsx'
 import { Friends } from './views/Friends.tsx'
+import { Fresh } from './views/Fresh.tsx'
 import { Fridge } from './views/Fridge.tsx'
 import { Goals } from './views/Goals.tsx'
 import { History } from './views/History.tsx'
@@ -192,16 +194,13 @@ function SignedIn({ user }: { user: string }) {
 }
 
 trackSteps()
-const updater = { apply: () => {}, listener: (_ready: boolean) => {} }
-const update = registerSW({ onNeedRefresh: () => updater.listener(true) })
-updater.apply = () => { update(true) }
+watch()
 
 function App() {
   const [user, setUser] = useState(storedUser)
-  const [stale, setStale] = useState(false)
+  const phase = useSyncExternalStore(onPhase, currentPhase)
   useEffect(() => { if (!user) paint('scene') }, [user])
   useEffect(() => {
-    updater.listener = setStale
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') { pushOff(false).catch(() => {}); cache.clear(); setDraft(null); setRecipeDraft(null); clearBuilt(); setMenu(null); setUser(null) }
       // Ohne Internet meldet Supabase keine Sitzung, obwohl man noch angemeldet ist
@@ -209,12 +208,8 @@ function App() {
     })
     return () => data.subscription.unsubscribe()
   }, [])
-  return (
-    <>
-      {stale && <div className="banner"><div className="notice"><span>Es gibt eine neue Version.</span><button type="button" className="link" onClick={updater.apply}>Jetzt laden</button></div></div>}
-      {user ? <SignedIn key={user} user={user} /> : <Login />}
-    </>
-  )
+  if (phase !== 'app') return <Fresh phase={phase} />
+  return user ? <SignedIn key={user} user={user} /> : <Login />
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

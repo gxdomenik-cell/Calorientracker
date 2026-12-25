@@ -7,8 +7,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // Neue Fassungen erst auf Fingertipp laden, sonst ginge eine offene Eingabe verloren
-      registerType: 'prompt',
+      // src/lib/worker.ts meldet den Dienst an und lädt neue Versionen erst, wenn gerade niemand etwas eingibt
+      registerType: 'prompt', injectRegister: false,
       manifest: {
         id: '/Calorientracker/', name: 'Panda Pax', short_name: 'Panda Pax', description: 'Ein ruhiges Tagebuch für dein Essen.',
         lang: 'de', display: 'standalone', orientation: 'portrait', background_color: '#EDF1E3', theme_color: '#EDF1E3',
