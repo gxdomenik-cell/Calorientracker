@@ -3,9 +3,12 @@ import { SUPABASE_KEY, SUPABASE_URL } from '../config.ts'
 import { BAKERY_CODES } from './bakery.ts'
 import { berlin, fromBerlin } from './dates.ts'
 import { INGREDIENT_CODES } from './dishes.ts'
+import { DRINK_CODES } from './drinks.ts'
 import type { Sip } from './monsters.ts'
 import { pickPer100, whole } from './nutrition.ts'
-import type { Entry, Favorite, FavoriteItem, Food, Icon, Item, Meal, OwnRecipe, Per100, Product, ProductInput, Settings, Source } from './types.ts'
+import { KIT_CODES } from './kit.ts'
+import { SNACK_CODES } from './snacks.ts'
+import type { Entry, Favorite, Food, Icon, Item, Meal, OwnRecipe, Per100, Product, ProductInput, Settings, Source } from './types.ts'
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { storageKey: 'kz-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -125,6 +128,7 @@ export const isMember = async () => (await run(supabase.from('kz_members').selec
 const NO_SETTINGS: Settings = {
   display_name: null, goal_kcal: null, goal_protein: null, goal_carbs: null, goal_fat: null,
   goal_type: null, sex: null, birth_year: null, height_cm: null, weight_kg: null, target_kg: null, activity: null, pace: null,
+  share_food: false,
 }
 export async function loadSettings(): Promise<Settings> {
   const row = await run(supabase.from('kz_settings').select(Object.keys(NO_SETTINGS).join(',')).maybeSingle())
@@ -191,6 +195,8 @@ export interface MealScan {
   items: { name: string; food_name: string | null; grams: number; grams_min: number; grams_max: number; confidence: string
     unit: 'g' | 'ml'; source: Source; source_ref: string | null; per100: Per100 | null; sure?: boolean; products?: OffProduct[] }[]
 }
+/** Eine Speisekarte: jedes Gericht mit seinen Bestandteilen. */
+export type MenuScan = { is_menu: boolean; dishes: { name: string; items: MealScan['items'] }[] }
 export type LabelScan = { is_label: boolean; name: string | null; brand: string | null; base_unit: 'g' | 'ml' } & Per100
 
 export const scanMeal = (image: string, hint: string, signal: AbortSignal) =>
@@ -198,6 +204,11 @@ export const scanMeal = (image: string, hint: string, signal: AbortSignal) =>
 /** Dasselbe Ergebnis wie bei einem Foto, nur aus einem geschriebenen Satz. */
 export const readMeal = (text: string, signal: AbortSignal) =>
   callFunction<MealScan>('kz-scan', { mode: 'text', text }, { signal })
+/** Schreibt eine Aufnahme auf. audio: Art und Inhalt als JSON. */
+export const listen = (audio: string, signal: AbortSignal) =>
+  callFunction<{ text: string }>('kz-scan', { mode: 'voice', audio: JSON.parse(audio) }, { signal })
+export const scanMenu = (image: string, signal: AbortSignal) =>
+  callFunction<MenuScan>('kz-scan', { mode: 'menu', image }, { signal })
 export const scanLabel = (image: string, signal: AbortSignal) =>
   callFunction<LabelScan>('kz-scan', { mode: 'label', image }, { signal })
 
@@ -276,8 +287,11 @@ const once = (codes: string[]) => {
   return () => (loading ??= (async () => (await run(supabase.from('kz_foods').select('*').in('code', codes))) as Food[])().catch((e) => { loading = null; throw e }))
 }
 export const loadIngredients = once(INGREDIENT_CODES)
-/** Backwaren vom Bäcker, ebenso. */
+/** Backwaren, Imbiss und Getränke, ebenso. */
 export const loadBakery = once(BAKERY_CODES)
+export const loadSnacks = once(SNACK_CODES)
+export const loadDrinks = once(DRINK_CODES)
+export const loadKit = once(KIT_CODES)
 
 export const loadRecipes = async () =>
   (await run(supabase.from('kz_recipes').select('id,name,meals,portions,minutes,steps,weight,items').order('name').limit(500))) as OwnRecipe[]
@@ -291,9 +305,37 @@ export async function saveRecipe(user: string, { items, ...recipe }: Omit<OwnRec
 }
 export const deleteRecipe = (id: string) => run(supabase.from('kz_recipes').delete().eq('id', id))
 
-// ---------- Favoriten ----------
+// ---------- Lieblinge ----------
 
 export const loadFavorites = async () =>
   (await run(supabase.from('kz_favorites').select('id,name,items').order('name'))) as Favorite[]
-export const addFavorite = (name: string, items: FavoriteItem[]) => run(supabase.from('kz_favorites').insert({ name, items }))
+export async function saveFavorite(favorite: Favorite) {
+  needOnline()
+  await run(supabase.from('kz_favorites').upsert(favorite))
+}
 export const deleteFavorite = (id: string) => run(supabase.from('kz_favorites').delete().eq('id', id))
+
+// ---------- Freunde ----------
+
+export interface Friend {
+  name: string | null
+  me: boolean
+  current_days: number
+  best_days: number
+  /** null, solange im eigenen Tagebuch noch kein Monster steht. */
+  cards: Omit<Sip, 'id'>[] | null
+  /** null heißt: nicht freigegeben. */
+  food: { name: string; meal: Meal; icon: Icon; kcal: number }[] | null
+}
+export const loadFriends = async () => (await run(supabase.rpc('kz_friends'))) as Friend[]
+
+// ---------- Erinnerung ----------
+
+export const pushKey = async () => (await run(supabase.rpc('kz_push_key'))) as string | null
+export const loadPush = async (endpoint: string) =>
+  ((await run(supabase.from('kz_push').select('hour').eq('endpoint', endpoint).maybeSingle())) as { hour: number } | null)?.hour ?? null
+export async function savePush(endpoint: string, hour: number) {
+  needOnline()
+  await run(supabase.from('kz_push').upsert({ endpoint, hour }, { onConflict: 'endpoint' }))
+}
+export const removePush = (endpoint: string) => run(supabase.from('kz_push').delete().eq('endpoint', endpoint))

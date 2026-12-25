@@ -134,6 +134,8 @@ export function Camera(props: Props) {
     // Nur den sichtbaren Ausschnitt oder den Rahmen, so ist die Schrift auf Packungen größer
     shoot: async () => {
       const el = video.current
+      // Wer schon drückt, während die Kamera noch angeht, bekommt sein Foto, sobald das Bild da ist
+      if (el && !el.videoWidth) await Promise.race([new Promise((done) => el.addEventListener('loadeddata', done, { once: true })), new Promise((done) => setTimeout(done, 3000))])
       if (!el?.videoWidth) return null
       const { x, y, width, height } = visible(0.06)
       const canvas = document.createElement('canvas')

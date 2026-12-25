@@ -11,7 +11,7 @@ import { go } from '../lib/router.ts'
 const PER_SHELF = 3
 
 /** Eine Karte in groß: kippen mit dem Finger, umdrehen per Tipp. */
-function CardView({ card, onClose }: { card: Card; onClose: () => void }) {
+export function CardView({ card, onClose }: { card: Card; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [turned, setTurned] = useState(false)
   useLayoutEffect(() => {

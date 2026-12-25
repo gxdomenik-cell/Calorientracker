@@ -123,8 +123,8 @@ test('Suchen, Menge ändern, speichern, bearbeiten und löschen', async ({ page,
   await page.getByLabel('Lebensmittel suchen').fill('Raps')
   await page.getByRole('button', { name: /Rapsöl/ }).click()
   await page.getByRole('textbox', { name: 'Menge Rapsöl/Rüböl' }).fill('5')
-  await page.getByRole('button', { name: 'Als Favorit merken' }).click()
-  await expect(page.getByText('Als Favorit gemerkt')).toBeVisible()
+  await page.getByRole('button', { name: 'Als Liebling merken' }).click()
+  await expect(page.getByText('Bei Lieblinge gespeichert')).toBeVisible()
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page.locator('.food-row')).toHaveCount(1)
   await expect(page.locator('.food-row')).toContainText('Porridge254 kcal')
@@ -135,13 +135,13 @@ test('Suchen, Menge ändern, speichern, bearbeiten und löschen', async ({ page,
   await page.getByRole('button', { name: 'Essen hinzufügen', exact: true }).click()
   await page.getByRole('link', { name: 'Suchen' }).click()
   await expect(page.locator('.meal-tabs [aria-pressed=true]')).toHaveText('Mittagessen')
-  await page.getByRole('button', { name: 'Favoriten' }).click()
+  await page.getByRole('button', { name: 'Lieblinge' }).click()
   await page.getByRole('button', { name: /^Porridge.*kcal/ }).click()
   await expect(page.getByRole('button', { name: /^Mittagessen, Heute/ })).toBeVisible()
   await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
   await expect(page.locator('.food-row')).toHaveCount(2)
   await page.goto('#/suche')
-  await page.getByRole('button', { name: 'Favoriten' }).click()
+  await page.getByRole('button', { name: 'Lieblinge' }).click()
   await page.getByRole('button', { name: 'Bearbeiten' }).click()
   await page.getByRole('button', { name: 'Porridge löschen' }).click()
   await page.getByRole('button', { name: 'Löschen', exact: true }).click()
@@ -683,10 +683,31 @@ test('Bekanntes mit einem Tipp eintragen und zurücknehmen', async ({ page, serv
   await expect(page.locator('.week [aria-pressed=true]')).toHaveText('M21')
   await expect(page.locator('.meal h2')).toHaveText(['Frühstück', 'Abendessen'])
 
-  // Kamera und Handeingabe behalten Tag und Mahlzeit
-  await page.getByRole('button', { name: 'Snack hinzufügen' }).click()
-  await page.getByRole('link', { name: 'Foto oder Barcode' }).click()
-  await expect(page).toHaveURL(/#\/scan\?tag=2026-12-21&mahlzeit=snack$/)
+  // Die Kamera behält den Tag
+  await page.getByRole('button', { name: 'Essen hinzufügen', exact: true }).click()
+  await expect(page).toHaveURL(/#\/scan\?tag=2026-12-21$/)
+})
+
+test('Getränke aus dem Tagebuch füllen den Wasserzähler, egal wie sie eingetragen wurden', async ({ page, server }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const cola = { source: 'product', source_ref: '5449000000996', unit: 'ml', amount: 500, kcal: 210, kcal_100: 42 }
+  server.tables.kz_entries = [entry({ name: 'Suppe', time: '00:01', kcal: 300 })] as never
+  server.tables.kz_favorites = [{ id: 'f1', user_id: USER, name: 'Große Cola', items: [{ name: 'Coca-Cola', ...cola, per100: per100(42, 0, 10.6, 0), icon: 'drink', meal: 'snack' }] }] as never
+  await page.goto('')
+  const water = page.getByRole('region', { name: 'Wasser' })
+  await expect(water).toContainText('0,0 l')
+  await page.getByRole('button', { name: 'Große Cola eintragen' }).click()
+  await expect(water).toContainText('0,5 l')
+  // Selbst dazugetippt wurde nichts, also gibt es auch nichts abzuziehen
+  await expect(water.getByRole('button', { name: 'Ein Glas weniger' })).toHaveCount(0)
+  expect(server.tables.kz_daily).toHaveLength(0)
+  await water.getByRole('button', { name: 'Ein Glas Wasser dazu' }).click()
+  await expect(water).toContainText('0,75 l')
+  await water.getByRole('button', { name: 'Ein Glas weniger' }).click()
+  await expect(water).toContainText('0,5 l')
+  // Wieder entfernt, wieder weg
+  await page.getByRole('button', { name: 'Große Cola wieder entfernen' }).click()
+  await expect(water).toContainText('0,0 l')
 })
 
 test('Wasser ohne Internet springt zurück und erklärt den Grund', async ({ page, context }) => {

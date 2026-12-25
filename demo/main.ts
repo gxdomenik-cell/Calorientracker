@@ -3,14 +3,15 @@ import tsv from '../data/products.tsv?url'
 import { fromBerlin } from '../src/lib/dates.ts'
 import { buildCatalog } from './catalog.ts'
 import { SUPABASE_URL } from './config.ts'
-import { daily, diary, favorites, parseFoods, PRODUCTS, read, recipes, scan, settings } from './data.ts'
+import { daily, diary, favorites, friends, menu, parseFoods, PRODUCTS, read, recipes, scan, settings } from './data.ts'
 import { Memory, type Row, session, USER } from './server.ts'
 
 const ALIAS: Record<string, string> = { ei: 'hühnerei', eier: 'hühnerei', nudeln: 'teigwaren', pasta: 'teigwaren', spaghetti: 'teigwaren', brokkoli: 'broccoli', quark: 'speisequark' }
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 class Demo extends Memory {
-  tables: Record<string, Row[]> = { kz_members: [{ user_id: USER }], kz_settings: [], kz_foods: [], kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [], kz_recipes: [] }
+  tables: Record<string, Row[]> = { kz_members: [{ user_id: USER }], kz_settings: [], kz_foods: [], kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [], kz_recipes: [], kz_push: [] }
+  friends = friends()
   scans = 0
   /** Echte Produkte zu einem Barcode, aus derselben Liste wie die Suche. */
   find: (code: string) => object | null = () => null
@@ -24,6 +25,8 @@ class Demo extends Memory {
   async call(name: string, body: Row): Promise<unknown> {
     if (name === 'kz-scan') {
       await pause(1800)
+      if (body.mode === 'voice') return { text: 'Zwei Brötchen mit Käse und ein Glas Milch' }
+      if (body.mode === 'menu') return menu(this.tables.kz_foods)
       if (body.mode === 'text') return read(String(body.text), this.tables.kz_foods, this.match, this.brands)
       return body.mode === 'label' ? { is_label: true, name: 'Beispielriegel', brand: null, base_unit: 'g', kcal: 410, protein: 8, carbs: 60, fat: 15, sugar: 22, fiber: null, sat_fat: 3, salt: 0.4 } : scan(this.scans++, this.tables.kz_foods)
     }

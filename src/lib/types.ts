@@ -86,7 +86,7 @@ export interface Item {
 }
 
 export interface Favorite { id: string; name: string; items: FavoriteItem[] }
-export type FavoriteItem = Omit<Item, 'key' | 'id' | 'range' | 'product' | 'choices' | 'sure' | 'image'> & { icon?: Icon }
+export type FavoriteItem = Omit<Item, 'key' | 'id' | 'range' | 'product' | 'choices' | 'sure' | 'image'> & { icon?: Icon; meal?: Meal }
 
 /** Ein eigenes Rezept, so wie es gespeichert wird. */
 export interface OwnRecipe {
@@ -107,4 +107,6 @@ export interface Settings extends Body {
   goal_protein: number | null
   goal_carbs: number | null
   goal_fat: number | null
+  /** Freunde sehen, was es heute gab. Von sich aus sieht es niemand. */
+  share_food: boolean
 }

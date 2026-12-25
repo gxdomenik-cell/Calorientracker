@@ -1,8 +1,9 @@
 import type { MealDraft, MealScan, OffProduct } from './api.ts'
 import { berlin, suggestMeal } from './dates.ts'
-import { defaultName, EMPTY, iconFor, per100Of, pickPer100, pieceOf, uid } from './nutrition.ts'
+import { defaultName, EMPTY, iconFor, per100Of, pickPer100, pieceOf, portion, total, uid, whole } from './nutrition.ts'
+import type { Ready } from './quick.ts'
 import type { Target } from './router.ts'
-import { type Entry, type Favorite, type Food, type Icon, type Item, MEALS, type Meal, type Product, type ProductInput } from './types.ts'
+import { type Entry, type Favorite, type FavoriteItem, type Food, type Icon, type Item, MEALS, type Meal, type Product, type ProductInput } from './types.ts'
 
 /** Noch nicht gespeicherte Mahlzeit. Lebt nur im Arbeitsspeicher, auch das Foto. */
 export interface Draft extends MealDraft { photo?: Blob; fatQuestion?: string | null }
@@ -38,7 +39,12 @@ export const itemFromProduct = (p: ProductInput | Product, save = false): Item =
 })
 
 export const itemsFromFavorite = (f: Favorite): Item[] =>
-  f.items.map(({ icon: _icon, ...i }) => ({ ...i, key: uid(), per100: pickPer100(i.per100) }))
+  f.items.map(({ icon: _icon, meal: _meal, ...i }) => ({ ...i, key: uid(), per100: pickPer100(i.per100) }))
+export const favoriteItems = (items: Item[], icon: Icon, meal: Meal): FavoriteItem[] =>
+  items.map(({ name, amount, pieces, unit, per100, source, source_ref }) => ({ name, amount, pieces, unit, per100, source, source_ref, icon, meal }))
+export const readyOf = (f: Favorite): Ready => ({
+  name: f.name, icon: f.items[0]?.icon ?? iconFor(f.items), items: itemsFromFavorite(f), favorite: f.id, kcal: total(f.items.map((i) => portion(i.per100.kcal, whole(i)))).value,
+})
 
 /** Schon einmal Gegessenes noch einmal, mit denselben Mengen. */
 export const itemsFromEntries = (list: Entry[]): Item[] =>
@@ -54,7 +60,7 @@ export const switchProduct = (item: Item, p: OffProduct): Item => ({
   ...itemFromProduct(productFromOff(p), !p.own), key: item.key, id: item.id, amount: item.amount, pieces: item.pieces, choices: item.choices, sure: true,
 })
 
-export const itemsFromScan = (scan: MealScan): Item[] => scan.items.map((i) => {
+export const itemsFromScan = (scan: Pick<MealScan, 'items'>): Item[] => scan.items.map((i) => {
   const base: Item = {
     key: uid(), name: i.food_name ?? i.name, amount: Math.round(i.grams), unit: i.unit ?? 'g',
     per100: i.per100 ?? EMPTY, source: i.source, source_ref: i.source_ref, range: [i.grams_min, i.grams_max],

@@ -68,6 +68,15 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
   )
 }
 
+/** Schalter für an und aus, die ganze Zeile lässt sich antippen. */
+export function Switch({ label, icon, checked, disabled, onChange }: { label: string; icon?: ReactNode; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" role="switch" className="switch" aria-checked={checked} disabled={disabled} onClick={() => { onChange(!checked); navigator.vibrate?.(8) }}>
+      {icon && <i className="switch-icon">{icon}</i>}<span>{label}</span><i className="knob" aria-hidden="true" />
+    </button>
+  )
+}
+
 /** Zählt in ganzen Schritten hoch und runter. */
 export function Stepper({ label, text, value, min = 1, max, onChange }: { label: string; text: string; value: number; min?: number; max: number; onChange: (n: number) => void }) {
   const move = (n: number) => { onChange(n); navigator.vibrate?.(5) }
@@ -166,3 +175,10 @@ export function NumberInput({ value, onChange, unit, label, id, placeholder }: {
     </span>
   )
 }
+
+/** Steigt in einer Kachel nach oben, share: 0 bis 1. */
+export const Waves = ({ share }: { share: number }) => (
+  <div className="waves" aria-hidden="true" style={{ height: `${6 + Math.min(1, share) * 88}%` }}>
+    {[0, 1].map((i) => <svg key={i} viewBox="0 0 400 200" preserveAspectRatio="none"><path d="M0 12Q50 0 100 12T200 12T300 12T400 12V200H0Z" /></svg>)}
+  </div>
+)

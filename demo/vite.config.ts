@@ -12,7 +12,8 @@ export default defineConfig({
     {
       name: 'testversion',
       enforce: 'pre',
-      resolveId: (id) => (id === 'virtual:pwa-register' ? here('pwa.ts') : id.endsWith('/config.ts') ? here('config.ts') : null),
+      resolveId: (id, from) => (id === 'virtual:pwa-register' ? here('pwa.ts') : id.endsWith('/config.ts') ? here('config.ts') : id.endsWith('/push.ts') ? here('push.ts')
+        : id.endsWith('/recorder.ts') && !from?.includes('/demo/') ? here('recorder.ts') : null),
     },
     react(),
   ],

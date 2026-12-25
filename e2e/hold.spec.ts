@@ -26,27 +26,29 @@ async function press(page: Page) {
   await page.mouse.move(x, y)
   await page.mouse.down()
   await expect(drop(page, 'Text')).toBeVisible()
-  // Alle vier übereinander, jeder frei und gut zu treffen
-  await expect.poll(async () => (await middle(page, drop(page, 'Text'))).y - y).toBeCloseTo(-304, 0)
+  // Der oberste über dem Daumen steht an seinem Platz
+  await expect.poll(async () => { const box = (await drop(page, 'Speisekarte').locator('i').boundingBox())!; return box.y + box.height / 2 - y }).toBeCloseTo(-404, 0)
 }
 async function hold(page: Page) { await press(page); await page.mouse.up() }
 
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(NOW) })
 
-test('Kamera-Knopf halten: vier Knöpfe steigen auf, jeder führt woandershin', async ({ page }) => {
+test('Kamera-Knopf halten: alle Wege steigen auf, jeder führt woandershin', async ({ page }) => {
   await page.goto('')
   const rest = await snap(page).boundingBox()
   await hold(page)
-  await expect(page.locator('.drops button')).toHaveText(['KI-Scan', 'Barcode', 'Nährwerttabelle', 'Text'])
+  await expect(page.locator('.drops button')).toHaveText(['KI-Scan', 'Barcode', 'Tabelle', 'Speisekarte', 'Text', 'Einsprechen', 'Rezepte', 'Selbst eintragen', 'Imbiss', 'Bäcker', 'Getränke', 'Baukasten'])
   const boxes = await Promise.all((await page.locator('.drops i').all()).map((i) => i.boundingBox()))
   for (const [i, box] of boxes.entries()) {
     expect(box!.width).toBeGreaterThanOrEqual(60)
-    if (i) expect(box!.y + box!.height).toBeLessThan(boxes[i - 1]!.y)
+    if (i % 4) expect(box!.y + box!.height).toBeLessThan(boxes[i - 1]!.y)
+    if (i > 3) expect(box!.x + box!.width).toBeLessThan(boxes[i - 4]!.x)
   }
   expect(await page.locator('.liquid path').getAttribute('d')).toContain('a30 30')
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/tropfen.png` })
 
-  for (const [name, hash] of [['Barcode', '#/scan?art=barcode'], ['Nährwerttabelle', '#/scan?art=tabelle'], ['KI-Scan', '#/scan'], ['Text', '#/text']]) {
+  for (const [name, hash] of [['Barcode', '#/scan?art=barcode'], ['Tabelle', '#/scan?art=tabelle'], ['KI-Scan', '#/scan'], ['Speisekarte', '#/scan?art=karte'], ['Text', '#/text'], ['Einsprechen', '#/text?art=sprechen'],
+    ['Rezepte', '#/rezepte'], ['Selbst eintragen', '#/suche?art=selbst'], ['Imbiss', '#/imbiss'], ['Bäcker', '#/baecker'], ['Getränke', '#/getraenke'], ['Baukasten', '#/baukasten']]) {
     if (name !== 'Barcode') await hold(page)
     await drop(page, name).click()
     await expect.poll(() => new URL(page.url()).hash).toBe(hash)
@@ -62,9 +64,28 @@ test('Kamera-Knopf halten: vier Knöpfe steigen auf, jeder führt woandershin', 
 test('Wer sofort zurückgeht, findet die Knöpfe geschlossen vor', async ({ page }) => {
   await page.goto('')
   await hold(page)
-  await page.evaluate(() => { document.querySelector<HTMLElement>('[data-way=text]')!.click(); history.back() })
+  await page.evaluate(() => { document.querySelector<HTMLElement>('[data-way="4"]')!.click(); history.back() })
   await expect(page.locator('.drops, .veil, .liquid')).toHaveCount(0)
   await expect(snap(page)).toHaveAttribute('aria-label', 'Essen hinzufügen')
+})
+
+test('Eintragen über das Plus: nur Mahlzeit, Suche und Listen. Eigene Werte gibt es im Kamera-Knopf', async ({ page, server }) => {
+  await page.goto('')
+  await page.getByRole('button', { name: 'Abendessen hinzufügen' }).click()
+  await expect(page.getByLabel('Lebensmittel suchen')).toBeVisible()
+  await expect(page.locator('.picker')).toHaveText('ZuletztLieblingeProdukteHier steht bald, was du gern isst.')
+
+  await page.goto('')
+  await hold(page)
+  await drop(page, 'Selbst eintragen').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Selbst eintragen')
+  await page.getByRole('button', { name: 'Snack' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Omas Kuchen')
+  await page.getByRole('textbox', { name: 'Kalorien' }).fill('350')
+  await page.getByRole('button', { name: 'Übernehmen' }).click()
+  await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
+  await expect(page.locator('.food-row')).toContainText('Omas Kuchen')
+  expect(server.tables.kz_entries[0]).toMatchObject({ source: 'manual', meal: 'snack', kcal: 350 })
 })
 
 test('Hochziehen und Loslassen wählt in einem Zug', async ({ page }) => {
@@ -122,7 +143,8 @@ test.describe('Weniger Bewegung', () => {
     await snap(page).focus()
     await page.keyboard.press('ArrowUp')
     const { y } = await middle(page)
-    expect((await middle(page, drop(page, 'Text'))).y - y).toBeCloseTo(-304, 0)
+    const box = (await drop(page, 'Speisekarte').locator('i').boundingBox())!
+    expect(box.y + box.height / 2 - y).toBeCloseTo(-404, 0)
     await page.keyboard.press('Escape')
     await expect(page.locator('.drops')).toHaveCount(0)
   })
@@ -193,7 +215,9 @@ test('Zurück bleibt in der App, auch wenn eine Seite direkt geöffnet wurde', a
     await expect.poll(hash).toBe(home)
   }
   // Von dort geht es wieder ganz normal vor und zurück, auch nach dem Umschalten in der Kamera
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rezepte')
   await page.goto('#/verlauf')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Verlauf')
   await page.reload()
   await snap(page).click()
   await page.getByRole('button', { name: 'Barcode', exact: true }).click()

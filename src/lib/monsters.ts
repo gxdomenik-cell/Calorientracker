@@ -91,7 +91,7 @@ export const tierIndex = (count: number) => Math.max(0, TIERS.findLastIndex((t) 
 export const tierOf = (count: number) => TIERS[tierIndex(count)]
 
 /** Alle Karten in der Reihenfolge, in der sie dazukamen. sips: vom ältesten zum neuesten. */
-export function collect(sips: Sip[]): Card[] {
+export function collect(sips: Omit<Sip, 'id'>[]): Card[] {
   const cards = new Map<string, Card>()
   for (const sip of sips) {
     const sort = sortOf(sip)

@@ -19,7 +19,7 @@ export default defineConfig({
         ],
       },
       // Nur die Oberfläche liegt im Zwischenspeicher, nie Antworten vom Server oder Fotos
-      workbox: { globIgnores: ['**/*{cyrillic,greek,vietnamese}*'], globPatterns: ['**/*.{js,css,html,woff2,webp,svg,wasm}'], maximumFileSizeToCacheInBytes: 3_000_000 },
+      workbox: { importScripts: ['push.js'], globIgnores: ['**/*{cyrillic,greek,vietnamese}*', 'push.js'], globPatterns: ['**/*.{js,css,html,woff2,webp,svg,wasm}'], maximumFileSizeToCacheInBytes: 3_000_000 },
     }),
   ],
   // Bilder als eigene Dateien, damit der Start schnell bleibt

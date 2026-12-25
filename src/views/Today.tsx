@@ -2,13 +2,17 @@ import { ChevronDown, Plus } from 'lucide-react'
 import { useRef } from 'react'
 import { useApp, useData } from '../app.tsx'
 import { Water, Weight } from '../components/Daily.tsx'
+import { CaffeineRow } from '../components/Caffeine.tsx'
 import { IdeaRail } from '../components/Dishes.tsx'
+import { FavoriteRail } from '../components/Favorites.tsx'
 import { FoodPicture, Picture } from '../components/Picture.tsx'
 import { MiniRing, Ring } from '../components/Rings.tsx'
 import { Scene } from '../components/Scene.tsx'
 import { MacroDots, Notice, useCount } from '../components/ui.tsx'
 import { loadDaily, loadDiaryDays, loadEntries, loadProducts } from '../lib/api.ts'
+import { caffeineOf } from '../lib/caffeine.ts'
 import { addDays, dateLong, dayTitle, range, today, weekdayLetter, weekStart } from '../lib/dates.ts'
+import { fluidOf } from '../lib/fluid.ts'
 import { grams, int } from '../lib/format.ts'
 import { groupEntries, total } from '../lib/nutrition.ts'
 import { groupImage, MEAL_PICTURES } from '../lib/pictures.ts'
@@ -90,6 +94,7 @@ export function Today({ day }: { day: string }) {
           <Macro name="Fett" food="avocado" entries={entries} field="fat" goal={settings.goal_fat} />
         </ul>
         {error && <Notice onRetry={retry}>{error}</Notice>}
+        {day <= now && <FavoriteRail key={day} day={day === now ? undefined : day} />}
         {data === undefined && !error ? <p className="empty" role="status">Lädt …</p> : MEALS.map((meal) => {
           const own = groups.filter((g) => g.meal === meal)
           if (own.length === 0) return (
@@ -116,7 +121,8 @@ export function Today({ day }: { day: string }) {
           )
         })}
         {day === now && <IdeaRail day={day} />}
-        {day <= now && <div className="tiles"><Water key={day} day={day} saved={daily.data && (daily.data.find((d) => d.day === day)?.water_ml ?? 0)} /><Weight day={day} /></div>}
+        {day <= now && <div className="tiles"><Water key={day} day={day} saved={daily.data && (daily.data.find((d) => d.day === day)?.water_ml ?? 0)} drunk={fluidOf(entries)} /><Weight day={day} /></div>}
+        <CaffeineRow sum={caffeineOf(entries)} day={day === now ? undefined : day} />
       </div>
     </main>
   )

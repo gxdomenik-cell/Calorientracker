@@ -5,7 +5,7 @@ import { entriesToCsv } from '../../src/lib/csv.ts'
 import { addDays, addMonths, berlin, dayTitle, fromBerlin, monthDays, suggestMeal, weekdayShort, weekStart } from '../../src/lib/dates.ts'
 import { grams, int, parseNumber, plain } from '../../src/lib/format.ts'
 import { average, sumByDay } from '../../src/lib/history.ts'
-import { ballOf, column, neck, newDrops, restY, step } from '../../src/lib/liquid.ts'
+import { ballOf, layout, neck, newDrops, shape, step } from '../../src/lib/liquid.ts'
 import { defaultName, EMPTY, groupEntries, iconFor, looksWrong, portion, shares, total, pieceOf, whole } from '../../src/lib/nutrition.ts'
 import type { Entry } from '../../src/lib/types.ts'
 import { streak } from '../../src/lib/streak.ts'
@@ -185,38 +185,51 @@ describe('CSV', () => {
 })
 
 describe('Flüssige Knöpfe', () => {
+  const { spots } = layout(12, 390, 844, 287)
   const run = (drops: ReturnType<typeof newDrops>, open: boolean, seconds: number, hot = -1) => {
     for (let t = 0; t < seconds; t += 1 / 60) if (step(drops, open, hot, 1 / 60)) return t
     return Infinity
   }
   it('steigen auf, kommen zur Ruhe und fließen vollständig zurück', () => {
-    const drops = newDrops(4)
+    const drops = newDrops(12)
     expect(run(drops, true, 3)).toBeLessThan(1.2)
-    expect(drops.map((d, i) => ballOf(d, i))).toEqual([0, 1, 2, 3].map((i) => ({ y: restY(i), r: 30 })))
+    expect(drops.map((d, i) => ballOf(d, spots[i]))).toEqual(spots.map((s) => ({ ...s, r: 30 })))
     // Oben hängt kein Tropfen mehr am anderen
-    expect(column(drops).match(/C/g)).toBeNull()
+    expect(shape(drops, spots).match(/C/g)).toBeNull()
     expect(run(drops, false, 3)).toBeLessThan(0.8)
     expect(drops.every((d) => d.p === 0 && d.v === 0)).toBe(true)
   })
   it('hängen unterwegs zusammen und zeichnen nie ungültige Zahlen', () => {
     for (const fps of [15, 30, 60, 120]) {
-      const drops = newDrops(4)
+      const drops = newDrops(12)
       let joined = 0
       for (let i = 0; i < fps * 3; i++) {
         step(drops, i < fps * 1.5, i % 7 === 0 ? 2 : -1, Math.min(0.032, 1 / fps))
-        const path = column(drops)
+        const path = shape(drops, spots)
         expect(path).not.toMatch(/NaN|Infinity/)
         if (path.includes('C')) joined++
       }
       expect(joined).toBeGreaterThan(2)
     }
   })
+  it('stehen auf jedem Bildschirm ganz im Bild und überdecken sich nicht', () => {
+    for (const [width, height, button] of [[390, 844, 287], [390, 844, 314], [320, 568, 279], [430, 932, 330], [844, 390, 514], [820, 1180, 502]]) {
+      const { spots, cell } = layout(12, width, height, button)
+      for (const [i, { x, y }] of spots.entries()) {
+        expect(button + x - cell / 2).toBeGreaterThanOrEqual(0)
+        expect(button + x + cell / 2).toBeLessThanOrEqual(width)
+        // Der Knopf selbst sitzt bis zu 65 über dem unteren Rand
+        expect(y + 30 + 65).toBeLessThan(height)
+        for (const other of spots.slice(i + 1)) expect(Math.hypot(other.x - x, other.y - y)).toBeGreaterThan(78)
+      }
+    }
+  })
   it('lassen den Hals mit dem Abstand dünner werden und dann reißen', () => {
-    const width = (d: number) => Math.abs(Number(neck({ y: 0, r: 16 }, { y: d, r: 16 }).match(/^M([\d.-]+)/)?.[1] ?? 0))
+    const width = (d: number) => Math.abs(Number(neck({ x: 0, y: 0, r: 16 }, { x: 0, y: d, r: 16 }).match(/^M([\d.-]+)/)?.[1] ?? 0))
     expect(width(34)).toBeGreaterThan(width(45))
     expect(width(45)).toBeGreaterThan(width(60))
-    expect(neck({ y: 0, r: 16 }, { y: 80, r: 16 })).toBe('')
-    expect(neck({ y: 0, r: 30 }, { y: 5, r: 14 })).toBe('')
+    expect(neck({ x: 0, y: 0, r: 16 }, { x: 0, y: 80, r: 16 })).toBe('')
+    expect(neck({ x: 0, y: 0, r: 30 }, { x: 0, y: 5, r: 14 })).toBe('')
   })
 })
 

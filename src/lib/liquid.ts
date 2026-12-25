@@ -1,25 +1,36 @@
-// Flüssige Tropfen: Ein Knopf treibt eine Säule nach oben, die in einzelne Tropfen zerreißt.
+// Flüssige Tropfen: Aus einem Knopf quellen Säulen, die in einzelne Tropfen zerreißen und sich als Raster ordnen.
 
 /** p: Weg von 0 (im Knopf) bis 1 (am Platz), v: Tempo, hot: 0 bis 1, wie sehr der Finger darauf liegt. */
 export interface Drop { p: number; v: number; hot: number }
-export interface Ball { y: number; r: number }
+export interface Spot { x: number; y: number }
+export interface Ball extends Spot { r: number }
 
-const GAP = 74
+/** Tropfen je Gruppe. Eine Gruppe steht übereinander. */
+export const ROWS = 4
+/** Reihe zu Reihe, mit Platz für den Namen unter jedem Tropfen. */
+const PITCH = 100
 /** So weit reicht ein Hals, bevor er reißt. Kleiner als der Abstand in Ruhe, damit am Ende jeder Tropfen frei ist. */
-const REACH = 66
-export const BUTTON: Ball = { y: 0, r: 30 }
+const REACH = 78
+export const BUTTON: Ball = { x: 0, y: 0, r: 30 }
 
-export const restY = (index: number) => 82 + index * GAP
+/** Plätze rund um die Bildschirmmitte, gemessen vom Knopf aus, y nach oben. Die erste Gruppe steht rechts, über dem Daumen. Quer gehalten stehen die Gruppen zweireihig. */
+export function layout(count: number, width: number, height: number, button: number): { spots: Spot[]; cell: number } {
+  const rows = height < 540 ? ROWS / 2 : ROWS
+  const columns = Math.ceil(count / rows)
+  const cell = Math.min(116, (width - 16) / columns)
+  const pitch = Math.min(PITCH, (height - 60) / (rows + 0.6))
+  return { cell, spots: Array.from({ length: count }, (_, i) => ({ x: width / 2 + ((columns - 1) / 2 - Math.floor(i / rows)) * cell - button, y: 104 + (i % rows) * pitch })) }
+}
 export const newDrops = (count: number): Drop[] => Array.from({ length: count }, () => ({ p: 0, v: 0, hot: 0 }))
 
-/** Ein Zeitschritt. Der oberste Tropfen zieht vorneweg, so dehnt sich die Säule. Gibt zurück, ob alles ruht. */
+/** Ein Zeitschritt. Der oberste Tropfen einer Gruppe zieht vorneweg, so dehnt sich die Säule. Gibt zurück, ob alles ruht. */
 export function step(drops: Drop[], open: boolean, hot: number, seconds: number): boolean {
   let still = true
   drops.forEach((d, i) => {
     const goal = open ? 1 : 0
-    const lead = i / Math.max(1, drops.length - 1)
-    const pull = open ? 190 + 110 * lead : 420 - 120 * lead
-    const drag = open ? 19 : 38
+    const lead = (i % ROWS) / (ROWS - 1)
+    const pull = open ? 200 + 100 * lead - 18 * Math.floor(i / ROWS) : 420 - 120 * lead
+    const drag = open ? 22 : 38
     // Kleine Schritte halten die Feder auch bei langsamen Bildern ruhig
     for (let t = 0; t < 4; t++) {
       d.v += ((goal - d.p) * pull - d.v * drag) * (seconds / 4)
@@ -34,12 +45,12 @@ export function step(drops: Drop[], open: boolean, hot: number, seconds: number)
   return still
 }
 
-/** Unterwegs sind die Tropfen klein und wachsen erst oben auf volle Größe. */
-export const ballOf = (d: Drop, index: number): Ball => ({ y: d.p * restY(index), r: 14 + 16 * Math.min(1, Math.max(0, d.p)) ** 2 + 5 * d.hot })
+/** Erst steigen die Tropfen auf, dann fächern sie zur Seite. Unterwegs sind sie klein und wachsen erst oben auf volle Größe. */
+export const ballOf = (d: Drop, spot: Spot): Ball => ({ x: spot.x * (d.p > 1 ? d.p : Math.max(0, d.p) ** 1.7), y: spot.y * d.p, r: 14 + 16 * Math.min(1, Math.max(0, d.p)) ** 2 + 4 * d.hot })
 
-/** Hals zwischen zwei übereinanderliegenden Kreisen. Wird mit dem Abstand dünner und reißt dann ab. */
+/** Hals zwischen zwei Kreisen. Wird mit dem Abstand dünner und reißt dann ab. */
 export function neck(a: Ball, b: Ball): string {
-  const d = b.y - a.y
+  const d = Math.hypot(b.x - a.x, b.y - a.y)
   const touch = a.r + b.r
   if (d >= Math.max(REACH, touch) || d <= Math.abs(a.r - b.r)) return ''
   const overlap = d < touch
@@ -47,23 +58,24 @@ export function neck(a: Ball, b: Ball): string {
   const ub = overlap ? Math.acos((b.r ** 2 + d ** 2 - a.r ** 2) / (2 * b.r * d)) : 0
   const spread = Math.acos((a.r - b.r) / d)
   const thick = 0.62 * (overlap ? 1 : 1 - (d - touch) / (REACH - touch)) + 0.04
-  // Winkel von der Senkrechten aus gemessen, links und rechts gespiegelt
+  // Gerechnet wird, als stünde b senkrecht über a, die Winkel gelten links und rechts gespiegelt
   const from = ua + (spread - ua) * thick
   const to = ub + (Math.PI - ub - spread) * thick
-  const ax = Math.sin(from) * a.r, ay = a.y + Math.cos(from) * a.r
-  const bx = Math.sin(to) * b.r, by = b.y - Math.cos(to) * b.r
+  const ax = Math.sin(from) * a.r, ay = Math.cos(from) * a.r
+  const bx = Math.sin(to) * b.r, by = d - Math.cos(to) * b.r
   const bend = Math.min(thick * 2.4, Math.hypot(ax - bx, ay - by) / touch) * Math.min(1, (d * 2) / touch)
   const cax = ax - Math.cos(from) * a.r * bend, cay = ay + Math.sin(from) * a.r * bend
   const cbx = bx - Math.cos(to) * b.r * bend, cby = by - Math.sin(to) * b.r * bend
-  const n = (v: number) => v.toFixed(2)
-  // In der Zeichnung zeigt die Achse nach unten, deshalb das Minus
-  return `M${n(ax)} ${n(-ay)}C${n(cax)} ${n(-cay)} ${n(cbx)} ${n(-cby)} ${n(bx)} ${n(-by)}L${n(-bx)} ${n(-by)}C${n(-cbx)} ${n(-cby)} ${n(-cax)} ${n(-cay)} ${n(-ax)} ${n(-ay)}Z`
+  // Erst hier in die echte Richtung gedreht. In der Zeichnung zeigt die Achse nach unten, deshalb das Minus.
+  const ux = (b.x - a.x) / d, uy = (b.y - a.y) / d
+  const at = (x: number, y: number) => `${(a.x + x * uy + y * ux).toFixed(2)} ${(-(a.y - x * ux + y * uy)).toFixed(2)}`
+  return `M${at(ax, ay)}C${at(cax, cay)} ${at(cbx, cby)} ${at(bx, by)}L${at(-bx, by)}C${at(-cbx, cby)} ${at(-cax, cay)} ${at(-ax, ay)}Z`
 }
 
-const circle = ({ y, r }: Ball) => `M${-r} ${(-y).toFixed(2)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
+const circle = ({ x, y, r }: Ball) => `M${(x - r).toFixed(2)} ${(-y).toFixed(2)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
 
-/** Die ganze Säule als eine Form. */
-export function column(drops: Drop[]): string {
-  const balls = [BUTTON, ...drops.map(ballOf)]
-  return balls.slice(1).map((b, i) => neck(balls[i], b) + circle({ y: b.y, r: Number(b.r.toFixed(2)) })).join('')
+/** Alles als eine Form. Jeder Tropfen hängt am nächsten darunter, der unterste einer Gruppe an der Gruppe daneben, der erste am Knopf. */
+export function shape(drops: Drop[], spots: Spot[]): string {
+  const balls = drops.map((d, i) => ballOf(d, spots[i]))
+  return balls.map((b, i) => neck(i === 0 ? BUTTON : balls[i % ROWS ? i - 1 : i - ROWS], b) + circle({ ...b, r: Number(b.r.toFixed(2)) })).join('')
 }

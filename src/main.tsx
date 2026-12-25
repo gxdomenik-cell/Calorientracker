@@ -9,17 +9,24 @@ import { Loading, Notice } from './components/ui.tsx'
 import { cache, foodsLoaded, importFoods, isMember, loadSettings, loadSips, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
 import { today } from './lib/dates.ts'
 import { setDraft, setRecipeDraft } from './lib/draft.ts'
+import { setMenu } from './lib/menu.ts'
 import { sortOf, type Win, winOf } from './lib/monsters.ts'
 import { openIfBlocked } from './lib/phone.ts'
+import { pushOff, pushSync } from './lib/push.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
 import { Bakery } from './views/Bakery.tsx'
+import { Builder, clearBuilt } from './views/Builder.tsx'
 import { Describe } from './views/Describe.tsx'
+import { Drinks } from './views/Drinks.tsx'
 import { EditMeal, NewMeal } from './views/Editor.tsx'
+import { FavoriteEditor } from './views/FavoriteEditor.tsx'
+import { Friends } from './views/Friends.tsx'
 import { Fridge } from './views/Fridge.tsx'
 import { Goals } from './views/Goals.tsx'
 import { History } from './views/History.tsx'
 import { Login } from './views/Login.tsx'
+import { MenuCard } from './views/MenuCard.tsx'
 import { Profile } from './views/Profile.tsx'
 import { Recipe } from './views/Recipe.tsx'
 import { RecipeEditor } from './views/RecipeEditor.tsx'
@@ -27,12 +34,14 @@ import { Recipes } from './views/Recipes.tsx'
 import { Scan, scanMode } from './views/Scan.tsx'
 import { SearchFood } from './views/Search.tsx'
 import { Setup } from './views/Setup.tsx'
+import { Snacks } from './views/Snacks.tsx'
 import { Today } from './views/Today.tsx'
+import './lib/theme.ts'
 import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
 const TABS = ['/heute', '/verlauf', '/profil', '/kuehlschrank']
-const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker']
+const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte', '/freunde']
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
   const [state, setState] = useState<'ok' | 'loading' | string>('ok')
@@ -78,6 +87,8 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const foods = useFoods(user)
 
+  useEffect(() => { pushSync(cache.get<number | null>(`${user}:push`) ?? null).catch(() => {}) }, [user])
+
   // Nach Mitternacht oder nach längerer Pause den Tag und die Daten auffrischen
   useEffect(() => {
     const wake = () => { if (document.visibilityState === 'visible') { setDay(today()); setVersion((v) => v + 1) } }
@@ -101,25 +112,31 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const target = targetOf(params)
   // Beim ersten Mal nach dem Ziel fragen. undefined heißt: noch nicht frisch vom Server geladen.
   const asking = settings.goal_type === null && !later && path === '/heute'
-  const tab = asking || PAGES.includes(path) || /^\/(eintrag|rezept)\//.test(path) ? null : TABS.find((t) => t === path) ?? '/heute'
+  const tab = asking || PAGES.includes(path) || /^\/(eintrag|rezept|liebling)\//.test(path) ? null : TABS.find((t) => t === path) ?? '/heute'
   useEffect(() => paint(path === '/scan' ? 'scan' : tab === '/heute' || tab === '/profil' ? 'scene' : 'ground'), [path, tab, version])
 
   const screen = () => {
     if (asking) return <Setup first onLater={() => { cache.set(`${user}:later`, true); setLater(true) }} />
     if (path.startsWith('/eintrag/')) return <EditMeal key={path} id={path.slice(9)} />
+    if (path.startsWith('/liebling/')) return <FavoriteEditor key={path} id={path.slice(10)} />
     const [, recipe, change] = /^\/rezept\/([^/]+)(\/aendern)?$/.exec(path) ?? []
     if (recipe) return recipe === 'neu' || change ? <RecipeEditor key={path} id={change && recipe} target={target} /> : <Recipe key={path} id={recipe} target={target} portion={params.get('portion')} />
     switch (path) {
       case '/verlauf': return <History />
       case '/profil': return <Profile />
       case '/kuehlschrank': return <Fridge />
+      case '/freunde': return <Friends />
       case '/ziele': return <Goals />
       case '/start': return <Setup />
       case '/scan': return <Scan target={target} mode={scanMode(params.get('art'))} />
-      case '/text': return <Describe target={target} />
-      case '/suche': return <SearchFood target={target} />
+      case '/text': return <Describe key={params.get('art')} target={target} speak={params.get('art') === 'sprechen'} />
+      case '/suche': return <SearchFood key={params.get('art')} target={target} own={params.get('art') === 'selbst'} />
       case '/mahlzeit': return <NewMeal />
       case '/baecker': return <Bakery target={target} />
+      case '/imbiss': return <Snacks target={target} />
+      case '/getraenke': return <Drinks target={target} />
+      case '/baukasten': return <Builder target={target} start={params.get('art')} />
+      case '/karte': return <MenuCard target={target} />
       case '/rezepte': return <Recipes target={target} />
       default: return <Today key={day} day={target.day ?? day} />
     }
@@ -130,9 +147,9 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       {screen()}
       <Dock path={tab} win={win} hint={hint && tab !== '/kuehlschrank'} onHint={(used) => { setHint(false); if (used) cache.set(`${user}:held`, true) }}
         onWay={(way) => {
-          if (way === 'text') keepKeyboard()
-          else openIfBlocked()
-          go(`/${way === 'text' ? 'text' : 'scan'}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way === 'barcode' || way === 'tabelle' ? { art: way } : {})}`)
+          if (way.camera) openIfBlocked()
+          else if (way.path === '/text' && !way.art) keepKeyboard()
+          go(`${way.path}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way.art ? { art: way.art } : {})}`)
         }} />
       {win && <CardWin win={win} onLeave={() => setWin((w) => w && { ...w, leaving: true })} onClose={() => setWin(null)} />}
       <div className="toast-area" role="status" aria-live="polite">{message && <p className="toast">{message}</p>}</div>
@@ -182,7 +199,7 @@ function App() {
   useEffect(() => {
     updater.listener = setStale
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') { cache.clear(); setDraft(null); setRecipeDraft(null); setUser(null) }
+      if (event === 'SIGNED_OUT') { pushOff(false).catch(() => {}); cache.clear(); setDraft(null); setRecipeDraft(null); clearBuilt(); setMenu(null); setUser(null) }
       // Ohne Internet meldet Supabase keine Sitzung, obwohl man noch angemeldet ist
       else setUser(session?.user.id ?? storedUser())
     })

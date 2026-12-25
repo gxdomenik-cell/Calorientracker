@@ -6,7 +6,7 @@ export type ScanState = { step: 'idle' } | { step: 'working' } | { step: 'waitin
 
 const MAX_RETRIES = 2
 
-/** Schickt ein Foto oder einen Text zur Auswertung. Bei vollem Minutenlimit wartet die App und versucht es höchstens zweimal selbst. */
+/** Schickt ein Foto, eine Aufnahme oder einen Text zur Auswertung. Bei vollem Minutenlimit wartet die App und versucht es höchstens zweimal selbst. */
 export function useScan<T>(send: (input: string, signal: AbortSignal) => Promise<T>, done: (result: T) => void) {
   const [state, setState] = useState<ScanState>({ step: 'idle' })
   const abort = useRef<AbortController | null>(null)

@@ -109,6 +109,26 @@ export function parseLabel(raw: Json) {
   }
 }
 
+export interface MenuPart { name: string; grams: number; est: Per100 | null }
+export interface MenuCard { is_menu: boolean; dishes: { name: string; parts: MenuPart[] }[] }
+/** Unvollständige Gerichte fallen weg, der Rest der Karte bleibt nutzbar. */
+export function parseMenu(raw: Json): MenuCard {
+  if (typeof raw.is_menu !== 'boolean' || !Array.isArray(raw.dishes)) throw new InvalidAnswer('Felder fehlen')
+  const dishes = raw.is_menu ? raw.dishes.slice(0, 24).flatMap((entry) => {
+    const o = obj(entry)
+    const name = text(o.name, 80)
+    const list = Array.isArray(o.parts) ? o.parts.slice(0, 5) : []
+    const parts = list.flatMap((p): MenuPart[] => {
+      const { n, g, e } = obj(p)
+      const [part, grams] = [text(n, 80), num(g, 1, 3000)]
+      const [kcal, protein, carbs, fat] = Array.isArray(e) ? e : []
+      return part && grams !== null ? [{ name: part, grams, est: per100({ kcal, protein, carbs, fat }) }] : []
+    })
+    return name && parts.length > 0 && parts.length === list.length ? [{ name, parts }] : []
+  }) : []
+  return { is_menu: dishes.length > 0, dishes }
+}
+
 /** Nimmt nur Codes an, die dem Modell für genau dieses Lebensmittel angeboten wurden. */
 export function parseMatches(raw: Json, offered: string[][]): (string | null)[] {
   if (!Array.isArray(raw.matches)) throw new InvalidAnswer('Felder fehlen')

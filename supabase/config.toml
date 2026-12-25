@@ -15,3 +15,7 @@ verify_jwt = true
 # Läuft vor dem Login, prüft stattdessen den Einladungscode.
 [functions.kz-register]
 verify_jwt = false
+
+# Ruft nur die Datenbank auf, prüft stattdessen deren Kennwort.
+[functions.kz-remind]
+verify_jwt = false

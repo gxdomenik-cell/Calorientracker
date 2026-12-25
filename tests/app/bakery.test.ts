@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { parseFoods } from '../../demo/data.ts'
 import { BAKERY, FRESH } from '../../src/data/bakery.ts'
 import { SHOPS, TYPICAL } from '../../src/data/shops.ts'
-import { allPieces, BAKERY_CODES, findPieces, itemFromPiece, pieceKcal } from '../../src/lib/bakery.ts'
+import { allPieces, BAKED, BAKERY_CODES } from '../../src/lib/bakery.ts'
+import { findPieces as find, itemFromPiece, type Piece, pieceKcal } from '../../src/lib/pieces.ts'
 import { pictureName } from '../../src/lib/pictures.ts'
 import type { Food } from '../../src/lib/types.ts'
 
 const foods = parseFoods(readFileSync('data/bls.csv', 'utf8')) as unknown as Food[]
 const all = allPieces(foods)
+const findPieces = (query: string, pieces: Piece[]) => find(query, pieces, BAKED)
 const names = (query: string) => findPieces(query, all).list.map((p) => (p.shop ? `${p.name} (${p.shop})` : p.name))
 
 describe('Backwaren', () => {
@@ -23,8 +25,8 @@ describe('Backwaren', () => {
       expect(kcal, p.id).toBeGreaterThan(150)
       expect(kcal, p.id).toBeLessThan(620)
       expect(Math.abs(4 * protein! + 4 * carbs! + 9 * fat! - kcal!) / kcal!, `${p.id} rechnet sich`).toBeLessThan(0.13)
-      expect(p.grams, p.id).toBeGreaterThanOrEqual(30)
-      expect(p.grams, p.id).toBeLessThanOrEqual(200)
+      expect(p.amount, p.id).toBeGreaterThanOrEqual(30)
+      expect(p.amount, p.id).toBeLessThanOrEqual(200)
     }
     expect(new Set(all.map((p) => p.id)).size).toBe(all.length)
     expect(pieceKcal(all[0])).toBe(168)
@@ -50,7 +52,7 @@ describe('Backwaren', () => {
   it('findet den Supermarkt dazu', () => {
     expect(names('Lidl Croissant')[0]).toBe('Croissant (Lidl)')
     expect(names('Croissants Lidl')).toContain('Buttercroissant (Lidl)')
-    expect(findPieces('Laugenbrezel Lidl', all).list.map((p) => [p.name, p.shop, p.group, p.grams])).toEqual([['Laugenbrezel', 'Lidl', 'Backecke', 88], ['Laugenbrezel', 'Lidl', 'Aus der Packung', 87]])
+    expect(findPieces('Laugenbrezel Lidl', all).list.map((p) => [p.name, p.shop, p.group, p.amount])).toEqual([['Laugenbrezel', 'Lidl', 'Backecke', 88], ['Laugenbrezel', 'Lidl', 'Aus der Packung', 87]])
     expect(names('Kaufland')).toHaveLength(SHOPS[0][1].length + FRESH[0][1].length)
   })
   it('zeigt Backecken ohne eigene Angaben mit üblichen Werten und nur, wenn der Markt genannt ist', () => {
@@ -77,8 +79,8 @@ describe('Backwaren', () => {
       'Käse-Laugenstange': 'laugenstange', Laugenbrötchen: 'laugenbroetchen', Laugenecke: 'laugenecke', Croissant: 'croissant', Schokocroissant: 'croissant', Franzbrötchen: 'franzbroetchen', Berliner: 'berliner', Donut: 'donut',
       Zimtschnecke: 'schnecke', Nussschnecke: 'nussschnecke', Mohnschnecke: 'mohnschnecke', Puddingschnecke: 'puddingschnecke', Quarkplunder: 'puddingschnecke', Apfeltasche: 'apfeltasche', Milchbrötchen: 'milchbroetchen',
       Rosinenbrötchen: 'rosinenbroetchen', Schokobrötchen: 'schokobroetchen', Schokomuffin: 'muffin', Quarkbällchen: 'quarkbaellchen', Amerikaner: 'amerikaner', Nussecke: 'nussecke', Schweineohr: 'schweineohr',
-      Leberkäsebrötchen: 'belegt', 'Salami-Baguette': 'belegt', Matjesbrötchen: 'belegt', 'Ei-Baguette': 'belegt', Eiweißbrötchen: 'koerner', 'Kernige Steinofenbrötchen': 'koerner', 'Käse-Speck-Stange': 'kaesebroetchen', Pizzastange: 'pizzastange', Börek: 'blaetterteig', 'Spinat-Käse-Tasche': 'blaetterteig',
-      'Weizenbrötchen mit Mohn': 'mohnbroetchen', 'Laugenbrezel (Lidl)': 'pretzel', Semmelknödel: 'plate', Semmelbrösel: 'plate', 'Berliner Landbrot': 'bread', Bratwurstschnecke: 'hotdog', 'Burger-Brötchen': 'burger', Käsebrezel: 'pretzel', Laugencroissant: 'croissant', Hörnchennudeln: 'spaghetti',
+      Leberkäsebrötchen: 'belegt', 'Salami-Baguette': 'belegt', Matjesbrötchen: 'fischbroetchen', 'Ei-Baguette': 'belegt', Eiweißbrötchen: 'koerner', 'Kernige Steinofenbrötchen': 'koerner', 'Käse-Speck-Stange': 'kaesebroetchen', Pizzastange: 'pizzastange', Börek: 'blaetterteig', 'Spinat-Käse-Tasche': 'blaetterteig',
+      'Weizenbrötchen mit Mohn': 'mohnbroetchen', 'Laugenbrezel (Lidl)': 'pretzel', Semmelknödel: 'plate', Semmelbrösel: 'plate', 'Berliner Landbrot': 'bread', Bratwurstschnecke: 'hotdog', 'Burger-Brötchen': 'burgerbun', Käsebrezel: 'pretzel', Laugencroissant: 'croissant', Hörnchennudeln: 'spaghetti',
     }
     for (const [name, picture] of Object.entries(pairs)) expect.soft(pictureName(name), name).toBe(picture)
     for (const p of all) expect.soft(pictureName(p.name), p.id).not.toBe('plate')

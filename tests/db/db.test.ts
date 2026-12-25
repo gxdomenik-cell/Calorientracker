@@ -104,6 +104,10 @@ describe('Grenzen', () => {
     expect(await reserve('text', 2)).not.toBeNull()
     expect(await reserve('text', 2)).toBeNull()
     await expect(reserve('sonst', 99)).rejects.toThrow()
+    // Speisekarten sind Fotos, Aufnahmen zählen für sich
+    expect(await reserve('menu', 8)).toBeNull()
+    expect(await reserve('voice', 1)).not.toBeNull()
+    expect(await reserve('voice', 1)).toBeNull()
   })
   it('nimmt höchstens 4 Personen auf', async () => {
     const add = async (id: string) => (await db.query<{ r: boolean }>('select public.kz_add_member($1, 4) as r', [id])).rows[0].r
@@ -114,6 +118,103 @@ describe('Grenzen', () => {
   it('hat keine Spalte, in der ein Bild landen könnte', async () => {
     const { rows } = await db.query<{ column_name: string }>(`select column_name from information_schema.columns where table_name = 'kz_scan_log'`)
     expect(rows.map((r) => r.column_name).sort()).toEqual(['created_at', 'id', 'mode', 'user_id'])
+  })
+})
+
+describe('Freunde', () => {
+  let lea: string
+  let tom: string
+  const day = (back: number) => `(now() at time zone 'Europe/Berlin')::date - ${back}`
+  const eat = (user: string, back: number, more = '') => as(db, user, () => db.query(
+    `insert into public.kz_entries (day, meal, name, unit, amount, pieces, kcal_100, source, group_id, group_name) values (${day(back)}, 'snack', ${more || "'Apfel', 'g', 100, 1, 52, 'manual', gen_random_uuid(), null"})`))
+  type Row = { name: string | null; me: boolean; current_days: number; best_days: number; cards: { name: string; amount: number }[] | null; food: { name: string; kcal: number }[] | null }
+  const look = async (user: string) => (await as(db, user, () => db.query<Row>('select * from public.kz_friends()'))).rows.filter((r) => ['Lea', 'Tom'].includes(r.name ?? '')).sort((a, b) => a.name!.localeCompare(b.name!))
+  beforeAll(async () => {
+    ;[lea, tom] = [await addUser(db, 'lea@example.com'), await addUser(db, 'tom@example.com')]
+    for (const [id, name] of [[lea, 'Lea'], [tom, 'Tom']]) await as(db, id, () => db.query('insert into public.kz_settings (user_id, display_name, weight_kg) values ($1, $2, 70)', [id, name]))
+    for (const back of [1, 2, 3, 10, 11, 12, 13, 14]) await eat(lea, back)
+    for (const back of [0, 0, 1, 5]) await eat(tom, back)
+  })
+  it('zählt Tage in Folge und den Rekord, heute darf noch leer sein', async () => {
+    expect(await look(lea)).toMatchObject([{ name: 'Lea', me: true, current_days: 3, best_days: 5 }, { name: 'Tom', me: false, current_days: 2, best_days: 2 }])
+    expect((await look(tom)).map((r) => r.me)).toEqual([false, true])
+  })
+  it('verrät nie mehr als Name und Tage, solange nichts freigegeben ist', async () => {
+    const [row] = await look(tom)
+    expect(Object.keys(row).sort()).toEqual(['best_days', 'cards', 'current_days', 'food', 'me', 'name'])
+    expect(row).toMatchObject({ cards: null, food: null })
+  })
+  it('zeigt das Essen von heute nach der Freigabe, sonst nichts', async () => {
+    await as(db, tom, () => db.query('update public.kz_settings set share_food = true'))
+    const group = crypto.randomUUID()
+    await eat(tom, 0, `'Reis', 'g', 200, 1, 130, 'manual', '${group}', 'Curry'`)
+    await eat(tom, 0, `'Huhn', 'g', 100, 1, 110, 'manual', '${group}', 'Curry'`)
+    const food = (await look(lea))[1].food!
+    expect(food.map((f) => [f.name, Number(f.kcal)])).toEqual([['Apfel', 52], ['Apfel', 52], ['Curry', 370]])
+    expect((await look(tom))[0].food).toBeNull()
+    await as(db, tom, () => db.query('update public.kz_settings set share_food = false'))
+    expect((await look(lea))[1].food).toBeNull()
+  })
+  it('zeigt Sammelkarten nur Leuten, die selbst schon eine haben', async () => {
+    await eat(tom, 0, "'Monster Energy', 'ml', 500, 1, 47, 'manual', gen_random_uuid(), null")
+    await eat(tom, 0, "'Monster Munch', 'g', 50, 1, 480, 'manual', gen_random_uuid(), null")
+    expect((await look(lea)).map((r) => r.cards)).toEqual([null, null])
+    expect((await look(tom)).map((r) => r.cards)).toEqual([[], [expect.objectContaining({ name: 'Monster Energy', amount: 500 })]])
+    await eat(lea, 1, "'Energy Drink', 'ml', 500, 1, 47, 'manual', gen_random_uuid(), 'Monster Ultra'")
+    expect((await look(lea)).map((r) => r.cards?.map((c) => c.name))).toEqual([['Monster Ultra'], ['Monster Energy']])
+  })
+  it('sagt Fremden und Abgemeldeten gar nichts', async () => {
+    expect((await as(db, fremd, () => db.query('select * from public.kz_friends()'))).rows).toEqual([])
+    await expect(as(db, null, () => db.query('select * from public.kz_friends()'))).rejects.toThrow()
+  })
+})
+
+describe('Erinnerung', () => {
+  const at = (id: string) => `https://web.push.apple.com/${id}`
+  const save = (user: string, endpoint: string, hour = '20') => as(db, user, () => db.query(`insert into public.kz_push (endpoint, hour) values ('${endpoint}', ${hour})`))
+  const secret = async () => (await db.query<{ s: string }>("select secret as s from vault.secrets where name = 'kz_remind_secret'")).rows[0].s
+  const asServer = async <T>(sql: string) => { await db.exec('set role service_role'); try { return (await db.query<T>(sql)).rows } finally { await db.exec('reset role') } }
+  const start = async (s: string) => (await asServer<{ r: { public: string | null; private: string | null; endpoints: string[] } | null }>(`select public.kz_remind_start('${s}') as r`))[0].r
+
+  it('nimmt nur echte Zustelldienste an und zeigt jedem nur die eigenen Geräte', async () => {
+    await save(anna, at('anna'))
+    for (const good of ['https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-par02p.notify.windows.com/w/?token=x']) await save(anna, good)
+    for (const bad of ['http://web.push.apple.com/x', 'https://example.com/x', 'https://evil.com/https://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.com/x', 'https://a.b.push.apple.com.evil.de/x']) await expect(save(anna, bad), bad).rejects.toThrow()
+    await expect(save(anna, at('frueh'), '9')).rejects.toThrow()
+    await expect(save(fremd, at('fremd'))).rejects.toThrow()
+    expect((await as(db, ben, () => db.query('select * from public.kz_push'))).rows).toEqual([])
+    await expect(as(db, null, () => db.query('select * from public.kz_push'))).rejects.toThrow()
+    await as(db, anna, () => db.query("delete from public.kz_push where endpoint not like '%apple%'"))
+  })
+  it('gibt Schlüssel und Adressen nur mit dem Kennwort heraus und nie an die App', async () => {
+    expect(await start('falsch')).toBeNull()
+    expect(await start(await secret())).toMatchObject({ public: null, private: null })
+    for (const call of [`public.kz_remind_start('${await secret()}')`, `public.kz_push_store('${await secret()}', 'a', 'b')`]) await expect(as(db, anna, () => db.query(`select ${call}`))).rejects.toThrow()
+    await expect(asServer("select public.kz_push_store('falsch', 'a', 'b')")).rejects.toThrow()
+    await asServer(`select public.kz_push_store('${await secret()}', 'offen', 'geheim')`)
+    await asServer(`select public.kz_push_store('${await secret()}', 'neu', 'neu')`)
+    expect(await start(await secret())).toMatchObject({ public: 'offen', private: 'geheim' })
+    const key = 'select public.kz_push_key() as k'
+    expect((await as(db, anna, () => db.query(key))).rows).toEqual([{ k: 'offen' }])
+    expect((await as(db, fremd, () => db.query(key))).rows).toEqual([{ k: null }])
+    await expect(as(db, null, () => db.query(key))).rejects.toThrow()
+  })
+  it('erinnert zur gewählten Stunde und nur, wenn heute noch nichts eingetragen ist', async () => {
+    // Uhr der Datenbank steht nicht still, deshalb richtet sich das Gerät nach ihr
+    await db.exec('alter table public.kz_push drop constraint kz_push_hour_check')
+    const hour = "extract(hour from now() at time zone 'Europe/Berlin')::smallint"
+    await db.query(`update public.kz_push set hour = ${hour}`)
+    await save(ben, at('ben'), `(${hour} + 1) % 24`)
+    expect((await start(await secret()))!.endpoints).toEqual([at('anna')])
+    await as(db, anna, () => db.query(entry.replace("'2026-12-22'", "(now() at time zone 'Europe/Berlin')::date")))
+    expect((await start(await secret()))!.endpoints).toEqual([])
+  })
+  it('ruft stündlich die Funktion auf und schickt dabei das Kennwort mit', async () => {
+    const { rows: [job] } = await db.query<{ schedule: string; command: string }>("select * from cron.job where jobname = 'kz-remind'")
+    expect(job.schedule).toBe('0 * * * *')
+    await db.exec(job.command.replace(/between 17 and 22/, 'between 0 and 23'))
+    expect((await db.query('select * from net.calls')).rows).toEqual([{ url: 'https://pihvkoicldgcddmopcwj.supabase.co/functions/v1/kz-remind', headers: { 'Content-Type': 'application/json', 'x-kz-secret': await secret() }, body: {} }])
+    expect(await secret()).toMatch(/^[0-9a-f]{64}$/)
   })
 })
 

@@ -1,13 +1,17 @@
 import { BookOpen, ChevronRight, FileDown, KeyRound, LogOut, ShieldCheck } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
+import { Looks } from '../components/Looks.tsx'
 import { Picture } from '../components/Picture.tsx'
+import { Reminder } from '../components/Reminder.tsx'
 import { Scene } from '../components/Scene.tsx'
 import { Field, Panda, Sheet } from '../components/ui.tsx'
-import { AppError, changePassword, loadDiaryDays, loadEntries, loadWeights, saveSettings, signOut } from '../lib/api.ts'
+import { AppError, changePassword, loadDiaryDays, loadEntries, loadSips, loadWeights, saveSettings, signOut } from '../lib/api.ts'
 import { entriesToCsv, shareFile } from '../lib/csv.ts'
 import { today } from '../lib/dates.ts'
 import { dec, int } from '../lib/format.ts'
+import { sortOf } from '../lib/monsters.ts'
+import { pushOff } from '../lib/push.ts'
 import { streak } from '../lib/streak.ts'
 import { GOAL_NAMES } from './Setup.tsx'
 
@@ -43,8 +47,11 @@ export function Profile() {
   const [open, setOpen] = useState<'password' | 'privacy' | 'sources' | null>(null)
   const saving = useAction()
   const exporting = useAction()
+  const leaving = useAction()
   const goal = settings.goal_type && GOAL_NAMES[settings.goal_type]
   const days = useData('days', loadDiaryDays).data ?? []
+  // Wer noch keine Karte hat, soll auch hier nichts davon lesen
+  const insider = useData('sips', loadSips).data?.some((s) => sortOf(s)) ?? false
   const run = streak(days, today())
   const weights = useData('weights', loadWeights).data ?? []
   // Weg vom ersten eingetragenen Gewicht bis zum Wunschgewicht
@@ -81,6 +88,9 @@ export function Profile() {
           {to !== null && <div className="way"><div className="way-bar" role="progressbar" aria-label={`${dec(now)} kg, Ziel ${dec(to)} kg`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(done * 100)}>
             <b style={{ width: `${done * 100}%` }} /><span style={{ position: 'absolute', bottom: 0, left: `${6 + done * 88}%` }}><Panda /></span></div>
             <span>{dec(from)} kg</span>{now !== from && <strong>jetzt {dec(now)} kg</strong>}<span>{dec(to)} kg</span></div>}</a>
+        <a className="card friends-card" href="#/freunde"><span className="heads" aria-hidden="true"><Panda /><Panda /><Panda /></span><strong>Freunde</strong><ChevronRight size={22} /></a>
+        <Reminder />
+        <Looks />
         <ul className="card rows">
           {row(<FileDown size={22} />, exporting.busy ? 'Wird vorbereitet …' : 'Meine Daten als Tabelle', () => exporting.run(async () => {
             const entries = await loadEntries('2000-01-01', '2100-01-01')
@@ -90,19 +100,23 @@ export function Profile() {
           {row(<KeyRound size={22} />, 'Passwort ändern', () => setOpen('password'))}
           {row(<ShieldCheck size={22} />, 'Datenschutz', () => setOpen('privacy'))}
           {row(<BookOpen size={22} />, 'Quellen', () => setOpen('sources'))}
-          {row(<LogOut size={22} />, 'Abmelden', () => signOut())}
+          {row(<LogOut size={22} />, 'Abmelden', () => leaving.run(async () => { await pushOff().catch(() => {}); await signOut() }), leaving.busy)}
         </ul>
         {exporting.error && <p className="error" role="alert">{exporting.error}</p>}
       </div>
       {open === 'password' && <Sheet title="Passwort ändern" onClose={() => setOpen(null)}><PasswordForm onDone={() => setOpen(null)} /></Sheet>}
       {open === 'privacy' && <Sheet title="Datenschutz" onClose={() => setOpen(null)}>
         <p>Nur du siehst deine Einträge, deine Rezepte und deine Körperdaten in der App. Wer das Supabase-Projekt verwaltet, kann sie technisch einsehen.</p>
-        <p>Fotos und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Fotos werden nicht gespeichert. Fotografiere keine Personen oder Dokumente mit.</p>
+        <p>Freunde sehen deinen Namen und deine Tage in Folge{insider ? ' und deine Sammelkarten' : ''}. Dein Essen von heute sehen sie nur, wenn du es dort einschaltest.</p>
+        <p>Fotos, Speisekarten, Sprachaufnahmen und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Fotos und Aufnahmen werden nicht gespeichert. Fotografiere keine Personen oder Dokumente mit.</p>
+        <p>Schaltest du die Erinnerung ein, wird die Adresse deines Handys beim Mitteilungsdienst von Apple, Google, Mozilla oder Microsoft gespeichert, bis du sie ausschaltest oder dich abmeldest. Über den Dienst geht nur ein Anstoß, nichts aus deinem Tagebuch.</p>
         <p>Barcodes und Markennamen werden bei Open Food Facts nachgeschlagen, ohne deinen Namen. Die Packungsbilder lädt dein Handy direkt von dort.</p>
       </Sheet>}
       {open === 'sources' && <Sheet title="Quellen" onClose={() => setOpen(null)}>
         <p>Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Lizenz: CC BY 4.0. Daten gekürzt und umformatiert.</p>
         <p>Produktdaten: Open Food Facts, Open Database License (ODbL). Packungsbilder: Open Food Facts, CC BY-SA 3.0.</p>
+        <p>Burger King: burgerking.de. Subway: Nährwertinformationen Deutschland, November 2026. McDonald’s und KFC: Open Food Facts, zum Teil von der Karte anderer Länder.</p>
+        <p>Koffein in Getränken: Bundesinstitut für Risikobewertung (BfR), Fragen und Antworten zu Koffein. Bei Dosen und Flaschen gelten die Angaben der Packung.</p>
         <p>Essensbilder: Fluent Emoji von Microsoft, MIT-Lizenz.</p>
       </Sheet>}
     </main>
