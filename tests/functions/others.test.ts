@@ -222,7 +222,8 @@ describe('kz-remind', () => {
     const { deps, call } = setup({ start: async () => ({ ...keys, endpoints }) })
     expect((await call()).body).toEqual({ sent: 3, failed: 0 })
     const calls = (deps.fetch as unknown as { mock: { calls: [string, RequestInit & { headers: Record<string, string> }][] } }).mock.calls
-    expect(calls.map(([url]) => url)).toEqual(endpoints)
+    // Alle gehen gleichzeitig raus, welches zuerst dran ist, steht nicht fest
+    expect(calls.map(([url]) => url).sort()).toEqual([...endpoints].sort())
     for (const [url, init] of calls) {
       expect(init.body).toBeUndefined()
       const [, token, key] = /^vapid t=(.+), k=(.+)$/.exec(init.headers.Authorization)!
