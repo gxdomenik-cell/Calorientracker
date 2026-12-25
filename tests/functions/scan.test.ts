@@ -281,3 +281,70 @@ describe('kz-scan', () => {
     expect(text).not.toMatch(/9j|Reis|Hähnchen/)
   })
 })
+
+describe('Speisekarte', () => {
+  const FRIES: Food = { ...RICE, code: 'K120500', name: 'Pommes frites', kcal: 290, protein: 4.2, carbs: 35, fat: 14.5 }
+  const card = { is_menu: true, dishes: [
+    { name: 'Wiener Schnitzel mit Pommes', parts: [{ n: 'Schnitzel, paniert, gebraten', g: 180, e: [240, 18, 14, 12] }, { n: 'Pommes frites', g: 180, e: [290, 4, 36, 14] }] },
+    { name: 'Currywurst mit Pommes', parts: [{ n: 'Currywurst', g: 200, e: [230, 10, 8, 18] }, { n: 'Pommes frites', g: 150, e: [290, 4, 36, 14] }] },
+    { name: 'Kaputt', parts: [{ n: 'Suppe' }] },
+  ] }
+  it('liest Gerichte ab und rechnet mit der Datenbank, der Rest ist als Schätzung markiert', async () => {
+    const { call, deps } = setup([answer(card), answer({ matches: [{ i: 0, code: 'FALSCH' }, { i: 1, code: 'K120500' }] })], { candidates: vi.fn(async ([name]: string[]) => (name.startsWith('Pommes') ? [FRIES] : [])) as unknown as ScanDeps['candidates'] })
+    const { status, body } = await call({ mode: 'menu', image: JPEG })
+    expect(status).toBe(200)
+    expect(body.is_menu).toBe(true)
+    expect(body.dishes.map((d: { name: string }) => d.name)).toEqual(['Wiener Schnitzel mit Pommes', 'Currywurst mit Pommes'])
+    const [schnitzel, fries] = body.dishes[0].items
+    expect(schnitzel).toMatchObject({ source: 'ai_estimate', source_ref: null, grams: 180, per100: { kcal: 240, protein: 18, sugar: null } })
+    expect(fries).toMatchObject({ source: 'bls', source_ref: 'K120500', food_name: 'Pommes frites', per100: { kcal: 290, fat: 14.5 } })
+    expect(body.dishes[1].items[1]).toMatchObject({ grams: 150, source_ref: 'K120500' })
+    // Pommes stehen zweimal auf der Karte, gesucht werden sie einmal
+    expect(deps.candidates).toHaveBeenCalledTimes(3)
+    expect(deps.reserve).toHaveBeenCalledWith('menu', 8)
+  })
+  it('meldet ein Foto ohne Speisekarte und verlangt ein Foto', async () => {
+    const { call } = setup([answer({ is_menu: false, dishes: [] })])
+    expect((await call({ mode: 'menu', image: JPEG })).body).toEqual({ is_menu: false, dishes: [] })
+    expect((await call({ mode: 'menu', image: 'nein' })).status).toBe(400)
+  })
+  it('behält die Karte, wenn die Zuordnung ausfällt', async () => {
+    const { call } = setup([answer(card), answer({}, 500)])
+    const { body } = await call({ mode: 'menu', image: JPEG })
+    expect(body.dishes[0].items.every((i: { source: string }) => i.source === 'ai_estimate')).toBe(true)
+  })
+})
+
+describe('Einsprechen', () => {
+  const SOUND = { type: 'audio/mp4', data: 'A'.repeat(400) }
+  const heard = (text: string) => new Response(JSON.stringify({ text }))
+  it('schickt die Aufnahme zum Aufschreiben und gibt nur den Text zurück', async () => {
+    const { call, deps } = setup([heard(' Zwei Brötchen  mit Käse. ')])
+    expect(await call({ mode: 'voice', audio: SOUND })).toEqual({ status: 200, body: { text: 'Zwei Brötchen mit Käse.' } })
+    expect(deps.reserve).toHaveBeenCalledWith('voice', 20)
+    const [url, init] = (deps.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0]
+    expect(url).toBe('https://api.groq.com/openai/v1/audio/transcriptions')
+    // Die Art mit Trennzeichen setzt fetch selbst
+    expect(init.headers).toEqual({ Authorization: 'Bearer test' })
+    const form = init.body as FormData
+    expect(Object.fromEntries(['model', 'language', 'response_format'].map((k) => [k, form.get(k)]))).toEqual({ model: 'whisper-large-v3', language: 'de', response_format: 'json' })
+    expect(form.get('file')).toMatchObject({ name: 'aufnahme.m4a', type: 'audio/mp4', size: 300 })
+  })
+  it('erkennt Stille', async () => {
+    const { call } = setup([heard('Vielen Dank fürs Zuschauen.'), heard('...'), heard('Zwei Brötchen mit Käse, 200 Gramm Skyr, ein Döner mit allem, eine Cola Zero und ein halber Liter Apfelschorle.')])
+    for (let i = 0; i < 3; i++) expect((await call({ mode: 'voice', audio: SOUND })).body).toEqual({ text: '' })
+  })
+  it('lehnt Fremdes und zu Langes ab, ohne einen Versuch zu zählen', async () => {
+    const { call, deps } = setup([])
+    for (const audio of [null, 'x', { type: 'text/html', data: SOUND.data }, { type: 'audio/mp4', data: '' }, { type: 'audio/mp4', data: '<script>'.repeat(60) }]) expect((await call({ mode: 'voice', audio })).status).toBe(400)
+    expect((await call({ mode: 'voice', audio: { type: 'audio/webm', data: 'A'.repeat(4_400_000) } })).status).toBe(413)
+    expect(deps.reserve).not.toHaveBeenCalled()
+  })
+  it('sagt, wenn das Tageslimit erreicht oder der Dienst überlastet ist', async () => {
+    const full = setup([], { reserve: async () => null })
+    expect((await full.call({ mode: 'voice', audio: SOUND })).body.message).toBe('Du hast heute schon 20 Aufnahmen ausgewertet. Morgen geht es weiter.')
+    const { call, deps } = setup([answer({ error: { message: 'Rate limit' } }, 429, { 'retry-after': '7' })])
+    expect(await call({ mode: 'voice', audio: SOUND })).toMatchObject({ status: 429, body: { error: 'busy', retry_after: 7 } })
+    expect(deps.release).toHaveBeenCalledWith(7)
+  })
+})

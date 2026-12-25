@@ -1,19 +1,20 @@
-import { Camera, Check, ChevronDown, ChevronRight, Mic, PencilLine, Plus, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
+import { BookOpenText, Camera, Check, ChevronDown, ChevronRight, Mic, PencilLine, Plus, ScanBarcode, Search, ShoppingBasket, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
 import { AppError, deleteFavorite, deleteProduct, loadBakery, loadDrinks, loadFavorites, loadProducts, loadRecent, loadSnacks, messageOf, type OffProduct, searchBrands, searchCatalog, searchFoods } from '../lib/api.ts'
 import { allPieces, BAKED } from '../lib/bakery.ts'
 import { normalizeBarcode } from '../lib/barcode.ts'
 import { groupImage } from '../lib/pictures.ts'
-import { itemFromFood, itemFromProduct, itemsFromEntries, itemsFromFavorite, productFromOff } from '../lib/draft.ts'
+import { itemFromFood, itemFromProduct, itemsFromEntries, productFromOff, readyOf } from '../lib/draft.ts'
 import { allDrinks } from '../lib/drinks.ts'
 import { arrange } from '../lib/find.ts'
 import { dec, int, NA } from '../lib/format.ts'
 import { findByCode } from '../lib/lookup.ts'
 import { perPortion } from '../lib/dishes.ts'
-import { EMPTY, groupEntries, iconFor, portion, total, whole } from '../lib/nutrition.ts'
+import { EMPTY, groupEntries, iconFor } from '../lib/nutrition.ts'
 import { openIfBlocked } from '../lib/phone.ts'
 import { amountText, findPieces, itemFromPiece, pieceKcal } from '../lib/pieces.ts'
+import type { Ready } from '../lib/quick.ts'
 import { go, type Target, targetQuery } from '../lib/router.ts'
 import { allSnacks } from '../lib/snacks.ts'
 import type { Food, Icon, Item, Product } from '../lib/types.ts'
@@ -24,8 +25,6 @@ import { Confirm, Notice, Segments } from './ui.tsx'
 
 const flat = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
-/** Etwas Bekanntes mit fertigen Mengen: ein Favorit oder schon einmal gegessen. */
-export interface Ready { name: string; icon: Icon; items: Item[]; kcal: number; image?: string | null; favorite?: string }
 interface Known {
   /** Tag und Mahlzeit, für die gerade eingetragen wird. */
   place: Target
@@ -76,7 +75,7 @@ function Results<T>({ title, note, list, row }: { title: string; note: string; l
 type Tab = 'recent' | 'liked' | 'own'
 const EMPTY_TEXTS: Record<Tab, [picture: string, text: string]> = {
   recent: ['plate', 'Hier steht bald, was du gern isst.'],
-  liked: ['strawberry', 'Tippe beim Eintragen auf das Herz, dann steht es hier.'],
+  liked: ['heart', 'Speichere ganze Mahlzeiten und trag sie mit einem Tipp ein.'],
   own: ['milk', 'Gescannte und eigene Produkte stehen hier.'],
 }
 
@@ -135,9 +134,7 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
   }
   const match = (s: string) => flat(s).includes(flat(query))
   const own = (saved.data ?? []).filter((p) => match(`${p.name}${p.brand ?? ''}`)).slice(0, query ? 10 : 30)
-  const liked: Ready[] = known ? (favorites.data ?? []).filter((f) => match(f.name)).map((f) => ({
-    name: f.name, icon: f.items[0]?.icon ?? iconFor(f.items), items: itemsFromFavorite(f), favorite: f.id, kcal: total(f.items.map((i) => portion(i.per100.kcal, whole(i)))).value,
-  })) : []
+  const liked: Ready[] = known ? (favorites.data ?? []).filter((f) => match(f.name)).map(readyOf) : []
   // Jede Mahlzeit nur einmal, die neueste zuerst
   const eaten: Ready[] = known ? groupEntries(recent.data ?? []).reverse()
     .filter((g, i, all) => match(g.name) && !known.hidden.includes(g.id) && all.findIndex((o) => o.name === g.name && !known.hidden.includes(o.id)) === i)
@@ -193,22 +190,23 @@ export function FoodPicker({ onPick, known, start = '' }: { onPick: (item: Item)
       </div>
       {code && <button type="button" className="button" disabled={extra.busy} onClick={byCode}><ScanBarcode size={21} />Barcode suchen</button>}
       {known && !query && <>
-        <div className="tiles ways">
-          <a className="card" href={`#/scan${targetQuery(known.place)}`} onClick={openIfBlocked}><i><Camera size={22} strokeWidth={2.2} /></i>Foto oder Barcode</a>
-          <a className="card" href={`#/text${targetQuery(known.place, { art: 'sprechen' })}`}><i><Mic size={22} strokeWidth={2.2} /></i>Einsprechen</a>
+        <div className="ways">
+          <a className="card" href={`#/scan${targetQuery(known.place)}`} onClick={openIfBlocked}><i><Camera size={23} strokeWidth={2.2} /></i>Foto</a>
+          <a className="card" href={`#/text${targetQuery(known.place, { art: 'sprechen' })}`}><i><Mic size={23} strokeWidth={2.2} /></i>Einsprechen</a>
+          <a className="card" href={`#/scan${targetQuery(known.place, { art: 'karte' })}`} onClick={openIfBlocked}><i><BookOpenText size={23} strokeWidth={2.2} /></i>Speisekarte</a>
         </div>
         <div className="counters">
           {COUNTERS.map(([path, pic, label]) => <a key={path} className="card" href={`#/${path}${targetQuery(known.place)}`}><Picture name={pic} size={54} />{label}</a>)}
           <button type="button" className="card" onClick={create}><Picture name="memo" size={54} />Selbst eintragen</button>
         </div>
-        <Segments label="Listen" value={tab} options={[['recent', 'Zuletzt'], ['liked', 'Favoriten'], ['own', 'Produkte']]} onChange={(t) => { setChosen(t); setEditing(false) }} />
+        <Segments label="Listen" value={tab} options={[['recent', 'Zuletzt'], ['liked', 'Lieblinge'], ['own', 'Produkte']]} onChange={(t) => { setChosen(t); setEditing(false) }} />
         {(tab === 'recent' ? eaten : tab === 'liked' ? liked : own).length > 0
           ? <Rows action={tab !== 'recent' && edit}>{tab === 'recent' ? eaten.slice(0, 12).map(readyRow) : tab === 'liked' ? liked.map(readyRow) : own.map(ownRow)}</Rows>
-          : loaded && <div className="empty"><Picture name={EMPTY_TEXTS[tab][0]} size={96} /><p>{EMPTY_TEXTS[tab][1]}</p></div>}
+          : loaded && <div className="empty"><Picture name={EMPTY_TEXTS[tab][0]} size={96} /><p>{EMPTY_TEXTS[tab][1]}</p>{tab === 'liked' && <a className="button compact" href="#/liebling/neu"><Plus size={20} />Liebling anlegen</a>}</div>}
       </>}
       {known && query && <>
         {dishRow(true)}
-        {liked.length > 0 && <Rows title="Favoriten">{liked.map(readyRow)}</Rows>}
+        {liked.length > 0 && <Rows title="Lieblinge">{liked.map(readyRow)}</Rows>}
         {eaten.some((r) => !liked.some((f) => f.name === r.name)) && <Rows title="Zuletzt gegessen">{eaten.filter((r) => !liked.some((f) => f.name === r.name)).slice(0, 4).map(readyRow)}</Rows>}
       </>}
       {(!known || query) && own.length > 0 && <Rows title="Deine Produkte">{own.map(ownRow)}</Rows>}

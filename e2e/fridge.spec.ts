@@ -192,7 +192,7 @@ test('20 mal 500 ml in einem Schritt: Kalorien, Karten und Tagebuch zählen alle
   await pieces.fill('20')
   await expect(page.locator('.item')).toContainText('4.700 kcal')
   if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/anzahl.png` }) }
-  await page.getByRole('button', { name: 'Als Favorit merken' }).click()
+  await page.getByRole('button', { name: 'Als Liebling speichern' }).click()
   await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
   await expect(card(page).getByRole('heading', { name: 'Kühlschrank entdeckt' })).toBeVisible()
   await expect(card(page).locator('.mcard-count')).toHaveText('×20')
@@ -214,7 +214,7 @@ test('20 mal 500 ml in einem Schritt: Kalorien, Karten und Tagebuch zählen alle
   // In der Liste steht die Anzahl dabei, ein Tipp auf Plus trägt alle ein
   await page.goto('#/suche')
   await expect(page.locator('.food-row').first()).toContainText('19 × 500 ml')
-  await page.getByRole('button', { name: 'Favoriten' }).click()
+  await page.getByRole('button', { name: 'Lieblinge' }).click()
   await expect(page.locator('.food-row').first()).toContainText('20 × 500 ml')
   await expect(page.locator('.food-row').first()).toContainText('4.700 kcal')
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/anzahl-suche.png` })

@@ -5,9 +5,9 @@ import { FoodPicker } from '../components/FoodPicker.tsx'
 import { imageOf, ItemRow, ItemSheet, Sum } from '../components/Items.tsx'
 import { FoodPicture, Picture } from '../components/Picture.tsx'
 import { Confirm, Field, Loading, Notice, PageHeader, Sheet } from '../components/ui.tsx'
-import { addFavorite, deleteGroup, loadFood, loadGroup, loadProducts, messageOf, saveMeal } from '../lib/api.ts'
+import { deleteFavorite, deleteGroup, loadFavorites, loadFood, loadGroup, loadProducts, messageOf, saveFavorite, saveMeal } from '../lib/api.ts'
 import { berlin, dayTitle } from '../lib/dates.ts'
-import { type Draft, getDraft, itemFromFood, setAgain, setDraft } from '../lib/draft.ts'
+import { type Draft, favoriteItems, getDraft, itemFromFood, setAgain, setDraft } from '../lib/draft.ts'
 import { defaultName, groupEntries, iconFor, per100Of, pieceOf, portion, total, whole } from '../lib/nutrition.ts'
 import { MEAL_PICTURES } from '../lib/pictures.ts'
 import { go, targetQuery } from '../lib/router.ts'
@@ -19,6 +19,7 @@ export const OIL_CODE = 'Q180000'
 export function Editor({ initial, original }: { initial: Draft; original?: Entry[] }) {
   const { user, changed, toast, drunk } = useApp()
   const products = useData('products', loadProducts)
+  const favorites = useData('favorites', loadFavorites)
   const [draft, update] = useState(initial)
   const [renamed, setRenamed] = useState(Boolean(original || initial.photo || initial.name !== defaultName(initial.items)))
   const [sheet, setSheet] = useState<{ kind: 'pick'; replace?: string; query?: string } | { kind: 'item'; key: string } | { kind: 'when' | 'delete' | 'wrong' } | null>(null)
@@ -68,11 +69,13 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     toast('Gelöscht')
     home()
   })
+  const title = (draft.name.trim() || defaultName(items)).slice(0, 120)
+  const liked = favorites.data?.find((f) => f.name === title)
   const favorite = () => run(async () => {
-    await addFavorite((draft.name.trim() || defaultName(items)).slice(0, 120), items.map(({ name, amount, pieces, unit, per100, source, source_ref }) => (
-      { name, amount, pieces, unit, per100, source, source_ref, icon: draft.icon })))
+    if (liked) await deleteFavorite(liked.id)
+    else await saveFavorite({ id: crypto.randomUUID(), name: title, items: favoriteItems(items, draft.icon, draft.meal) })
     changed()
-    toast('Als Favorit gemerkt')
+    toast(liked ? 'Kein Liebling mehr' : 'Bei Lieblinge gespeichert')
   })
   const chooseFat = (choice: number) => run(async () => {
     const rest = items.filter((i) => i.key !== fat?.key)
@@ -94,7 +97,7 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     <main className={`page sub editor${url ? ' with-photo' : ''}`}>
       {url && <img className="meal-photo" src={url} alt="Dein Foto" />}
       <PageHeader title={original ? 'Mahlzeit' : 'Prüfen'}>
-        <button type="button" className="round-button" onClick={favorite} disabled={busy || problem !== null} aria-label="Als Favorit merken"><Heart size={22} strokeWidth={2.3} /></button>
+        <button type="button" className={`round-button heart${liked ? ' on' : ''}`} onClick={favorite} disabled={busy || problem !== null} aria-pressed={liked !== undefined} aria-label="Als Liebling speichern"><Heart size={22} strokeWidth={2.3} /></button>
       </PageHeader>
       <div className="editor-body">
         {draft.photo && <button type="button" className="pill glass wrong" onClick={() => setSheet({ kind: 'wrong' })}><MessageCircleQuestionMark size={19} />Stimmt nicht?</button>}
