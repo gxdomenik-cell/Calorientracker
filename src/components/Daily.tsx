@@ -13,14 +13,15 @@ const GLASS = 250
 const WATER_GOAL = 1500
 const liters = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
 
-/** Füllt sich mit jedem Glas. saved: undefined, solange noch geladen wird. */
-export function Water({ day, saved }: { day: string; saved: number | undefined }) {
+/** Füllt sich mit jedem Glas. saved: hier dazugetippt, undefined, solange noch geladen wird. drunk: Getränke aus dem Tagebuch, die zählen von allein mit. */
+export function Water({ day, saved, drunk }: { day: string; saved: number | undefined; drunk: number }) {
   const { user, changed, toast } = useApp()
   const [own, setOwn] = useState<number | null>(null)
   const queue = useRef(Promise.resolve())
   const last = useRef(0)
   const ml = own ?? saved ?? 0
-  const shown = useCount(ml / 1000)
+  const all = ml + drunk
+  const shown = useCount(all / 1000)
   const change = (n: number) => {
     const turn = ++last.current
     setOwn(n)
@@ -39,7 +40,7 @@ export function Water({ day, saved }: { day: string; saved: number | undefined }
   }
   return (
     <section className="card tile water" aria-label="Wasser">
-      <Waves share={ml / WATER_GOAL} />
+      <Waves share={all / WATER_GOAL} />
       <h2>Wasser</h2>
       <p aria-live="polite"><strong>{liters.format(Math.round(shown * 100) / 100)}</strong> l</p>
       <div className="tile-keys">

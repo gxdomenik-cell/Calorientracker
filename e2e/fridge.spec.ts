@@ -211,6 +211,8 @@ test('20 mal 500 ml in einem Schritt: Kalorien, Karten und Tagebuch zählen alle
   await expect(card(page)).toHaveCount(0)
   expect(server.tables.kz_entries[0]).toMatchObject({ amount: 9500, pieces: 19 })
 
+  await expect(page.locator('a.food-row')).toContainText(/19 × .*Mango Loco/)
+
   // In der Liste steht die Anzahl dabei, ein Tipp auf Plus trägt alle ein
   await page.goto('#/suche')
   await expect(page.locator('.food-row').first()).toContainText('19 × 500 ml')
