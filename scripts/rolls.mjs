@@ -1,30 +1,7 @@
 // Zeichnet die Backwaren, für die es kein fertiges Bild gibt, im Stil der übrigen Essensbilder.
 // Aufruf: npm install --no-save sharp, dann: node scripts/rolls.mjs [Zielordner]
-import { mkdir } from 'node:fs/promises'
-import sharp from 'sharp'
+import { body, ellipse, grain, paint, seeds } from './brush.mjs'
 
-const out = process.argv[2] ?? 'src/assets/food'
-/** Immer dieselben Zufallszahlen, damit jedes Bild gleich bleibt. */
-const random = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32 }
-let ids = 0
-
-/** Ein weich ausgeleuchteter Körper: Licht von links oben, warmer Schatten rechts unten. */
-function body(path, [light, mid, dark], { edge = 9, turn = '', shine = 0.5, inside = '' } = {}) {
-  const id = `b${ids++}`
-  return `<defs>
-    <radialGradient id="${id}" cx=".36" cy=".26" r=".86"><stop offset="0" stop-color="${light}"/><stop offset=".5" stop-color="${mid}"/><stop offset="1" stop-color="${dark}"/></radialGradient>
-    <clipPath id="${id}c">${path}</clipPath></defs>
-  <g transform="${turn}">
-    <g fill="url(#${id})">${path}</g>
-    <g clip-path="url(#${id}c)">
-      <g fill="none" stroke="${dark}" stroke-width="${edge * 2}" opacity=".55" filter="url(#soft)" transform="translate(-3 -5)">${path}</g>
-      <g fill="none" stroke="#F0846A" stroke-width="${edge}" opacity=".4" filter="url(#soft)" transform="translate(-1 -1)">${path}</g>
-      <g fill="none" stroke="#fff" stroke-width="${edge * 0.8}" opacity="${shine}" filter="url(#soft)" transform="translate(5 6)">${path}</g>
-      ${inside}
-    </g>
-  </g>`
-}
-const ellipse = (cx, cy, rx, ry, turn = 0) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${turn} ${cx} ${cy})"/>`
 const ROUND = ellipse(84, 88, 70, 60)
 const OVAL = ellipse(84, 86, 76, 50, -24)
 const STICK = `<rect x="6" y="59" width="156" height="50" rx="25" transform="rotate(-38 84 84)"/>`
@@ -33,18 +10,6 @@ const LONG = `<rect x="4" y="54" width="160" height="60" rx="30" transform="rota
 const WHEAT = ['#FBD699', '#EDB266', '#CF8747'], GOLD = ['#FFD68C', '#F2AC50', '#CF7B32'], RYE = ['#C99B6B', '#A87245', '#7C4C2C'], SPELT = ['#EBC38A', '#D19A5B', '#A76D3A'],
   GRAIN = ['#D9AC75', '#B98149', '#8C5A30'], LYE = ['#C9743A', '#A04C20', '#6F2D12'], CRUMB = '#FFF1D2'
 
-/** Streut Körner in eine Ellipse, mit Abstand zueinander. */
-function seeds(n, draw, { cx = 84, cy = 80, rx = 52, ry = 40, turn = 0, gap = 11, seed = 7 } = {}) {
-  const next = random(seed), list = []
-  for (let tries = 0; list.length < n && tries < 4000; tries++) {
-    const a = next() * Math.PI * 2, r = Math.sqrt(next()), t = (turn * Math.PI) / 180
-    const [u, v] = [Math.cos(a) * r * rx, Math.sin(a) * r * ry]
-    const p = [cx + u * Math.cos(t) - v * Math.sin(t), cy + u * Math.sin(t) + v * Math.cos(t)]
-    if (list.every(([x, y]) => Math.hypot(x - p[0], y - p[1]) > gap)) list.push([...p, next() * 180, next()])
-  }
-  return list.map(([x, y, a, k]) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(0)})">${draw(k)}</g>`).join('')
-}
-const grain = (rx, ry, fill, glow) => `<ellipse cx=".8" cy="1.6" rx="${rx}" ry="${ry}" fill="#5B2C10" opacity=".35"/><ellipse rx="${rx}" ry="${ry}" fill="${fill}"/><ellipse cx="${-rx * 0.25}" cy="${-ry * 0.3}" rx="${rx * 0.5}" ry="${ry * 0.32}" fill="${glow}" opacity=".75"/>`
 const poppy = () => grain(2.1, 1.9, '#2F3345', '#8A90AA')
 const sesame = () => grain(4.2, 2.5, '#FFEFC4', '#fff')
 const pumpkin = () => grain(7.4, 4, '#7C9A45', '#C6D98D')
@@ -103,9 +68,4 @@ const ART = {
   pizzastange: () => body(LONG, WHEAT, { inside: `<g transform="rotate(-34 84 84)"><path d="M18 84C16 66 34 62 60 66C84 58 110 62 134 64C152 66 154 84 148 94C132 106 110 98 88 104C60 104 40 106 28 100C20 98 18 92 18 84Z" fill="#E23F2E"/><path d="M26 84C26 72 44 70 66 72C88 66 112 70 130 72C144 74 146 86 138 92C120 98 104 92 86 96C62 96 42 98 34 94C28 92 26 88 26 84Z" fill="#FFD257"/>${[[48, 82], [84, 80], [120, 82]].map(([x, y]) => `<ellipse cx="${x + 1}" cy="${y + 2}" rx="12" ry="9.500" fill="#8E1F1B" opacity=".4"/><ellipse cx="${x}" cy="${y}" rx="12" ry="9.500" fill="#D93B35"/><ellipse cx="${x - 3}" cy="${y - 3}" rx="5" ry="2.600" fill="#FF9A8B" opacity=".8"/>`).join('')}</g>` }),
 }
 
-await mkdir(out, { recursive: true })
-await Promise.all(Object.entries(ART).map(async ([name, draw]) => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="672" height="672" viewBox="0 0 168 168"><defs><filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter><filter id="tiny" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="2"/></filter></defs>${draw()}</svg>`
-  await sharp(Buffer.from(svg)).resize(168, 168).webp({ quality: 80, alphaQuality: 85, effort: 6 }).toFile(`${out}/${name}.webp`)
-}))
-console.log(`${Object.keys(ART).length} Bilder`)
+await paint(ART, process.argv[2] ?? 'src/assets/food')

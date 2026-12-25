@@ -166,3 +166,10 @@ export function NumberInput({ value, onChange, unit, label, id, placeholder }: {
     </span>
   )
 }
+
+/** Steigt in einer Kachel nach oben, share: 0 bis 1. */
+export const Waves = ({ share }: { share: number }) => (
+  <div className="waves" aria-hidden="true" style={{ height: `${6 + Math.min(1, share) * 88}%` }}>
+    {[0, 1].map((i) => <svg key={i} viewBox="0 0 400 200" preserveAspectRatio="none"><path d="M0 12Q50 0 100 12T200 12T300 12T400 12V200H0Z" /></svg>)}
+  </div>
+)

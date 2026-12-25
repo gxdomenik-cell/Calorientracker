@@ -6,7 +6,7 @@ import { dateShort, today } from '../lib/dates.ts'
 import { dec } from '../lib/format.ts'
 import { Picture } from './Picture.tsx'
 import { Ruler } from './Ruler.tsx'
-import { Sheet, useCount } from './ui.tsx'
+import { Sheet, useCount, Waves } from './ui.tsx'
 
 const GLASS = 250
 /** Richtwert der Deutschen Gesellschaft für Ernährung: rund 1,5 Liter am Tag. */
@@ -39,9 +39,7 @@ export function Water({ day, saved }: { day: string; saved: number | undefined }
   }
   return (
     <section className="card tile water" aria-label="Wasser">
-      <div className="waves" aria-hidden="true" style={{ height: `${6 + Math.min(1, ml / WATER_GOAL) * 88}%` }}>
-        {[0, 1].map((i) => <svg key={i} viewBox="0 0 400 200" preserveAspectRatio="none"><path d="M0 12Q50 0 100 12T200 12T300 12T400 12V200H0Z" /></svg>)}
-      </div>
+      <Waves share={ml / WATER_GOAL} />
       <h2>Wasser</h2>
       <p aria-live="polite"><strong>{liters.format(Math.round(shown * 100) / 100)}</strong> l</p>
       <div className="tile-keys">
@@ -104,7 +102,7 @@ export function WeightChart({ list, target, picked, onPick }: { list: Point[]; t
       <path d={`${line}L${W - pad} ${H}L${pad} ${H}Z`} fill="var(--field)" opacity=".5" />
       {target ? <line x1="0" x2={W} y1={y(target)} y2={y(target)} stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="4 5" /> : null}
       <path d={line} fill="none" stroke="var(--cane)" strokeWidth={onPick ? 3.5 : 6} strokeLinecap="round" />
-      <circle cx={active.x} cy={active.y} r={onPick ? 7 : 10} fill="var(--cane)" stroke="#fff" strokeWidth={onPick ? 3 : 5} />
+      <circle cx={active.x} cy={active.y} r={onPick ? 7 : 10} fill="var(--cane)" stroke="var(--paper)" strokeWidth={onPick ? 3 : 5} />
     </svg>
   )
 }

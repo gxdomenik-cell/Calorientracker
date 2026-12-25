@@ -128,7 +128,7 @@ describe('Vorschläge', () => {
 
 describe('Bilder', () => {
   it('verwechselt keine Wörter, die in anderen stecken', () => {
-    const pairs = { Rucola: 'lettuce', 'Schwein Kochschinken': 'bacon', Rotwein: 'wine', Erdbeeren: 'strawberry', Heidelbeeren: 'blueberry', 'Thunfisch im eigenen Saft': 'fish', Apfelsaft: 'juice', Kokosmilch: 'coconut', 'Skyr-Bowl mit Banane': 'bowl', 'Coca-Cola': 'soda', Haferriegel: 'cookie' }
+    const pairs = { Rucola: 'herb', 'Schwein Kochschinken': 'bacon', Rotwein: 'wine', Erdbeeren: 'strawberry', Heidelbeeren: 'blueberry', 'Thunfisch im eigenen Saft': 'fish', Apfelsaft: 'apfelsaft', Kokosmilch: 'coconut', 'Skyr-Bowl mit Banane': 'bowl', 'Coca-Cola': 'cola', Haferriegel: 'cookie' }
     for (const [name, picture] of Object.entries(pairs)) expect(pictureName(name), name).toBe(picture)
   })
   it('zeigt zu jedem Rezept das Gericht und Zutaten', () => {

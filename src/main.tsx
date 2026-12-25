@@ -14,7 +14,9 @@ import { openIfBlocked } from './lib/phone.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
 import { Bakery } from './views/Bakery.tsx'
+import { Builder, clearBuilt } from './views/Builder.tsx'
 import { Describe } from './views/Describe.tsx'
+import { Drinks } from './views/Drinks.tsx'
 import { EditMeal, NewMeal } from './views/Editor.tsx'
 import { Fridge } from './views/Fridge.tsx'
 import { Goals } from './views/Goals.tsx'
@@ -27,12 +29,14 @@ import { Recipes } from './views/Recipes.tsx'
 import { Scan, scanMode } from './views/Scan.tsx'
 import { SearchFood } from './views/Search.tsx'
 import { Setup } from './views/Setup.tsx'
+import { Snacks } from './views/Snacks.tsx'
 import { Today } from './views/Today.tsx'
+import './lib/theme.ts'
 import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
 const TABS = ['/heute', '/verlauf', '/profil', '/kuehlschrank']
-const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker']
+const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten']
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
   const [state, setState] = useState<'ok' | 'loading' | string>('ok')
@@ -120,6 +124,9 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       case '/suche': return <SearchFood target={target} />
       case '/mahlzeit': return <NewMeal />
       case '/baecker': return <Bakery target={target} />
+      case '/imbiss': return <Snacks target={target} />
+      case '/getraenke': return <Drinks target={target} />
+      case '/baukasten': return <Builder target={target} start={params.get('art')} />
       case '/rezepte': return <Recipes target={target} />
       default: return <Today key={day} day={target.day ?? day} />
     }
@@ -182,7 +189,7 @@ function App() {
   useEffect(() => {
     updater.listener = setStale
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') { cache.clear(); setDraft(null); setRecipeDraft(null); setUser(null) }
+      if (event === 'SIGNED_OUT') { cache.clear(); setDraft(null); setRecipeDraft(null); clearBuilt(); setUser(null) }
       // Ohne Internet meldet Supabase keine Sitzung, obwohl man noch angemeldet ist
       else setUser(session?.user.id ?? storedUser())
     })

@@ -46,7 +46,7 @@ function Path({ from, to, share, until }: { from: number; to: number; share: num
   const curve = `M12 ${y0} C${12 + (x - 12) * 0.45} ${y0} ${12 + (x - 12) * 0.5} ${y1} ${x} ${y1}`
   return (
     <svg className="path" viewBox="0 0 350 170" aria-hidden="true">
-      <path d={`${curve} L${x} 142 L12 142 Z`} fill="#DCE7C6" />
+      <path d={`${curve} L${x} 142 L12 142 Z`} fill="var(--still-green)" />
       <path d={curve} fill="none" stroke="var(--cane)" strokeWidth="9" strokeLinecap="round" />
       <circle cx="12" cy={y0} r="9" fill="var(--ink)" />
       <text x="4" y={y0 + (from > to ? -18 : 32)}>{dec(from)} kg</text>

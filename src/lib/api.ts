@@ -3,8 +3,11 @@ import { SUPABASE_KEY, SUPABASE_URL } from '../config.ts'
 import { BAKERY_CODES } from './bakery.ts'
 import { berlin, fromBerlin } from './dates.ts'
 import { INGREDIENT_CODES } from './dishes.ts'
+import { DRINK_CODES } from './drinks.ts'
 import type { Sip } from './monsters.ts'
 import { pickPer100, whole } from './nutrition.ts'
+import { KIT_CODES } from './kit.ts'
+import { SNACK_CODES } from './snacks.ts'
 import type { Entry, Favorite, FavoriteItem, Food, Icon, Item, Meal, OwnRecipe, Per100, Product, ProductInput, Settings, Source } from './types.ts'
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -276,8 +279,11 @@ const once = (codes: string[]) => {
   return () => (loading ??= (async () => (await run(supabase.from('kz_foods').select('*').in('code', codes))) as Food[])().catch((e) => { loading = null; throw e }))
 }
 export const loadIngredients = once(INGREDIENT_CODES)
-/** Backwaren vom Bäcker, ebenso. */
+/** Backwaren, Imbiss und Getränke, ebenso. */
 export const loadBakery = once(BAKERY_CODES)
+export const loadSnacks = once(SNACK_CODES)
+export const loadDrinks = once(DRINK_CODES)
+export const loadKit = once(KIT_CODES)
 
 export const loadRecipes = async () =>
   (await run(supabase.from('kz_recipes').select('id,name,meals,portions,minutes,steps,weight,items').order('name').limit(500))) as OwnRecipe[]

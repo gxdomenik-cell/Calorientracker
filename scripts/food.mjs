@@ -14,7 +14,7 @@ const FILES = {
   salad: '1f957', popcorn: '1f37f', butter: '1f9c8', salt: '1f9c2', bento: '1f371', rice: '1f35a', curry: '1f35b', ramen: '1f35c', spaghetti: '1f35d',
   sushi: '1f363', shrimp: '1f364', dumpling: '1f95f', icecream: '1f368', donut: '1f369', cookie: '1f36a', cake: '1f370', chocolate: '1f36b', candy: '1f36c',
   honey: '1f36f', milk: '1f95b', coffee: '2615', tea: '1f375', juice: '1f9c3', soda: '1f964', beer: '1f37a', wine: '1f377', water: '1f4a7', plate: '1f37d-fe0f',
-  fish: '1f41f', jar: '1fad9',
+  fish: '1f41f', jar: '1fad9', mate: '1f9c9', softeis: '1f366', bubbletea: '1f9cb', bell: '1f514', friends: '1f465', menu: '1f4cb', herb: '1f33f', heart: '2764-fe0f', wave: '1f44b', camera: '1f4f7', memo: '1f4dd',
   feather: '1fab6', balance: '2696-fe0f', muscle: '1f4aa', couch: '1f6cb-fe0f', shoe: '1f45f', bike: '1f6b2', weights: '1f3cb-fe0f', snail: '1f40c', turtle: '1f422', rabbit: '1f407', leopard: '1f406',
   fire: '1f525', trophy: '1f3c6', calendar: '1f4c5', target: '1f3af', sun: '2600-fe0f', moon: '1f319', cloud: '2601-fe0f',
 }
