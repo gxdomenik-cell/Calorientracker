@@ -12,6 +12,7 @@ import { setDraft, setRecipeDraft } from './lib/draft.ts'
 import { setMenu } from './lib/menu.ts'
 import { sortOf, type Win, winOf } from './lib/monsters.ts'
 import { openIfBlocked } from './lib/phone.ts'
+import { pushOff, pushSync } from './lib/push.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
 import { Bakery } from './views/Bakery.tsx'
@@ -20,6 +21,7 @@ import { Describe } from './views/Describe.tsx'
 import { Drinks } from './views/Drinks.tsx'
 import { EditMeal, NewMeal } from './views/Editor.tsx'
 import { FavoriteEditor } from './views/FavoriteEditor.tsx'
+import { Friends } from './views/Friends.tsx'
 import { Fridge } from './views/Fridge.tsx'
 import { Goals } from './views/Goals.tsx'
 import { History } from './views/History.tsx'
@@ -39,7 +41,7 @@ import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
 const TABS = ['/heute', '/verlauf', '/profil', '/kuehlschrank']
-const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte']
+const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte', '/freunde']
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
   const [state, setState] = useState<'ok' | 'loading' | string>('ok')
@@ -85,6 +87,8 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const foods = useFoods(user)
 
+  useEffect(() => { pushSync(cache.get<number | null>(`${user}:push`) ?? null).catch(() => {}) }, [user])
+
   // Nach Mitternacht oder nach längerer Pause den Tag und die Daten auffrischen
   useEffect(() => {
     const wake = () => { if (document.visibilityState === 'visible') { setDay(today()); setVersion((v) => v + 1) } }
@@ -121,6 +125,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       case '/verlauf': return <History />
       case '/profil': return <Profile />
       case '/kuehlschrank': return <Fridge />
+      case '/freunde': return <Friends />
       case '/ziele': return <Goals />
       case '/start': return <Setup />
       case '/scan': return <Scan target={target} mode={scanMode(params.get('art'))} />
@@ -194,7 +199,7 @@ function App() {
   useEffect(() => {
     updater.listener = setStale
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') { cache.clear(); setDraft(null); setRecipeDraft(null); clearBuilt(); setMenu(null); setUser(null) }
+      if (event === 'SIGNED_OUT') { pushOff(false).catch(() => {}); cache.clear(); setDraft(null); setRecipeDraft(null); clearBuilt(); setMenu(null); setUser(null) }
       // Ohne Internet meldet Supabase keine Sitzung, obwohl man noch angemeldet ist
       else setUser(session?.user.id ?? storedUser())
     })

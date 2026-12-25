@@ -12,7 +12,7 @@ export default defineConfig({
     {
       name: 'testversion',
       enforce: 'pre',
-      resolveId: (id) => (id === 'virtual:pwa-register' ? here('pwa.ts') : id.endsWith('/config.ts') ? here('config.ts') : null),
+      resolveId: (id) => (id === 'virtual:pwa-register' ? here('pwa.ts') : id.endsWith('/config.ts') ? here('config.ts') : id.endsWith('/push.ts') ? here('push.ts') : null),
     },
     react(),
   ],

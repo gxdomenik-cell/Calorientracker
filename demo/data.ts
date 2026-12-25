@@ -35,6 +35,17 @@ const parts = (key: string, foods: Row[]) => DISHES[key].items.map(([code, amoun
 export const favorites = (foods: Row[]): Row[] => ['skyr', 'lachs', 'abendbrot'].map((key) => (
   { id: crypto.randomUUID(), user_id: USER, name: DISHES[key].name, items: parts(key, foods).map((p) => ({ ...p, icon: DISHES[key].icon })) }))
 
+/** Drei erfundene Freunde. */
+export const friends = (): Row[] => {
+  const sip = (name: string, cans: number, back: number) => ({ name, group_name: null, unit: 'ml', amount: cans * 500, pieces: cans, day: addDays(today(), -back), kcal_100: 47 })
+  return [
+    { name: 'Lea', me: false, current_days: 14, best_days: 21, cards: [sip('Monster Mango Loco', 6, 20), sip('Monster Ultra White', 2, 9)],
+      food: [{ name: 'Haferflocken mit Beeren', meal: 'fruehstueck', icon: 'bowl', kcal: 412 }, { name: 'Döner', meal: 'mittag', icon: 'fastfood', kcal: 690 }] },
+    { name: 'Tom', me: false, current_days: 3, best_days: 17, cards: [sip('Monster Energy', 16, 40), sip('Monster Pipeline Punch', 1, 12)], food: null },
+    { name: 'Nele', me: false, current_days: 0, best_days: 5, cards: [], food: null },
+  ]
+}
+
 /** Ein eigenes Rezept als Beispiel. */
 export const recipes = (foods: Row[]): Row[] => [{
   id: crypto.randomUUID(), user_id: USER, name: 'Omas Kartoffelsuppe', meals: ['mittag', 'abend'], portions: 4, minutes: 40, weight: 2100,
@@ -139,7 +150,7 @@ export function read(text: string, foods: Row[], match: (term: string) => Row[],
 
 export const settings = (asked: boolean): Row => ({
   user_id: USER, display_name: 'Mia', goal_kcal: null, goal_protein: null, goal_carbs: null, goal_fat: null,
-  goal_type: null, sex: null, birth_year: null, height_cm: null, weight_kg: null, target_kg: null, activity: null, pace: null,
+  goal_type: null, sex: null, birth_year: null, height_cm: null, weight_kg: null, target_kg: null, activity: null, pace: null, share_food: false,
   ...(asked ? { goal_type: 'lose', sex: 'female', birth_year: Number(today().slice(0, 4)) - 30, height_cm: 168, weight_kg: 74, target_kg: 68, activity: 'light', pace: 0.5,
     goal_kcal: 1480, goal_protein: 130, goal_carbs: 130, goal_fat: 49 } : {}),
 })

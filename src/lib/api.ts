@@ -128,6 +128,7 @@ export const isMember = async () => (await run(supabase.from('kz_members').selec
 const NO_SETTINGS: Settings = {
   display_name: null, goal_kcal: null, goal_protein: null, goal_carbs: null, goal_fat: null,
   goal_type: null, sex: null, birth_year: null, height_cm: null, weight_kg: null, target_kg: null, activity: null, pace: null,
+  share_food: false,
 }
 export async function loadSettings(): Promise<Settings> {
   const row = await run(supabase.from('kz_settings').select(Object.keys(NO_SETTINGS).join(',')).maybeSingle())
@@ -313,3 +314,28 @@ export async function saveFavorite(favorite: Favorite) {
   await run(supabase.from('kz_favorites').upsert(favorite))
 }
 export const deleteFavorite = (id: string) => run(supabase.from('kz_favorites').delete().eq('id', id))
+
+// ---------- Freunde ----------
+
+export interface Friend {
+  name: string | null
+  me: boolean
+  current_days: number
+  best_days: number
+  /** null, solange im eigenen Tagebuch noch kein Monster steht. */
+  cards: Omit<Sip, 'id'>[] | null
+  /** null heißt: nicht freigegeben. */
+  food: { name: string; meal: Meal; icon: Icon; kcal: number }[] | null
+}
+export const loadFriends = async () => (await run(supabase.rpc('kz_friends'))) as Friend[]
+
+// ---------- Erinnerung ----------
+
+export const pushKey = async () => (await run(supabase.rpc('kz_push_key'))) as string | null
+export const loadPush = async (endpoint: string) =>
+  ((await run(supabase.from('kz_push').select('hour').eq('endpoint', endpoint).maybeSingle())) as { hour: number } | null)?.hour ?? null
+export async function savePush(endpoint: string, hour: number) {
+  needOnline()
+  await run(supabase.from('kz_push').upsert({ endpoint, hour }, { onConflict: 'endpoint' }))
+}
+export const removePush = (endpoint: string) => run(supabase.from('kz_push').delete().eq('endpoint', endpoint))

@@ -68,6 +68,15 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
   )
 }
 
+/** Schalter für an und aus, die ganze Zeile lässt sich antippen. */
+export function Switch({ label, icon, checked, disabled, onChange }: { label: string; icon?: ReactNode; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" role="switch" className="switch" aria-checked={checked} disabled={disabled} onClick={() => { onChange(!checked); navigator.vibrate?.(8) }}>
+      {icon && <i className="switch-icon">{icon}</i>}<span>{label}</span><i className="knob" aria-hidden="true" />
+    </button>
+  )
+}
+
 /** Zählt in ganzen Schritten hoch und runter. */
 export function Stepper({ label, text, value, min = 1, max, onChange }: { label: string; text: string; value: number; min?: number; max: number; onChange: (n: number) => void }) {
   const move = (n: number) => { onChange(n); navigator.vibrate?.(5) }

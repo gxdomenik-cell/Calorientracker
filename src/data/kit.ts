@@ -30,7 +30,7 @@ export const KITS: readonly Kit[] = [
     groups: [
       ['Patty', [['Rindfleisch', 'Y036610', 120, 'patty', 'patty'], ['Hähnchen knusprig', 'Y5A1000', 120, 'crispy', 'nuggets'], ['Pute', 'Y036410', 120, 'chicken', 'haehnchenstreifen'], ['Tofu', 'X572412', 100, 'halloumi', 'feta'], ['Gemüse-Bratling', 'X5A1050', 100, 'falafel', 'falafel']]],
       ['Käse & Extras', [CHEDDAR, ['Schmelzkäse', 'M771600', 20, 'gouda', 'cheese'], BACON, ['Spiegelei', 'Y710142', 55, 'egg', 'friedegg'], FRIED, ['Avocado', 'F502100', 40, 'avocado', 'avocado']]],
-      ['Salat', [['Eisbergsalat', 'G103100', 15, 'lettuce', 'lettuce'], TOMATO, PICKLE, ONION, JALAPENO, ['Pilze gebraten', 'K701182', 30, 'mushroom', 'mushroom'], ['Rucola', 'G130100', 10, 'rocket', 'herb']]],
+      ['Salat', [['Eisbergsalat', 'G103100', 15, 'lettuce', 'lettuce'], TOMATO, PICKLE, ONION, JALAPENO, ['Pilze gebraten', 'K701182', 30, 'mushroom', 'champignon'], ['Rucola', 'G130100', 10, 'rocket', 'herb']]],
       ['Soße', [KETCHUP, MAYO, ['Senf', 'R132000', 10, 'mustard', 'senf'], BBQ, ['Burgersoße', 'Q999000', 20, 'honey', 'honigsenf']]],
     ] },
   { id: 'pizza', name: 'Pizza', picture: 'pizza', start: ['Tomatensoße', 'Mozzarella', 'Salami'],
@@ -38,7 +38,7 @@ export const KITS: readonly Kit[] = [
     groups: [
       ['Soße & Käse', [['Tomatensoße', 'X331353', 80, 'tomatosauce', 'tomatensosse'], ['Mozzarella', 'M032100', 100, 'mozzarella', 'mozzarella'], ['Gouda', 'M402600', 60, 'gouda', 'cheese'], ['Gorgonzola', 'M5B1600', 40, 'blue', 'feta'], ['Parmesan', 'M306400', 15, 'parmesan', 'cheese'], ['Feta', 'M012200', 50, 'feta', 'feta']]],
       ['Fleisch & Fisch', [['Salami', 'W140000', 40, 'salami', 'salami'], ['Schinken', 'W424000', 60, 'ham', 'schinken'], ['Dönerfleisch', 'V422072', 80, 'doner', 'doenerfleisch'], ['Hackfleisch', 'U020182', 70, 'mince', 'patty'], ['Hähnchen', 'V416172', 70, 'chicken', 'haehnchenstreifen'], ['Thunfisch', 'T121902', 60, 'tuna', 'fish'], ['Speck', 'W415000', 30, 'bacon', 'bacon'], ['Ei', 'Y710142', 55, 'egg', 'friedegg']]],
-      ['Gemüse', [['Champignons', 'K701100', 50, 'mushroom', 'mushroom'], PEPPER, ONION, ['Mais', 'G570902', 40, 'corn', 'corn'], OLIVES, ['Ananas', 'F501902', 60, 'pineapple', 'pineapple'], ['Tomaten', 'G561100', 50, 'tomato', 'tomato'], ['Rucola', 'G130100', 20, 'rocket', 'herb'], ['Spinat', 'G211100', 50, 'spinach', 'lettuce'], JALAPENO]],
+      ['Gemüse', [['Champignons', 'K701100', 50, 'mushroom', 'champignon'], PEPPER, ONION, ['Mais', 'G570902', 40, 'corn', 'corn'], OLIVES, ['Ananas', 'F501902', 60, 'pineapple', 'pineapple'], ['Tomaten', 'G561100', 50, 'tomato', 'tomato'], ['Rucola', 'G130100', 20, 'rocket', 'herb'], ['Spinat', 'G211100', 50, 'spinach', 'lettuce'], JALAPENO]],
       ['Obendrauf', [['Olivenöl', 'Q120000', 5, 'oil', 'olive'], ['BBQ-Soße', 'X384143', 30, 'bbq', 'bbqsosse'], HOT]],
     ] },
   { id: 'sub', name: 'Sub', picture: 'subbrot', start: ['Hähnchenbrust', 'Cheddar', 'Eisbergsalat', 'Tomate', 'Honig-Senf'],

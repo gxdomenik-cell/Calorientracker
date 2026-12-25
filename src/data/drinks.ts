@@ -75,7 +75,7 @@ export const DRINKS: readonly (readonly [title: string, list: readonly Drink[]])
     ['Apfelschorle', 'N256000', [330, 500, 200, 1000], 'Schorle Saftschorle'],
     ['Apfelsaft', 'F110600', [200, 330, 500], 'Saft'],
     ['Orangensaft', 'F603600', [200, 330, 500], 'Saft O-Saft'],
-    ['Multivitaminsaft', 'F014600', [200, 330, 500], 'Saft Multisaft'],
+    ['Multivitamin\u00adsaft', 'F014600', [200, 330, 500], 'Saft Multisaft'],
     ['Smoothie', 'F033600', [250, 330], 'Fruchtsmoothie'],
     ['Milch 3,5 %', 'M111300', [200, 300, 500], 'Vollmilch'],
     ['Milch 1,5 %', 'M111200', [200, 300, 500], 'Fettarme Milch'],

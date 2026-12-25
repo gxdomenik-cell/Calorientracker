@@ -107,4 +107,6 @@ export interface Settings extends Body {
   goal_protein: number | null
   goal_carbs: number | null
   goal_fat: number | null
+  /** Freunde sehen, was es heute gab. Von sich aus sieht es niemand. */
+  share_food: boolean
 }

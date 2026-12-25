@@ -1,5 +1,7 @@
 // Nachgebauter Server im Arbeitsspeicher, für die Testversion und die Browser-Prüfungen.
 import { berlin, fromBerlin } from '../src/lib/dates.ts'
+import { sortOf } from '../src/lib/monsters.ts'
+import { streak } from '../src/lib/streak.ts'
 import type { Entry, Icon, Meal } from '../src/lib/types.ts'
 
 export type Row = Record<string, unknown>
@@ -26,6 +28,21 @@ export abstract class Memory {
   abstract match: (term: string) => Row[]
   /** Suche nach Markenprodukten. */
   brands: (query: string) => Row[] = () => []
+
+  /** Wer außer einem selbst noch mitmacht, mit Karten und dem Essen von heute. */
+  friends: Row[] = []
+  /** Wie kz_friends: Karten sieht nur, wer selbst ein Monster eingetragen hat. */
+  private circle(): Row[] {
+    const entries = this.tables.kz_entries as unknown as Entry[]
+    const { day } = berlin()
+    const { current, best } = streak(entries.map((e) => e.day).filter((d) => d <= day), day)
+    const sips = entries.filter((e) => sortOf(e)).sort((a, b) => a.eaten_at.localeCompare(b.eaten_at))
+    const mine = this.tables.kz_settings[0]
+    const meals = [...new Map(entries.filter((e) => e.day === day).map((e) => [e.group_id, e])).values()].map((e) => (
+      { name: e.group_name ?? e.name, meal: e.meal, icon: e.icon, kcal: entries.filter((x) => x.group_id === e.group_id).reduce((n, x) => n + (x.kcal ?? 0), 0) }))
+    const me = { name: mine?.display_name ?? null, me: true, current_days: current, best_days: best, cards: sips, food: mine?.share_food ? meals : null }
+    return [me, ...this.friends].map((f) => (sips.length ? f : { ...f, cards: null }))
+  }
 
   private filter(rows: Row[], params: URLSearchParams): Row[] {
     let out = rows
@@ -59,6 +76,8 @@ export abstract class Memory {
     if (table === 'rpc/kz_match_foods') {
       return { status: 200, body: this.match(String((body as { terms: string[] }).terms[0]).toLowerCase()) }
     }
+    if (table === 'rpc/kz_push_key') return { status: 200, body: 'BTest' }
+    if (table === 'rpc/kz_friends') return { status: 200, body: this.circle() }
     if (table === 'rpc/kz_search_catalog') return { status: 200, body: this.brands(String((body as { q: string }).q)) }
     const rows: Row[] = table === 'kz_diary_days' ? [...new Set(this.tables.kz_entries.map((r) => r.day))].map((day) => ({ day })) : this.tables[table]
     if (method === 'GET') {
@@ -70,7 +89,7 @@ export abstract class Memory {
       this.tables[table] = rows.filter((r) => !gone.includes(r))
       return { status: 204 }
     }
-    const keys = params.get('on_conflict')?.split(',') ?? (table === 'kz_settings' ? ['user_id'] : ['id'])
+    const keys = params.get('on_conflict')?.split(',') ?? (table === 'kz_settings' ? ['user_id'] : table === 'kz_push' ? ['endpoint'] : ['id'])
     for (const row of [body].flat() as Row[]) {
       const complete: Row = { id: crypto.randomUUID(), created_at: new Date().toISOString(), user_id: USER, ...row }
       if (table === 'kz_entries') for (const k of ['kcal', 'protein', 'carbs', 'fat']) {

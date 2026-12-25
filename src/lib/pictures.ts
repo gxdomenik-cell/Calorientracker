@@ -11,7 +11,7 @@ const ROLL = '(?:brötchen|broetchen|semmel(?!kn|br|m)|weck(?:en|le)?\\b|krusti)
 const roll = (what: string) => new RegExp(`(?:${what})[^ ]*[- ]?${ROLL}|${ROLL}.* (?:${what})`)
 const WORDS: [RegExp, string][] = [
   [/lahmacun/, 'lahmacun'], [/(back)?fisch-?(brötchen|semmel|burger)|matjes-?(brötchen|semmel)|bismarckbrötchen|filet-o-fish|fish ?burger/, 'fischbroetchen'], [/(döner|kebab|kebap)-?fleisch|drehspieß/, 'doenerfleisch'], [/gyros(?!.*(pita|brot|tasche))/, 'gyros'], [/falafel(?!.*(tasche|brot|döner|dürüm|wrap|sandwich))/, 'falafel'],
-  [/burger-?(brötchen|bun)|burger buns|brioche burger|^brioche$/, 'burgerbun'], [/fladenbrot/, 'fladenbrot'], [/dürüm-fladen/, 'wrap'], [/pizzateig/, 'pizzateig'], [/sub-brot/, 'subbrot'],
+  [/burger-?(brötchen|bun)|burger buns|brioche burger|^brioche$/, 'burgerbun'], [/fladenbrot/, 'fladenbrot'], [/dürüm-fladen/, 'wrap'], [/pizzateig/, 'pizzateig'], [/sub-brot|^sub$/, 'subbrot'],
   [/bitburger|krombacher|veltins|warsteiner|radeberger|jever|heineken|flensburger|\bpils/, 'pils'], [/radler|alsterwasser/, 'radler'], [/^(alkoholfreies |hefe)?weizen$|(weizen|weiß)bier|hefeweizen/, 'weizen'], [/kölsch/, 'koelsch'], [/altbier|(schwarz|dunkel)bier|guinness|stout/, 'dunkles'], [/malzbier|malztrunk|vitamalz|karamalz/, 'malzbier'], [/^helles|helles bier|lagerbier|augustiner/, 'helles'],
   [/glühwein|punsch(?!.*(torte|krapfen))/, 'gluehwein'], [/wein-?schorle/, 'weinschorle'], [/weißwein|riesling|chardonnay|grauburgunder/, 'weisswein'], [/^ros[eé]$|rosé|rosewein/, 'rose'], [/sekt\b|prosecco|champagner|schaumwein/, 'sektglas'], [/\bhugo\b|aperol|\bspritz\b/, 'hugo'], [/mojito/, 'mojito'], [/caipi/, 'caipirinha'], [/gin ?tonic|tonic ?water|bitter lemon/, 'gintonic'], [/cuba libre/, 'cola'], [/pi[nñ]a colada/, 'milchshake'], [/tequila sunrise/, 'saftglas'],
   [/eiskaffee|iced? coffee|frappu/, 'eiskaffee'], [/espresso(?!.*(macchiato|bohnen))/, 'espresso'], [/cappuccino|flat white/, 'cappuccino'], [/latte macchiato|caff?[eéè] latte|macchiato|milchkaffee|^latte\b/, 'latte'], [/^kakao( |$)|heiße schokolade|trinkschokolade/, 'kakao'], [/schwarz(er |-)?tee|earl grey/, 'schwarztee'], [/grün(er |-)?tee|matcha/, 'gruentee'], [/(kräuter|früchte|pfefferminz|kamillen|fenchel|rooibos|hagebutten)-?tee/, 'kraeutertee'], [/bubble ?tea/, 'bubbletea'], [/softeis|mcflurry|mcsundae/, 'softeis'],
@@ -48,7 +48,7 @@ const WORDS: [RegExp, string][] = [
   [/orange|mandarine|clementine/, 'orange'], [/zitrone|limette/, 'lemon'], [/melone/, 'melon'], [/traube|rosine/, 'grapes'], [/pfirsich|nektarine|aprikose/, 'peach'],
   [/mango/, 'mango'], [/ananas/, 'pineapple'], [/kokos/, 'coconut'], [/kiwi/, 'kiwi'], [/kartoffel/, 'potato'], [/tomate|ketchup/, 'tomato'], [/broccoli|brokkoli|blumenkohl/, 'broccoli'],
   [/rucola/, 'herb'], [/spinat|kohl|schnittlauch|petersilie|basilikum/, 'lettuce'], [/gurke|zucchini/, 'cucumber'], [/paprika|peperoni/, 'pepper'], [/mais/, 'corn'], [/karotte|möhre/, 'carrot'], [/olive/, 'olive'],
-  [/knoblauch/, 'garlic'], [/zwiebel/, 'onion'], [/pilz|champignon/, 'mushroom'], [/soße|sauce|dressing|dip|mayo|senf|pesto|essig/, 'jar'], [/salz|gewürz/, 'salt'],
+  [/knoblauch/, 'garlic'], [/zwiebel/, 'onion'], [/pilz|champignon/, 'champignon'], [/soße|sauce|dressing|dip|mayo|senf|pesto|essig/, 'jar'], [/salz|gewürz/, 'salt'],
 ]
 const BY_ICON: Record<Icon, string> = {
   bowl: 'bowl', bread: 'bread', fruit: 'apple', vegetable: 'broccoli', meat: 'steak', fish: 'fish', egg: 'egg', dairy: 'milk', pasta_rice: 'spaghetti', soup: 'pot',

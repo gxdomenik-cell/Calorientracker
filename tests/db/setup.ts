@@ -17,9 +17,21 @@ export async function createDb(options: { foods?: boolean; products?: boolean } 
     create table auth.users (id uuid primary key default gen_random_uuid(), email text);
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    -- Tresor, Zeitplan und Netzaufrufe gibt es nur bei Supabase. Hier reicht, was die Migrationen davon benutzen.
+    create schema vault; create schema cron; create schema net;
+    create table vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, secret text);
+    create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets;
+    create function vault.create_secret(new_secret text, new_name text) returns uuid language sql as
+      $$ insert into vault.secrets (name, secret) values (new_name, new_secret) returning id $$;
+    create table cron.job (jobname text unique, schedule text, command text);
+    create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as
+      $$ insert into cron.job values (job_name, schedule, command); select 1::bigint $$;
+    create table net.calls (url text, headers jsonb, body jsonb);
+    create function net.http_post(url text, body jsonb default '{}', headers jsonb default '{}') returns bigint language sql as
+      $$ insert into net.calls values (url, headers, body); select 1::bigint $$;
   `)
   const dir = join(root, 'supabase/migrations')
-  for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(join(dir, file), 'utf8'))
+  for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(join(dir, file), 'utf8').replace(/create extension if not exists pg_(cron|net)[^;]*;/g, ''))
   if (options.foods) {
     const foods = parseFoods(readFileSync(join(root, 'data/bls.csv'), 'utf8'))
     await db.query(

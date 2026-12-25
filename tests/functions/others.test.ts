@@ -8,6 +8,8 @@ import { handleImport } from '../../supabase/functions/kz-import-foods/handler.t
 import { handleImport as importProducts } from '../../supabase/functions/kz-import-products/handler.ts'
 import { type CatalogRow, parseProducts } from '../../supabase/functions/kz-import-products/parse.ts'
 import { type FoodRow, parseFoods } from '../../supabase/functions/kz-import-foods/parse.ts'
+import { handleRemind, type RemindDeps } from '../../supabase/functions/kz-remind/handler.ts'
+import { createKeys } from '../../supabase/functions/kz-remind/push.ts'
 import { handleRegister, type RegisterDeps } from '../../supabase/functions/kz-register/handler.ts'
 
 const post = (body: unknown) => new Request('http://x', { method: 'POST', body: JSON.stringify(body) })
@@ -184,5 +186,60 @@ describe('CORS', () => {
     expect((await ask('https://boese.example')).headers.get('Access-Control-Allow-Origin')).toBeNull()
     expect((await ask('https://gxdomenik-cell.github.io.boese.example')).headers.get('Access-Control-Allow-Origin')).toBeNull()
     expect((await ask('http://localhost:5173', 'GET')).status).toBe(405)
+  })
+})
+
+describe('kz-remind', () => {
+  const SECRET = '0123456789abcdef'.repeat(4)
+  const NOW = Date.UTC(2026, 11, 25, 19, 0)
+  const bytes = (text: string) => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+  function setup(extra: Partial<RemindDeps> = {}) {
+    const deps = {
+      start: vi.fn(async (_secret: string) => ({ public: null, private: null, endpoints: [] }) as Awaited<ReturnType<RemindDeps['start']>>),
+      store: vi.fn(async () => {}), drop: vi.fn(async () => {}), fetch: vi.fn(async () => new Response(null, { status: 201 })) as unknown as typeof fetch, now: () => NOW, ...extra,
+    }
+    const call = async (secret = SECRET) => { const r = await handleRemind(new Request('http://x', { method: 'POST', body: '{}', headers: { 'x-kz-secret': secret } }), deps); return { status: r.status, body: await r.json() } }
+    return { deps, call }
+  }
+  it('lässt niemanden ohne Kennwort hinein', async () => {
+    const { deps, call } = setup({ start: vi.fn(async () => null) })
+    expect((await call()).status).toBe(403)
+    for (const bad of ['', 'kurz', `${SECRET}x`]) expect((await call(bad)).status).toBe(403)
+    expect(deps.start).toHaveBeenCalledOnce()
+  })
+  it('erzeugt beim ersten Mal ein Schlüsselpaar und verschickt noch nichts', async () => {
+    const { deps, call } = setup()
+    expect((await call()).body).toEqual({ sent: 0, created: true })
+    const [secret, keys] = (deps.store as unknown as { mock: { calls: [string, { public: string; private: string }][] } }).mock.calls[0]
+    expect(secret).toBe(SECRET)
+    // Unkomprimierter Punkt auf der Kurve, so verlangt es der Browser
+    expect([bytes(keys.public).length, bytes(keys.public)[0]]).toEqual([65, 4])
+    expect(deps.fetch).not.toHaveBeenCalled()
+  })
+  it('stößt jedes Gerät ohne Inhalt an und weist sich mit gültiger Unterschrift aus', async () => {
+    const keys = await createKeys()
+    const endpoints = ['https://web.push.apple.com/a', 'https://web.push.apple.com/b', 'https://fcm.googleapis.com/fcm/send/c']
+    const { deps, call } = setup({ start: async () => ({ ...keys, endpoints }) })
+    expect((await call()).body).toEqual({ sent: 3, failed: 0 })
+    const calls = (deps.fetch as unknown as { mock: { calls: [string, RequestInit & { headers: Record<string, string> }][] } }).mock.calls
+    expect(calls.map(([url]) => url)).toEqual(endpoints)
+    for (const [url, init] of calls) {
+      expect(init.body).toBeUndefined()
+      const [, token, key] = /^vapid t=(.+), k=(.+)$/.exec(init.headers.Authorization)!
+      expect(key).toBe(keys.public)
+      const [head, claims, signature] = token.split('.')
+      expect(JSON.parse(new TextDecoder().decode(bytes(claims)))).toEqual({ aud: new URL(url).origin, exp: NOW / 1000 + 12 * 3600, sub: 'https://gxdomenik-cell.github.io/Calorientracker/' })
+      const open = await crypto.subtle.importKey('raw', bytes(key), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
+      expect(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, open, bytes(signature), new TextEncoder().encode(`${head}.${claims}`))).toBe(true)
+    }
+  })
+  it('streicht abgemeldete Geräte und verkraftet Ausfälle', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const answers: Record<string, () => Response> = { a: () => new Response(null, { status: 410 }), b: () => new Response(null, { status: 503 }), c: () => { throw new TypeError('weg') }, d: () => new Response(null, { status: 201 }) }
+    const { deps, call } = setup({ start: async () => ({ ...(await createKeys()), endpoints: Object.keys(answers).map((k) => `https://web.push.apple.com/${k}`) }), fetch: (async (url: string) => answers[url.at(-1)!]()) as unknown as typeof fetch })
+    expect((await call()).body).toEqual({ sent: 1, failed: 3 })
+    expect(deps.drop).toHaveBeenCalledWith(['https://web.push.apple.com/a'])
+    expect(JSON.stringify(log.mock.calls)).not.toContain('apple')
+    log.mockRestore()
   })
 })
