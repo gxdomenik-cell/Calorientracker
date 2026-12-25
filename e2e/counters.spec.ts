@@ -37,6 +37,31 @@ test('Imbiss: Größe wechseln, mehreres nehmen, zusammen eintragen', async ({ p
   await expect(page.locator('.food-row').first()).toContainText('Currywurst')
 })
 
+test('Ketten: eigene Reiter, Größen, gemischt mit dem Imbiss', async ({ page, server }) => {
+  await page.goto('./#/imbiss?mahlzeit=abend')
+  const tabs = page.getByRole('group', { name: 'Auswahl' }).getByRole('button')
+  await expect(tabs).toHaveText(['Imbiss', 'McDonald’s', 'Burger King', 'Subway', 'KFC'])
+  await press(page, 'McDonald’s')
+  await expect(page.getByRole('region', { name: 'Weitere' })).toContainText('Übliche Werte')
+  await press(page, 'Big Mac dazulegen')
+  await press(page, 'Subway')
+  await press(page, 'Tuna Sub: Größe 15 cm, ändern')
+  await press(page, 'Tuna Sub, 30 cm dazulegen')
+  await press(page, 'KFC')
+  await expect(page.getByRole('region', { name: 'Hähnchen' })).toBeVisible()
+  await press(page, 'Imbiss')
+  await press(page, 'Döner, normal dazulegen')
+  await expect(page.getByRole('button', { name: 'Eintragen' })).toContainText('3 Stück')
+  await press(page, /^Eintragen/)
+  await press(page, 'Ins Tagebuch')
+  await expect(page.getByText('Gespeichert')).toBeVisible()
+  expect(server.tables.kz_entries.map((e) => [e.name, e.amount])).toEqual([['Big Mac (McDonald’s)', 232], ['Tuna Sub (Subway)', 454], ['Döner', 350]])
+  await page.goto('./#/suche')
+  await page.getByRole('searchbox').fill('whopper')
+  await expect(page.locator('.food-row').first()).toContainText('Whopper')
+  await expect(page.locator('.food-row').first()).toContainText('Burger King')
+})
+
 test('Getränke: Koffein und Wasser zählen mit, auf Heute steht die Summe', async ({ page, server }) => {
   await page.goto('')
   await expect(page.getByText('Koffein')).toHaveCount(0)
@@ -122,13 +147,16 @@ for (const width of [320, 390]) {
       })
       expect.soft(bad, place).toEqual([])
     }
-    for (const path of ['heute', 'suche', 'imbiss', 'liebling/neu', 'freunde', 'profil']) {
+    for (const path of ['heute', 'suche', 'liebling/neu', 'freunde', 'profil']) {
       await page.goto(`./#/${path}`)
       await page.locator('main .card').first().waitFor()
       await check(path)
     }
-    await page.goto('./#/getraenke')
-    for (const tab of await page.locator('.shops button').all()) { await tab.click(); await check(`getraenke ${await tab.textContent()}`) }
+    for (const shelf of ['getraenke', 'imbiss']) {
+      await page.goto(`./#/${shelf}`)
+      await page.locator('.bake').first().waitFor()
+      for (const tab of await page.locator('.shops button').all()) { await tab.click(); await check(`${shelf} ${await tab.textContent()}`) }
+    }
     await page.goto('./#/baukasten')
     for (const kit of ['Döner', 'Burger', 'Pizza', 'Sub']) { await press(page, kit); await page.locator('.bake').first().waitFor(); await check(`baukasten ${kit}`) }
   })

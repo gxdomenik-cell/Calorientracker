@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parseFoods } from '../../demo/data.ts'
+import { CHAINS } from '../../src/data/chains.ts'
 import { DRINKS, PACKED } from '../../src/data/drinks.ts'
 import { KITS, TYPICAL_PARTS } from '../../src/data/kit.ts'
 import { SNACKS, TYPICAL_SNACKS } from '../../src/data/snacks.ts'
@@ -22,7 +23,7 @@ const names = (query: string, all = snacks) => findPieces(query, all).list.map((
 describe('Imbiss, Getränke und Baukasten', () => {
   it('kennt zu jeder Zeile einen Eintrag in der Lebensmittelliste', () => {
     for (const list of [SNACK_CODES, DRINK_CODES, KIT_CODES]) expect(list.filter((c) => !codes.has(c))).toEqual([])
-    expect(snacks).toHaveLength(SNACKS.flatMap(([, l]) => l).length)
+    expect(snacks.filter((p) => !p.shop)).toHaveLength(SNACKS.flatMap(([, l]) => l).length)
     expect(drinks).toHaveLength(DRINKS.flatMap(([, l]) => l).length)
   })
   it('nimmt bei Marken genau die Werte der Packung', () => {
@@ -34,12 +35,42 @@ describe('Imbiss, Getränke und Baukasten', () => {
   it('hat stimmige Werte, Größen und eigene Bilder', () => {
     for (const p of [...snacks, ...drinks]) {
       expect(p.per100.kcal, p.id).toBeGreaterThanOrEqual(0)
-      expect(p.per100.kcal, p.id).toBeLessThan(420)
-      for (const s of p.sizes ?? [{ amount: p.amount }]) expect(s.amount, p.id).toBeGreaterThanOrEqual(18)
+      expect(p.per100.kcal, p.id).toBeLessThan(480)
+      for (const s of p.sizes ?? [{ amount: p.amount }]) expect(s.amount, p.id).toBeGreaterThanOrEqual(17)
       expect.soft(['plate', 'soda'], `${p.name}: ${pictureName(p.name)}`).not.toContain(pictureName(p.name))
       expect.soft(existsSync(`src/assets/food/${pictureName(p.name)}.webp`), p.name).toBe(true)
     }
     for (const kit of KITS) for (const [, parts] of kit.groups) for (const [name, , , , picture] of parts) expect.soft(existsSync(`src/assets/food/${picture}.webp`), `${name}: ${picture}`).toBe(true)
+  })
+  it('rechnet die Ketten mit ihren eigenen Angaben', () => {
+    const kcal = (id: string, size = 0) => { const p = snacks.find((s) => s.id === id)!; return Math.round(pieceKcal(p, p.sizes?.[size].amount)!) }
+    // Je Portion, wie es Burger King und Subway veröffentlichen
+    expect(kcal('Burger King:Whopper')).toBe(612)
+    expect(kcal('Burger King:King Pommes')).toBe(313)
+    expect(kcal('Burger King:King Nuggets', 2)).toBe(904)
+    expect(kcal('Subway:Chicken Teriyaki Sub')).toBe(270)
+    expect(kcal('Subway:Italian B.M.T. Sub', 1)).toBe(738)
+    expect(kcal('Subway:BBQ Rib Wrap')).toBe(576)
+    const chains = CHAINS.flatMap(([, groups]) => groups.flatMap(([, list]) => list))
+    expect(chains.length).toBeGreaterThan(130)
+    for (const [name, , , [energy, protein, carbs, fat, , fiber]] of chains) {
+      const sum = 4 * protein + 4 * carbs + 9 * fat + 2 * (fiber ?? 0)
+      expect(Math.abs(sum - energy), name).toBeLessThanOrEqual(Math.max(6, sum * 0.1))
+    }
+    expect(new Set(snacks.map((p) => p.id)).size).toBe(snacks.length)
+    // Ohne eigene Angabe steht „Übliche Werte“ dabei
+    expect(snacks.filter((p) => p.average).map((p) => p.id)).toEqual(['McDonald’s:Cheeseburger', 'McDonald’s:Doppel-Cheeseburger', 'McDonald’s:McChicken', 'KFC:Zinger Burger', 'KFC:Twister', 'KFC:Filet Bites', 'KFC:Krautsalat'])
+  })
+  it('findet die Ketten in der Suche', () => {
+    const found = (q: string) => findPieces(q, snacks).list.map((p) => `${p.name}${p.shop ? `, ${p.shop}` : ''}`)
+    expect(found('Whopper')[0]).toBe('Whopper, Burger King')
+    expect(found('big mac')).toEqual(['Big Mac, McDonald’s'])
+    for (const q of ['McDonalds Cheeseburger', "mcdonald's cheeseburger", 'Mc Donalds Cheeseburger']) expect(found(q)[0], q).toBe('Cheeseburger, McDonald’s')
+    expect(found('Cheeseburger').slice(0, 2)).toEqual(['Cheeseburger', 'Cheeseburger, Burger King'])
+    expect(found('Cheeseburger')).not.toContain('Cheeseburger, McDonald’s')
+    expect(found('McChicken')).toEqual(['McChicken, McDonald’s'])
+    expect(found('Subway Thunfisch')[0]).toBe('Tuna Sub, Subway')
+    expect(itemFromPiece(snacks.find((p) => p.id === 'Subway:Tuna Sub')!, 1, 454)).toMatchObject({ name: 'Tuna Sub (Subway)', amount: 454, source: 'product', source_ref: 'subway.com' })
   })
   it('zeigt im Tagebuch die passenden Bilder', () => {
     const pairs = {
@@ -48,7 +79,9 @@ describe('Imbiss, Getränke und Baukasten', () => {
       'Schnitzel mit Panade': 'schnitzel', Kaffee: 'coffee', 'Kaffee mit Milch': 'coffee', Cappuccino: 'cappuccino', 'Latte macchiato': 'latte', Espresso: 'espresso', Eiskaffee: 'eiskaffee', Kakao: 'kakao', 'Schwarzer Tee': 'schwarztee', Kräutertee: 'kraeutertee',
       'Coca-Cola': 'cola', 'Cola Zero': 'cola', 'Coca-Cola Zero (Coca-Cola)': 'cola', Spezi: 'colamix', Orangenlimo: 'orangenlimo', Sprite: 'zitronenlimo', 'Club-Mate': 'mate', 'Monster Energy': 'dose', 'Monster Energy Ultra': 'doseweiss', 'Monster Mango Loco': 'doseblau', 'Red Bull': 'dosegelb',
       Pils: 'pils', 'Bitburger Pils': 'pils', Weizen: 'weizen', 'Alkoholfreies Weizen': 'weizen', Radler: 'radler', Rotwein: 'wine', Weißwein: 'weisswein', Rosé: 'rose', Sekt: 'sektglas', Apfelschorle: 'schorle', Smoothie: 'smoothie', 'Milch 3,5 %': 'milk', Ayran: 'ayran',
+      'Whopper (Burger King)': 'burger', 'King Pommes (Burger King)': 'fries', 'King Salat (Burger King)': 'salad', 'Big Mac (McDonald’s)': 'doppelburger', 'McFlurry (McDonald’s)': 'softeis', 'Hot Wings (KFC)': 'chicken', 'Tuna Sub (Subway)': 'subbrot', 'Tuna Wrap (Subway)': 'wrap', 'Tuna Salat (Subway)': 'salad',
       // Das darf davon nicht berührt sein
+      Subventionen: 'plate', Schokobrownie: 'cake',
       Weizenbrötchen: 'broetchen', Pilzpfanne: 'pan', Schokolade: 'chocolate', Kakaopulver: 'chocolate', 'Smoothie-Bowl': 'bowl', 'Rote Grütze': 'plate', Biergarten: 'plate', Senfgurke: 'cucumber', 'Berliner Pilsner': 'pils', Kaffeesahne: 'coffee', 'Leberkäsebrötchen mit Senf': 'belegt',
     }
     for (const [name, picture] of Object.entries(pairs)) expect.soft(pictureName(name), name).toBe(picture)

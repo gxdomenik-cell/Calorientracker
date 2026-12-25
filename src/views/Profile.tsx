@@ -115,6 +115,7 @@ export function Profile() {
       {open === 'sources' && <Sheet title="Quellen" onClose={() => setOpen(null)}>
         <p>Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Lizenz: CC BY 4.0. Daten gekürzt und umformatiert.</p>
         <p>Produktdaten: Open Food Facts, Open Database License (ODbL). Packungsbilder: Open Food Facts, CC BY-SA 3.0.</p>
+        <p>Burger King: burgerking.de. Subway: Nährwertinformationen Deutschland, November 2026. McDonald’s und KFC: Open Food Facts, zum Teil von der Karte anderer Länder.</p>
         <p>Koffein in Getränken: Bundesinstitut für Risikobewertung (BfR), Fragen und Antworten zu Koffein. Bei Dosen und Flaschen gelten die Angaben der Packung.</p>
         <p>Essensbilder: Fluent Emoji von Microsoft, MIT-Lizenz.</p>
       </Sheet>}

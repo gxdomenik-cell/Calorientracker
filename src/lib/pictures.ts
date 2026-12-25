@@ -10,6 +10,11 @@ const ROLL = '(?:brötchen|broetchen|semmel(?!kn|br|m)|weck(?:en|le)?\\b|krusti)
 /** „Mohnbrötchen“ und „Brötchen mit Mohn“ */
 const roll = (what: string) => new RegExp(`(?:${what})[^ ]*[- ]?${ROLL}|${ROLL}.* (?:${what})`)
 const WORDS: [RegExp, string][] = [
+  // Ketten nennen ihre Gerichte selten beim Namen
+  [/whopper|breakfast king/, 'burger'], [/big king|big tasty|bacon king|king’s (steakhouse|cheesy)|x-tra long|triple cheese/, 'doppelburger'], [/(crispy|long) chicken$|nugget burger|zinger|tower burger/, 'chickenburger'], [/wings$/, 'chicken'], [/mcmuffin|toasty/, 'sandwich'],
+  [/chicken tenders|^tenders/, 'haehnchenstreifen'], [/(chicken|cheese|beef) tortilla|^twister|(?<=.) wrap$/, 'wrap'], [/mcflurry|mcsundae|king (fusion|sundae)/, 'softeis'], [/king shake/, 'milchshake'], [/brownie|blondie/, 'cake'],
+  [/(?<=.) sub$/, 'subbrot'], [/(teriyaki|fajita|rotisserie|tandoori|tuna|b\.m\.t\.|rib|nacho chicken|philly|gouda chicken|delite|spicy vegan)[^(]* salat$|^(salami|schinken|king) salat$/, 'salad'], [/(chicken|cheddar) bites|filet bites/, 'nuggets'], [/mac & cheese/, 'spaghetti'], [/fries\b/, 'fries'],
+  [/(chocolate|rainbow|macadamia|raspberry)[^(]* cookie/, 'cookie'], [/apfeltüte/, 'apple'], [/^(sweet & sour|curry|sour cream|xxl chili cheese) dip/, 'jar'], [/^pommes-sauce/, 'mayo'],
   [/lahmacun/, 'lahmacun'], [/(back)?fisch-?(brötchen|semmel|burger)|matjes-?(brötchen|semmel)|bismarckbrötchen|filet-o-fish|fish ?burger/, 'fischbroetchen'], [/(döner|kebab|kebap)-?fleisch|drehspieß/, 'doenerfleisch'], [/gyros(?!.*(pita|brot|tasche))/, 'gyros'], [/falafel(?!.*(tasche|brot|döner|dürüm|wrap|sandwich))/, 'falafel'],
   [/burger-?(brötchen|bun)|burger buns|brioche burger|^brioche$/, 'burgerbun'], [/fladenbrot/, 'fladenbrot'], [/dürüm-fladen/, 'wrap'], [/pizzateig/, 'pizzateig'], [/sub-brot|^sub$/, 'subbrot'],
   [/bitburger|krombacher|veltins|warsteiner|radeberger|jever|heineken|flensburger|\bpils/, 'pils'], [/radler|alsterwasser/, 'radler'], [/^(alkoholfreies |hefe)?weizen$|(weizen|weiß)bier|hefeweizen/, 'weizen'], [/kölsch/, 'koelsch'], [/altbier|(schwarz|dunkel)bier|guinness|stout/, 'dunkles'], [/malzbier|malztrunk|vitamalz|karamalz/, 'malzbier'], [/^helles|helles bier|lagerbier|augustiner/, 'helles'],
@@ -55,7 +60,8 @@ const BY_ICON: Record<Icon, string> = {
   salad: 'salad', fastfood: 'burger', sweet: 'cookie', nuts: 'peanuts', drink: 'soda', other: 'plate',
 }
 export function pictureName(name: string, icon: Icon = 'other'): string {
-  const text = name.toLowerCase()
+  // „King Pommes (Burger King)“ ist kein Burger
+  const text = name.toLowerCase().replace(/ \((burger king|mcdonald’s|subway|kfc)\)$/, '')
   return WORDS.find(([rule]) => rule.test(text))?.[1] ?? BY_ICON[icon]
 }
 export const foodPicture = (name: string, icon?: Icon) => picture(pictureName(name, icon))

@@ -63,6 +63,7 @@ Beim Tippen sucht die App in zwei Listen gleichzeitig: 7.140 Lebensmittel ohne M
 ## Imbiss, Getränke und Baukasten
 
 - `src/data/snacks.ts`, `src/data/drinks.ts` und `src/data/kit.ts` nennen nur Namen, Größen und den Eintrag in der Lebensmittelliste. Marken wie Coca-Cola oder Monster tragen die Werte der Packung aus Open Food Facts. Alle Größen sind übliche Werte und lassen sich beim Eintragen ändern.
+- Ketten (`src/data/chains.ts`): Burger King und Subway mit den Werten, die sie selbst für Deutschland veröffentlichen. Die Seiten von McDonald’s und KFC lassen sich nicht automatisch lesen, dort kommen die Werte aus Open Food Facts, zum Teil von der Karte anderer Länder. Wozu sich nichts findet (`LIKE` in `src/lib/snacks.ts`), gelten die Werte des gleichen Gerichts einer anderen Kette, in der App steht dort „Übliche Werte“. `scripts/chains.mjs` erzeugt die Datei und lässt Zeilen weg, deren Angaben nicht zusammenpassen.
 - Koffein (`src/lib/caffeine.ts`): Richtwerte des BfR für Kaffee, Tee, Cola und Kakao, bei Dosen die Angabe der Packung. Auf „Heute“ erscheint die Zeile nur, wenn etwas mit Koffein eingetragen ist.
 - Der Baukasten rechnet jede Zutat einzeln. Die Bilder zeichnen `scripts/snacks.mjs` und `scripts/kit.mjs`.
 

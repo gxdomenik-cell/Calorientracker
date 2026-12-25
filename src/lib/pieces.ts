@@ -15,6 +15,8 @@ export interface Piece {
   shop?: string
   /** Übliche Werte der Sorte, keine Angabe des Marktes. */
   average?: boolean
+  /** Den Namen gibt es nur dort, so etwas findet die Suche auch ohne Markt. */
+  own?: boolean
 }
 
 export const per100 = ([kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt]: Values): Per100 => ({ kcal, protein, carbs, fat, sugar, fiber, sat_fat, salt })
@@ -51,12 +53,13 @@ export function findPieces(query: string, all: Piece[], typical?: RegExp): { lis
   const text = flat(query)
   const asked = text.split(' ').filter(Boolean).map(stem)
   if (text.length < 2) return { list: [], sure: false }
+  const tight = (s: string) => flat(s).replaceAll(' ', '')
   const shops = new Set(all.flatMap((p) => (p.shop ? flat(p.shop).split(' ').map(stem) : [])))
   // „Lidl Croissant“ meint zuerst das Croissant
   const start = asked.filter((w) => !shops.has(w)).join(' ')
   const hits = all.flatMap((p) => {
     // Dieselben Werte nicht für jeden Markt wiederholen, außer jemand nennt den Markt
-    if (p.average && !text.includes(flat(p.shop!))) return []
+    if (p.average && !p.own && !tight(query).includes(tight(p.shop!))) return []
     const name = ` ${flat(p.name)}`, rest = ` ${flat(`${p.also} ${p.shop ?? ''}`)}`
     if (!asked.every((w) => name.includes(w.length > 2 ? w : ` ${w}`) || rest.includes(` ${w}`))) return []
     return [{ p, rank: !start ? 0 : stem(name.trim()) === start ? 3 : rest.includes(` ${start}`) ? 2 : name.startsWith(` ${start}`) ? 1 : 0 }]
