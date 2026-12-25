@@ -76,7 +76,7 @@ export abstract class Memory {
     if (table === 'rpc/kz_match_foods') {
       return { status: 200, body: this.match(String((body as { terms: string[] }).terms[0]).toLowerCase()) }
     }
-    if (table === 'rpc/kz_push_key') return { status: 200, body: 'BTest' }
+    if (table === 'rpc/kz_push_key') return { status: 200, body: 'BTestkey' }
     if (table === 'rpc/kz_friends') return { status: 200, body: this.circle() }
     if (table === 'rpc/kz_search_catalog') return { status: 200, body: this.brands(String((body as { q: string }).q)) }
     const rows: Row[] = table === 'kz_diary_days' ? [...new Set(this.tables.kz_entries.map((r) => r.day))].map((day) => ({ day })) : this.tables[table]

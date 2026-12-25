@@ -82,7 +82,7 @@ test('Die Kamera erscheint über jeden Knopf, der zu ihr führt', async () => {
     await expect(snap(page)).toBeVisible()
   }
   await page.goto(`${URL}#/suche?mahlzeit=mittag`)
-  await page.getByRole('link', { name: 'Foto oder Barcode' }).click()
+  await page.getByRole('link', { name: 'Foto', exact: true }).click()
   await seesPicture(page)
 
   // Umschalten lässt die Kamera einfach weiterlaufen
@@ -186,7 +186,7 @@ test('Ohne Live-Bild öffnet jeder Knopf gleich die Handykamera', async () => {
 
   await page.goto(`${URL}#/suche`)
   next = chooser()
-  await page.getByRole('link', { name: 'Foto oder Barcode' }).click()
+  await page.getByRole('link', { name: 'Foto', exact: true }).click()
   await (await next).setFiles(await jpg(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#7a5"/></svg>')))
   await expect(page.getByRole('alert')).toHaveText('Hier habe ich kein Essen erkannt.')
   next = chooser()

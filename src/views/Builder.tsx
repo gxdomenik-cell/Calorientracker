@@ -17,11 +17,13 @@ const MOST = 4
 interface Built { base: number; chosen: string[] }
 /** Bleibt im Arbeitsspeicher, damit Zurück aus der Prüfansicht nichts wegwirft. */
 let built: Record<string, Built> = {}
-export const clearBuilt = () => { built = {} }
+let last: string | null = null
+export const clearBuilt = () => { built = {}; last = null }
 
 export function Builder({ target, start }: { target: Target; start: string | null }) {
-  const [id, setId] = useState(kitOf(start).id)
+  const [id, setId] = useState(kitOf(start ?? last).id)
   const kit = kitOf(id)
+  last = id
   const [all, setAll] = useState(built)
   const { base: index, chosen } = all[id] ?? { base: 0, chosen: [...kit.start] }
   const change = (next: Partial<Built>) => setAll((a) => (built = { ...a, [id]: { base: index, chosen, ...next } }))

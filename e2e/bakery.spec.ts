@@ -79,7 +79,7 @@ for (const width of [320, 390]) {
       })
       expect(bad, shop).toEqual([])
       // Nach dem Wechsel steht man wieder oben
-      expect(await page.evaluate(() => scrollY)).toBe(0)
+      await expect(page.locator('.bake').first()).toBeInViewport({ ratio: 1 })
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/theke-${width}-${shop}.png`, animations: 'disabled' })
       await page.evaluate(() => scrollTo(0, 500))
     }

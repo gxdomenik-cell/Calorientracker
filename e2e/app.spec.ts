@@ -123,7 +123,7 @@ test('Suchen, Menge ändern, speichern, bearbeiten und löschen', async ({ page,
   await page.getByLabel('Lebensmittel suchen').fill('Raps')
   await page.getByRole('button', { name: /Rapsöl/ }).click()
   await page.getByRole('textbox', { name: 'Menge Rapsöl/Rüböl' }).fill('5')
-  await page.getByRole('button', { name: 'Als Liebling speichern' }).click()
+  await page.getByRole('button', { name: 'Als Liebling merken' }).click()
   await expect(page.getByText('Bei Lieblinge gespeichert')).toBeVisible()
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page.locator('.food-row')).toHaveCount(1)
@@ -685,7 +685,7 @@ test('Bekanntes mit einem Tipp eintragen und zurücknehmen', async ({ page, serv
 
   // Kamera und Handeingabe behalten Tag und Mahlzeit
   await page.getByRole('button', { name: 'Snack hinzufügen' }).click()
-  await page.getByRole('link', { name: 'Foto oder Barcode' }).click()
+  await page.getByRole('link', { name: 'Foto', exact: true }).click()
   await expect(page).toHaveURL(/#\/scan\?tag=2026-12-21&mahlzeit=snack$/)
 })
 

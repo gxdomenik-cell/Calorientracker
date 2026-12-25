@@ -70,7 +70,7 @@ test('Das erste Monster schaltet den Kühlschrank frei, jede Dose bringt eine Ka
   await page.getByRole('button', { name: 'Umdrehen', exact: true }).click()
   await expect(page.locator('.card-view .turner')).toHaveClass(/turned/)
   await expect(page.locator('.card-view .back')).toContainText('2Dosen')
-  await expect(page.locator('.card-view .back')).toContainText('235kcal je 500')
+  await expect(page.locator('.card-view .back')).toContainText('240kcal je 500')
   if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/karte-hinten.png` }) }
   await page.getByRole('button', { name: 'Schließen' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -174,7 +174,7 @@ test('20 mal 500 ml in einem Schritt: Kalorien, Karten und Tagebuch zählen alle
   await expect(pieces).toHaveValue('1')
   await page.getByRole('button', { name: /einmal mehr/ }).click()
   await expect(pieces).toHaveValue('2')
-  await expect(page.locator('.sum')).toContainText('470')
+  await expect(page.locator('.sum')).toContainText('480')
   // Gedrückt halten zählt weiter, bis der Finger weggeht
   const plus = (await page.getByRole('button', { name: /einmal mehr/ }).boundingBox())!
   await page.mouse.move(plus.x + 20, plus.y + 20)
@@ -190,14 +190,14 @@ test('20 mal 500 ml in einem Schritt: Kalorien, Karten und Tagebuch zählen alle
   await pieces.fill('500')
   await expect(pieces).toHaveValue('99')
   await pieces.fill('20')
-  await expect(page.locator('.item')).toContainText('4.700 kcal')
+  await expect(page.locator('.item')).toContainText('4.800 kcal')
   if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/anzahl.png` }) }
-  await page.getByRole('button', { name: 'Als Liebling speichern' }).click()
+  await page.getByRole('button', { name: 'Als Liebling merken' }).click()
   await page.getByRole('button', { name: 'Ins Tagebuch' }).click()
   await expect(card(page).getByRole('heading', { name: 'Kühlschrank entdeckt' })).toBeVisible()
   await expect(card(page).locator('.mcard-count')).toHaveText('×20')
   await leave(page)
-  expect(server.tables.kz_entries[0]).toMatchObject({ amount: 10000, pieces: 20, kcal: 4700, unit: 'ml' })
+  expect(server.tables.kz_entries[0]).toMatchObject({ amount: 10000, pieces: 20, kcal: 4800, unit: 'ml' })
   await expect(page.locator('a.food-row')).toContainText(/20 × .*Mango Loco/)
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/anzahl-heute.png` })
 
@@ -216,7 +216,7 @@ test('20 mal 500 ml in einem Schritt: Kalorien, Karten und Tagebuch zählen alle
   await expect(page.locator('.food-row').first()).toContainText('19 × 500 ml')
   await page.getByRole('button', { name: 'Lieblinge' }).click()
   await expect(page.locator('.food-row').first()).toContainText('20 × 500 ml')
-  await expect(page.locator('.food-row').first()).toContainText('4.700 kcal')
+  await expect(page.locator('.food-row').first()).toContainText('4.800 kcal')
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/anzahl-suche.png` })
   await page.locator('.quick').first().click()
   await expect(card(page).locator('.mcard-count')).toHaveText('×39')

@@ -11,7 +11,7 @@ import { Loading, Notice, PageHeader } from './ui.tsx'
 
 const MAX = 99
 /** Trennt dort, wo man es auch sprechen würde: Kürbiskern-brötchen. */
-const soft = (name: string) => name.replace(/(?<=\p{L}{3})(blumen|brötchen|schnecke|croissant|muffin|stange|brezel|döner|burger|käse|rollen|stäbchen)/gu, '\u00AD$1')
+const soft = (name: string) => name.replace(/(?<=\p{L}{3})(blumen|brötchen|schnecke|croissant|muffin|stange|brezel|döner|burger|käse|rollen|stäbchen|saft)/gu, '\u00AD$1')
 
 export interface Chosen { piece: Piece; count: number; amount: number }
 export interface Tab { id: string; label: string; pieces: Piece[]; note?: ReactNode }

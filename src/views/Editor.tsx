@@ -97,7 +97,7 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     <main className={`page sub editor${url ? ' with-photo' : ''}`}>
       {url && <img className="meal-photo" src={url} alt="Dein Foto" />}
       <PageHeader title={original ? 'Mahlzeit' : 'Prüfen'}>
-        <button type="button" className={`round-button heart${liked ? ' on' : ''}`} onClick={favorite} disabled={busy || problem !== null} aria-pressed={liked !== undefined} aria-label="Als Liebling speichern"><Heart size={22} strokeWidth={2.3} /></button>
+        <button type="button" className={`round-button heart${liked ? ' on' : ''}`} onClick={favorite} disabled={busy || problem !== null} aria-pressed={liked !== undefined} aria-label="Als Liebling merken"><Heart size={22} strokeWidth={2.3} /></button>
       </PageHeader>
       <div className="editor-body">
         {draft.photo && <button type="button" className="pill glass wrong" onClick={() => setSheet({ kind: 'wrong' })}><MessageCircleQuestionMark size={19} />Stimmt nicht?</button>}

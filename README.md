@@ -31,11 +31,12 @@ Schlüssel gehören nur dorthin, nie in dieses öffentliche Repo. Suche und Tage
 
 ## So arbeitet der Scan
 
-Eine Kamera mit drei Arten, die sich darin umschalten lassen. Hält man den Kamera-Knopf gedrückt, führen vier Knöpfe direkt dorthin: KI-Scan, Barcode, Nährwerttabelle und Text.
+Eine Kamera mit vier Arten, die sich darin umschalten lassen. Hält man den Kamera-Knopf gedrückt, führen vier Knöpfe direkt dorthin: KI-Scan, Barcode, Nährwerttabelle und Text.
 
 - **KI-Scan:** Der Auslöser schickt das Foto zur Auswertung. Große Barcodes liest das Handy nebenbei selbst.
 - **Barcode:** Das Handy liest von allein, aber nur, was im kleinen Viereck liegt.
 - **Tabelle:** Der Auslöser schickt nur den Rahmen zur Auswertung.
+- **Speisekarte:** Der Auslöser schickt eine Seite der Karte zur Auswertung. Die KI liest die Gerichte ab und schätzt die Mengen, die Nährwerte kommen so weit wie möglich aus der Datenbank. Die App sortiert danach, was heute noch reinpasst (`src/lib/menu.ts`). Alles ist als KI-Schätzung gekennzeichnet.
 - Erlaubt der Browser kein Live-Bild, öffnet derselbe Knopf die Kamera des Handys.
 
 Was dabei herauskommt:
@@ -44,6 +45,7 @@ Was dabei herauskommt:
 - **Teller:** Die KI nennt Zutaten und schätzt Gramm, die Nährwerte kommen aus dem Bundeslebensmittelschlüssel.
 - **Nährwerttabelle:** wird abgelesen und als eigenes Produkt gespeichert.
 - **Text:** „2 Eier und ein Brot mit Butter“ genügt. Die KI zerlegt den Satz, die Nährwerte kommen auch hier aus der Datenbank.
+- **Einsprechen:** Die Aufnahme wird aufgeschrieben und läuft danach denselben Weg wie ein Text. Sie bleibt im Arbeitsspeicher und wird nirgends gespeichert.
 - „Stimmt nicht?“ wertet dasselbe Foto mit einem Hinweis noch einmal aus.
 
 ## So arbeitet die Suche
@@ -58,6 +60,27 @@ Beim Tippen sucht die App in zwei Listen gleichzeitig: 7.140 Lebensmittel ohne M
 - Bei fünf Sorten (`TYPICAL`, etwa Franzbrötchen) weicht der Bundeslebensmittelschlüssel stark von allem ab, was es zu kaufen gibt. Dort gilt ein echtes Produkt nahe am Mittelwert.
 - Die Bilder der Backwaren zeichnet `scripts/rolls.mjs`.
 
+## Imbiss, Getränke und Baukasten
+
+- `src/data/snacks.ts`, `src/data/drinks.ts` und `src/data/kit.ts` nennen nur Namen, Größen und den Eintrag in der Lebensmittelliste. Marken wie Coca-Cola oder Monster tragen die Werte der Packung aus Open Food Facts. Alle Größen sind übliche Werte und lassen sich beim Eintragen ändern.
+- Koffein (`src/lib/caffeine.ts`): Richtwerte des BfR für Kaffee, Tee, Cola und Kakao, bei Dosen die Angabe der Packung. Auf „Heute“ erscheint die Zeile nur, wenn etwas mit Koffein eingetragen ist.
+- Der Baukasten rechnet jede Zutat einzeln. Die Bilder zeichnen `scripts/snacks.mjs` und `scripts/kit.mjs`.
+
+## Lieblinge
+
+Ganze Mahlzeiten unter eigenem Namen (`kz_favorites`). Ein Tipp auf „Heute“ trägt sie ein, der nächste nimmt sie zurück.
+
+## Freunde
+
+Die Datenbankfunktion `kz_friends()` ist die einzige Stelle, die etwas über andere verrät: Name, Tage in Folge und Rekord. Das Essen von heute nur, wenn die Person es selbst einschaltet (`kz_settings.share_food`). Nie Gewicht, Ziele, E-Mail oder eine Kennung.
+
+## Erinnerung am Abend
+
+1. Wer sie einschaltet, meldet das Gerät beim Mitteilungsdienst des Herstellers an. Gespeichert wird nur dessen Adresse und die Uhrzeit (`kz_push`). iPhones erlauben das nur, wenn die App auf dem Home-Bildschirm liegt.
+2. `pg_cron` ruft zu jeder vollen Stunde am Abend die Funktion `kz-remind` auf. Sie weist sich mit einem Kennwort aus, das die Migration selbst erzeugt und im Tresor der Datenbank ablegt.
+3. `kz-remind` stößt nur Geräte an, deren Person heute noch nichts eingetragen hat. Der Text steht fest in `public/push.js`, über den Dienst geht nichts aus dem Tagebuch.
+4. Das Schlüsselpaar dafür erzeugt `kz-remind` beim ersten Aufruf und legt es ebenfalls im Tresor ab.
+
 ## So arbeiten die Rezepte
 
 - 48 Rezepte liegen in `src/data/recipes.ts`. Darin stehen nur Zutaten und Mengen, die Nährwerte kommen aus der Lebensmittelliste (BLS). Fehlt eine Zutat dort, fällt das Rezept weg, statt falsch zu rechnen.
@@ -69,9 +92,9 @@ Beim Tippen sucht die App in zwei Listen gleichzeitig: 7.140 Lebensmittel ohne M
 ## Gut zu wissen
 
 - Die KI erkennt nur Lebensmittel und schätzt Mengen. Die Nährwerte kommen aus der Datenbank. Mengen immer prüfen, Öl und Nüsse besser wiegen.
-- Fotos und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Fotos werden nirgends gespeichert. Keine Personen oder Dokumente fotografieren.
-- Jede Person sieht in der App nur eigene Einträge. Wer das Supabase-Projekt verwaltet, kann technisch alle einsehen.
-- Pro Person sind acht Fotos und zwanzig Texte am Tag möglich. Barcode und Suche zählen nicht mit.
+- Fotos, Speisekarten, Aufnahmen und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Fotos und Aufnahmen werden nirgends gespeichert. Keine Personen oder Dokumente fotografieren.
+- Jede Person sieht in der App nur eigene Einträge, dazu auf der Seite „Freunde“, was dort beschrieben ist. Wer das Supabase-Projekt verwaltet, kann technisch alle einsehen.
+- Pro Person sind acht Fotos (auch Speisekarten), zwanzig Texte und zwanzig Aufnahmen am Tag möglich. Barcode und Suche zählen nicht mit.
 - Das kostenlose Supabase-Projekt pausiert nach einer Woche ohne Nutzung und lässt sich im Dashboard wieder starten.
 
 ## Entwicklung
