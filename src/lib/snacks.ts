@@ -7,7 +7,7 @@ import type { Food } from './types.ts'
 export const SNACK_CODES = codesOf(SNACKS, TYPICAL_SNACKS)
 export const CHAIN_NAMES = CHAINS.map(([shop]) => shop)
 /** Wie die Leute sie auch nennen. */
-const ALSO: Record<string, string> = { 'McDonald’s': 'McDonalds Mc Donalds Mcces Mäckes', 'Burger King': 'BK Burgerking', KFC: 'Kentucky Fried Chicken' }
+const ALSO: Record<string, string> = { 'McDonald’s': 'McDonalds Mcces Mäckes', 'Burger King': 'BK Burgerking', KFC: 'Kentucky Fried Chicken' }
 /** Was es dort gibt, wozu sich aber keine Angabe findet: gerechnet mit dem gleichen Gericht einer anderen Kette oder vom Imbiss. */
 const LIKE: readonly (readonly [shop: string, name: string, like: string, also?: string])[] = [
   ['McDonald’s', 'Cheeseburger', 'Burger King:Cheeseburger'], ['McDonald’s', 'Doppel-Cheeseburger', 'Burger King:Double Cheeseburger', 'Double'], ['McDonald’s', 'McChicken', 'Burger King:Crispy Chicken', 'Chickenburger'],

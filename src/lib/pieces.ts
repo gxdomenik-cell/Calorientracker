@@ -44,7 +44,7 @@ export const itemFromPiece = (p: Piece, pieces = 1, amount = p.amount): Item => 
   key: uid(), name: p.shop ? `${p.name} (${p.shop})` : p.name, amount, pieces, unit: p.unit, per100: p.per100, source: p.source, source_ref: p.ref,
 })
 
-const flat = (s: string) => s.toLowerCase().replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss').normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim()
+const flat = (s: string) => s.toLowerCase().replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss').normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').replace(/\bmc donald/g, 'mcdonald').trim()
 /** Auch die Mehrzahl trifft: Semmeln, Brezeln, Croissants, Schnecken. */
 const stem = (w: string) => (w.length > 5 ? w.replace(/(en|n|s)$/, '') : w)
 

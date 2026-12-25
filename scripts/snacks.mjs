@@ -80,6 +80,19 @@ const tray = (y = 92) => body(`<path d="M6 ${y}H162L146 ${y + 54}C145 ${y + 60} 
 const wurst = (x, y) => body(ellipse(x, y, 17, 14, -12), ['#E9A07A', '#B95B3A', '#7A2F1B'], { edge: 4, shine: 0.4 })
 /** Fleischstreifen vom Spieß. */
 const shreds = (n, tones, box, seed = 3) => seeds(n, (k) => `<path d="M-17 2C-12 -7 10 -8 17 -1C12 6 -10 7 -17 2Z" fill="#4A2110" opacity=".35" transform="translate(1.500 3)"/><path d="M-17 2C-12 -7 10 -8 17 -1C12 6 -10 7 -17 2Z" fill="${tones[Math.floor(k * tones.length)]}"/><path d="M-10 -1.500C-4 -5 6 -5 11 -2.500" stroke="#FFD9AE" stroke-width="2" fill="none" stroke-linecap="round" opacity=".55"/>`, { gap: 12, seed, ...box })
+/** Belegtes Baguette von der Seite. */
+const longRoll = (filling) => `<g transform="rotate(-9 84 84) translate(0 2)">
+  ${body('<path d="M8 98H160C163 120 146 130 128 130H40C22 130 5 120 8 98Z"/>', BUN, { edge: 6 })}
+  ${body('<path d="M4 92C14 84 22 98 34 92C46 86 54 100 68 93C82 86 92 100 106 93C118 86 128 99 140 92C152 86 164 92 160 102C142 112 24 112 8 104C2 100 0 95 4 92Z"/>', ['#C6E27F', '#8DBB48', '#5A8A2C'], { edge: 4 })}
+  <path d="M10 88H158L146 98H132L122 106L110 97H72L60 107L48 97H22Z" fill="#D98A12" opacity=".5" transform="translate(0 3)"/><path d="M10 88H158L146 98H132L122 106L110 97H72L60 107L48 97H22Z" fill="#FFC73A"/>
+  ${filling}
+  ${body('<path d="M6 80C2 48 38 34 84 34C130 34 166 48 162 80C161 88 7 88 6 80Z"/>', BUN, { inside: [-46, -16, 14, 44].map((a) => line(`M${70 + a} 72C${74 + a} 58 ${82 + a} 48 ${94 + a} 42`, '#FFF1D2', 7, 'opacity=".85"')).join('') })}</g>`
+/** Halber Wrap, schräg aufgeschnitten, sodass man die Füllung sieht. */
+const wrapped = (x, y, turn) => `<g transform="translate(${x} ${y}) rotate(${turn})">
+  ${body('<path d="M-30 -30C-32 6 -28 40 -22 52C-14 62 14 62 22 52C28 40 32 6 30 -30Z"/>', ['#FFF3D6', '#F4D9A2', '#CDA262'], { edge: 7, inside: seeds(9, (k) => `<ellipse rx="${4 + k * 3}" ry="${3 + k}" fill="#C98F47" opacity=".55"/>`, { cx: 0, cy: 18, rx: 24, ry: 30, gap: 13 }) })}
+  <ellipse cy="-31" rx="31" ry="17" fill="#CDA262"/><ellipse cy="-32" rx="30" ry="16" fill="#FFF0CC"/><ellipse cy="-32" rx="25" ry="12.500" fill="#8DBB48"/>
+  ${[[-13, -33, '#E9B26A', 9], [3, -38, '#E2483B', 7], [12, -29, '#FFE6B8', 9], [-2, -26, '#FFC73A', 6], [-18, -27, '#E2483B', 5]].map(([a, b, tone, r]) => `<ellipse cx="${a + 1}" cy="${b + 1.500}" rx="${r}" ry="${r * 0.62}" fill="#3E5A18" opacity=".35"/><ellipse cx="${a}" cy="${b}" rx="${r}" ry="${r * 0.62}" fill="${tone}"/><ellipse cx="${a - r * 0.25}" cy="${b - r * 0.2}" rx="${r * 0.45}" ry="${r * 0.2}" fill="#fff" opacity=".5"/>`).join('')}</g>`
+const tender = (x, y, turn, seed) => `<g transform="rotate(${turn} ${x} ${y})">${body(`<path d="M${x - 58} ${y + 2}C${x - 60} ${y - 14} ${x - 38} ${y - 20} ${x - 14} ${y - 17}C${x + 10} ${y - 22} ${x + 40} ${y - 18} ${x + 56} ${y - 8}C${x + 64} ${y + 2} ${x + 50} ${y + 14} ${x + 24} ${y + 16}C${x - 6} ${y + 22} ${x - 54} ${y + 22} ${x - 58} ${y + 2}Z"/>`, crisp, { edge: 6, shine: 0.4, inside: crumbs(x, y, 50, 14, seed) })}</g>`
 const bottle = (tone, cap) => `<path d="M76 10H92L95 34H73Z" fill="${cap}"/><path d="M78 12L81 32" stroke="#fff" stroke-width="3" opacity=".6" stroke-linecap="round"/>${body('<rect x="58" y="32" width="52" height="16" rx="6"/>', [cap, cap, cap], { edge: 3, shine: 0.4 })}${body('<path d="M52 62C52 50 58 46 66 46H102C110 46 116 50 116 62V140C116 150 110 156 100 156H68C58 156 52 150 52 140Z"/>', tone, { edge: 8, shine: 0.75 })}`
 
 const ART = {
@@ -160,6 +173,13 @@ const ART = {
   krautsalat: () => seeds(54, (k) => line(`M-22 ${-4 + k * 8}C-10 -10 8 10 22 ${4 - k * 8}`, k < 0.6 ? '#E9F2C4' : k < 0.85 ? '#C9DE92' : '#F29B45', 5.5) + line('M-14 -3C-6 -7 4 0 10 1', '#fff', 1.8, 'opacity=".8"'), { cy: 90, rx: 58, ry: 44, gap: 8, seed: 5 }),
   rotkohl: () => seeds(54, (k) => line(`M-22 ${-4 + k * 8}C-10 -10 8 10 22 ${4 - k * 8}`, k < 0.5 ? '#8E3A86' : k < 0.85 ? '#B45CAA' : '#6A2466', 5.5) + line('M-14 -3C-6 -7 4 0 10 1', '#F0C6EA', 1.8, 'opacity=".8"'), { cy: 90, rx: 58, ry: 44, gap: 8, seed: 5 }),
   roestzwiebeln: () => seeds(46, (k) => line(`M-13 5C-10 -9 9 -11 13 ${2 + k * 5}`, '#6A3410', 7, 'opacity=".4" transform="translate(1 3)"') + line(`M-13 5C-10 -9 9 -11 13 ${2 + k * 5}`, k < 0.5 ? '#D08A34' : '#A8601C', 6.5) + line('M-9 0C-5 -7 4 -8 8 -4', '#FFD995', 2, 'opacity=".8"'), { cy: 88, rx: 58, ry: 44, gap: 12, seed: 9 }),
+  subhuhn: () => longRoll([26, 52, 78, 104, 130].map((x, i) => body(ellipse(x + 4, 84 + (i % 2) * 3, 18, 12, i % 2 ? 14 : -10), ['#FFE6B8', '#E9B26A', '#B3762E'], { edge: 4, shine: 0.45 })).join('')),
+  subwurst: () => longRoll([20, 44, 68, 92, 116, 140].map((x, i) => body(ellipse(x + 2, 84 + (i % 2) * 3, 18, 11, -8), i % 2 ? ['#FFC9BE', '#F09A8C', '#C46456'] : ['#E98A70', '#C4452F', '#86200F'], { edge: 4, shine: 0.4 })).join('')),
+  subrind: () => longRoll(shreds(26, ['#A8663F', '#7E4526', '#C08050', '#5F321A'], { cx: 84, cy: 84, rx: 66, ry: 9, gap: 8 })),
+  subveggie: () => longRoll([26, 56, 86, 116, 142].map((x, i) => body(ellipse(x, 84, 17, 11, -6), i % 2 ? ['#EAF6C4', '#BFDC86', '#6FA23C'] : ['#FF9A86', '#E2483B', '#A8261F'], { edge: 4, shine: 0.5 })).join('')),
+  subthunfisch: () => longRoll(seeds(24, (k) => `<ellipse cx="1" cy="2" rx="${8 + k * 3}" ry="6" fill="#8A6547" opacity=".35"/><ellipse rx="${8 + k * 3}" ry="6" fill="${k < 0.5 ? '#F6DEC4' : '#E3BE9A'}"/>`, { cx: 84, cy: 84, rx: 66, ry: 8, gap: 9 }) + seeds(7, () => '<ellipse rx="4" ry="3" fill="#F7C62E"/>', { cx: 84, cy: 82, rx: 60, ry: 7, gap: 18, seed: 3 })),
+  wraprolle: () => wrapped(52, 98, -24) + wrapped(116, 84, 18),
+  tenders: () => tender(52, 90, -58, 3) + tender(114, 92, 62, 11) + tender(84, 84, 84, 7),
   feta: () => [[56, 104, 34], [112, 108, 34], [84, 62, 36]].map(([x, y, s]) => body(`<rect x="${x - s}" y="${y - s * 0.8}" width="${s * 2}" height="${s * 1.6}" rx="9"/>`, ['#FFFFFF', '#F8F5EA', '#D9D2BE'], { edge: 5, inside: seeds(7, () => '<ellipse rx="3" ry="2" fill="#D9D0B8"/>', { cx: x, cy: y, rx: s * 0.7, ry: s * 0.5, gap: 10, seed: x }) })).join(''),
   mozzarella: () => [[56, 100, 38], [114, 106, 34], [88, 56, 34]].map(([x, y, r]) => body(ellipse(x, y, r, r * 0.92), ['#FFFFFF', '#FBF9F2', '#DCD6C6'], { edge: 6, shine: 0.9 })).join('') + mint(92, 104),
   kaesescheibe: () => body('<path d="M20 44L118 26L150 110L46 136Z"/>', ['#FFE888', '#FFC73A', '#E39A1E'], { edge: 7, shine: 0.6 }),
