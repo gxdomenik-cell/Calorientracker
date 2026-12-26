@@ -928,6 +928,20 @@ input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
 .friend { padding: 16px; }
 .friend h2 { text-align: center; font-size: 25px; }
 .friend .facts { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 8px 0 16px; }
+.cheer { position: relative; margin-bottom: 14px; }
+.cheer .button { width: 100%; }
+.cheer p { margin-top: 9px; text-align: center; font-size: 16px; }
+.button.sent, .button.sent:disabled { background: var(--cane-low); color: var(--paper); opacity: 1; animation: cheer .4s var(--spring); }
+@keyframes cheer { 40% { transform: scale(1.05); } }
+.burst { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.burst i { position: absolute; left: var(--x); bottom: 30px; margin-left: -20px; opacity: 0; animation: fly 1.5s var(--wait) cubic-bezier(.2, .7, .4, 1); }
+@keyframes fly { 0% { opacity: 0; transform: scale(.3); } 18% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(var(--up, -330px)) rotate(var(--turn)); } }
+.hop { animation: hop .52s .3s 3; }
+@keyframes hop { 0%, 100% { transform: scale(1.22, 1.08); } 45% { transform: translateY(-30px) scale(1.1, 1.22); } }
+.cheered { position: relative; display: grid; place-items: center; height: 214px; border-radius: 30px; background: radial-gradient(120% 60px at 50% 100%, #7FB24A 99%, transparent), linear-gradient(#CBE6F3, #EFF6DC); overflow: hidden; }
+[data-theme='dark'] .cheered { background: radial-gradient(120% 60px at 50% 100%, #4F7A2A 99%, transparent), linear-gradient(#1C2C4C, #4E6E86); }
+.cheered .panda { width: 128px; margin-top: 22px; animation: hop .56s .2s 4; transform-origin: 50% 100%; }
+.cheered .burst { --up: -200px; z-index: 0; }
 .friend .switch, .private, .friend-food { padding-top: 12px; border-top: 2px solid var(--mist); }
 .private { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--soft); font-size: 16px; }
 .friend-food { display: flex; flex-direction: column; gap: 8px; }

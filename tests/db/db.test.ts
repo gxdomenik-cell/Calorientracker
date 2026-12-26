@@ -169,7 +169,7 @@ describe('Freunde', () => {
   })
   it('verrät nie mehr als Name und Tage, solange nichts freigegeben ist', async () => {
     const [row] = await look(tom)
-    expect(Object.keys(row).sort()).toEqual(['best_days', 'cards', 'current_days', 'food', 'me', 'name'])
+    expect(Object.keys(row).sort()).toEqual(['best_days', 'cards', 'current_days', 'food', 'friend', 'me', 'name'])
     expect(row).toMatchObject({ cards: null, food: null })
   })
   it('zeigt das Essen von heute nach der Freigabe, sonst nichts', async () => {
@@ -194,6 +194,64 @@ describe('Freunde', () => {
   it('sagt Fremden und Abgemeldeten gar nichts', async () => {
     expect((await as(db, fremd, () => db.query('select * from public.kz_friends()'))).rows).toEqual([])
     await expect(as(db, null, () => db.query('select * from public.kz_friends()'))).rejects.toThrow()
+  })
+})
+
+describe('Anfeuern', () => {
+  let [mia, jan] = ['', '']
+  const asServer = async <T>(sql: string, values: unknown[]) => { await db.exec('set role service_role'); try { return (await db.query<T>(sql, values)).rows } finally { await db.exec('reset role') } }
+  const handle = async (user: string) => (await db.query<{ handle: string }>('select handle from public.kz_members where user_id = $1', [user])).rows[0].handle
+  const cheer = async (from: string, friend: string) => (await asServer<{ r: Record<string, unknown> }>('select public.kz_cheer($1, $2) as r', [from, friend]))[0].r
+  type New = { friend: string; name: string | null; times: number; last: string }
+  const fresh = async (user: string) => (await as(db, user, () => db.query<New>('select friend, name, times, last::text from public.kz_cheers_new()'))).rows
+  const later = () => db.query("update public.kz_cheers set created_at = created_at - interval '11 minutes'")
+  beforeAll(async () => {
+    ;[mia, jan] = [await addUser(db, 'mia@example.com'), await addUser(db, 'jan@example.com')]
+    await as(db, mia, () => db.query("insert into public.kz_settings (user_id, display_name) values ($1, 'Mia')", [mia]))
+  })
+  it('nennt Freunden ein Zeichen zum Anfeuern, nie die Kennung des Kontos', async () => {
+    const rows = (await as(db, jan, () => db.query<{ friend: string | null; me: boolean; name: string | null }>('select friend, me, name from public.kz_friends()'))).rows
+    expect(rows.find((r) => r.name === 'Mia')!.friend).toBe(await handle(mia))
+    expect(rows.filter((r) => r.me)).toMatchObject([{ friend: null }])
+    expect(JSON.stringify(rows)).not.toContain(mia)
+  })
+  it('merkt sich die Anfeuerung und nennt nur Geräte, die das möchten', async () => {
+    const [p256dh, auth] = ['B'.repeat(87), 'a'.repeat(22)]
+    const put = (id: string, more: string) => as(db, jan, () => db.query(`insert into public.kz_push (endpoint, hour, cheers, p256dh, auth) values ('https://web.push.apple.com/${id}', ${more})`))
+    await put('ja', `null, true, '${p256dh}', '${auth}'`)
+    await put('nur-abends', `20, false, '${p256dh}', '${auth}'`)
+    await expect(put('ohne-schluessel', 'null, true, null, null')).rejects.toThrow()
+    await expect(put('falsch', `null, true, 'kurz', '${auth}'`)).rejects.toThrow()
+    expect(await cheer(mia, await handle(jan))).toMatchObject({ name: 'Mia', devices: [{ endpoint: 'https://web.push.apple.com/ja', p256dh, auth }] })
+    expect(await fresh(jan)).toMatchObject([{ name: 'Mia', times: 1, friend: await handle(mia) }])
+    expect(await fresh(mia)).toEqual([])
+    await db.query("delete from public.kz_push where endpoint like '%/ja' or endpoint like '%nur-abends'")
+  })
+  it('lässt dieselbe Person erst nach zehn Minuten wieder zu', async () => {
+    expect(await cheer(mia, await handle(jan))).toMatchObject({ error: 'wait', seconds: expect.any(Number) })
+    expect(await cheer(jan, await handle(mia))).toMatchObject({ name: null, devices: [] })
+    await later()
+    expect(await cheer(mia, await handle(jan))).toMatchObject({ name: 'Mia' })
+    expect(await fresh(jan)).toMatchObject([{ times: 2 }])
+  })
+  it('gilt nach dem Ansehen als gesehen, Neueres bleibt', async () => {
+    const [{ last }] = await fresh(jan)
+    await later()
+    await cheer(mia, await handle(jan))
+    await as(db, jan, () => db.query("select public.kz_cheers_seen($1::timestamptz - interval '10 minutes')", [last]))
+    expect(await fresh(jan)).toMatchObject([{ times: 1 }])
+    await as(db, mia, () => db.query('select public.kz_cheers_seen(now())'))
+    expect(await fresh(jan)).toHaveLength(1)
+    await as(db, jan, () => db.query('select public.kz_cheers_seen(now())'))
+    expect(await fresh(jan)).toEqual([])
+  })
+  it('geht nicht bei Fremden, Unbekannten und sich selbst, und nie direkt aus der App', async () => {
+    expect(await cheer(fremd, await handle(jan))).toEqual({ error: 'not_member' })
+    expect(await cheer(mia, await handle(mia))).toEqual({ error: 'unknown' })
+    expect(await cheer(mia, crypto.randomUUID())).toEqual({ error: 'unknown' })
+    expect(await fresh(fremd)).toEqual([])
+    for (const sql of ['select * from public.kz_cheers', `select public.kz_cheer('${mia}', '${await handle(jan)}')`, `insert into public.kz_cheers (from_user, to_user) values ('${jan}', '${mia}')`]) await expect(as(db, mia, () => db.query(sql))).rejects.toThrow()
+    for (const sql of ['select * from public.kz_cheers_new()', 'select public.kz_cheers_seen(now())']) await expect(as(db, null, () => db.query(sql))).rejects.toThrow()
   })
 })
 

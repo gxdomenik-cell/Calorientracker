@@ -1,5 +1,5 @@
 import { test as base, type Page, type Route } from '@playwright/test'
-import { FIX, NEWS } from '../src/data/news.ts'
+import { NEWS, NOTES } from '../src/data/news.ts'
 import { Memory, nutrients, type Row, session, USER } from '../demo/server.ts'
 
 export { entry, session, USER } from '../demo/server.ts'
@@ -72,7 +72,7 @@ export const signedIn = (page: Page) => page.addInitScript(([s, news, fix]) => {
     localStorage.setItem('panda-behoben', fix)
     sessionStorage.setItem('vorbereitet', '1')
   }
-}, [JSON.stringify(session()), NEWS.id, FIX.id])
+}, [JSON.stringify(session()), NEWS.id, NOTES.at(-1)!.id])
 
 export const test = base.extend<{ server: Server; login: boolean }>({
   login: [true, { option: true }],

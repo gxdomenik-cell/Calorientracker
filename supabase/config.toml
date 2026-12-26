@@ -12,6 +12,9 @@ verify_jwt = true
 [functions.kz-import-products]
 verify_jwt = true
 
+[functions.kz-cheer]
+verify_jwt = true
+
 # Läuft vor dem Login, prüft stattdessen den Einladungscode.
 [functions.kz-register]
 verify_jwt = false

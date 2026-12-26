@@ -9,7 +9,8 @@ import { handleImport as importProducts } from '../../supabase/functions/kz-impo
 import { type CatalogRow, parseProducts } from '../../supabase/functions/kz-import-products/parse.ts'
 import { type FoodRow, parseFoods } from '../../supabase/functions/kz-import-foods/parse.ts'
 import { handleRemind, type RemindDeps } from '../../supabase/functions/kz-remind/handler.ts'
-import { createKeys } from '../../supabase/functions/kz-remind/push.ts'
+import { createKeys, seal } from '../../supabase/functions/_shared/push.ts'
+import { type Cheer, type CheerDeps, handleCheer } from '../../supabase/functions/kz-cheer/handler.ts'
 import { handleRegister, type RegisterDeps } from '../../supabase/functions/kz-register/handler.ts'
 
 const post = (body: unknown) => new Request('http://x', { method: 'POST', body: JSON.stringify(body) })
@@ -242,5 +243,80 @@ describe('kz-remind', () => {
     expect(deps.drop).toHaveBeenCalledWith(['https://web.push.apple.com/a'])
     expect(JSON.stringify(log.mock.calls)).not.toContain('apple')
     log.mockRestore()
+  })
+})
+
+describe('kz-cheer', () => {
+  const FRIEND = '0b3f7c1e-1111-4222-8333-444455556666'
+  const u8 = (s: string) => Uint8Array.from(Buffer.from(s, 'base64url'))
+  /** Ein Gerät mit eigenen Schlüsseln, das wie der Browser auspacken kann. */
+  async function device(endpoint: string) {
+    const curve = { name: 'ECDH', namedCurve: 'P-256' }
+    const pair = await crypto.subtle.generateKey(curve, true, ['deriveBits']) as CryptoKeyPair
+    const mine = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))
+    const auth = crypto.getRandomValues(new Uint8Array(16))
+    const hkdf = async (salt: Uint8Array, secret: Uint8Array, info: Uint8Array, n: number) => new Uint8Array(await crypto.subtle.deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt: Uint8Array.from(salt), info: Uint8Array.from(info) }, await crypto.subtle.importKey('raw', Uint8Array.from(secret), 'HKDF', false, ['deriveBits']), n * 8))
+    const open = async (body: Uint8Array) => {
+      const [salt, theirs, sealed] = [body.slice(0, 16), body.slice(21, 86), body.slice(86)]
+      const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs, curve, false, []) }, pair.privateKey, 256))
+      const secret = await hkdf(auth, shared, Buffer.concat([Buffer.from('WebPush: info\0'), mine, theirs]), 32)
+      const key = await crypto.subtle.importKey('raw', await hkdf(salt, secret, Buffer.from('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['decrypt'])
+      const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: Uint8Array.from(await hkdf(salt, secret, Buffer.from('Content-Encoding: nonce\0'), 12)) }, key, sealed))
+      expect(plain.at(-1)).toBe(2)
+      return JSON.parse(new TextDecoder().decode(plain.slice(0, -1)))
+    }
+    return { row: { endpoint, p256dh: Buffer.from(mine).toString('base64url'), auth: Buffer.from(auth).toString('base64url') }, open }
+  }
+  function setup(answer: Cheer, send: typeof fetch = (async () => new Response(null, { status: 201 })) as unknown as typeof fetch) {
+    const deps = { cheer: vi.fn(async () => answer), drop: vi.fn(async () => {}), fetch: vi.fn(send), now: () => 1_800_000_000_000 } satisfies CheerDeps
+    return { deps, call: async (body: unknown = { friend: FRIEND }) => { const r = await handleCheer(post(body), deps); return { status: r.status, body: await r.json() } } }
+  }
+
+  it('verschlüsselt genau wie das Beispiel in der Norm (RFC 8291, Anhang A)', async () => {
+    const curve = { name: 'ECDH', namedCurve: 'P-256' }
+    const pub = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8'
+    const raw = u8(pub), [x, y] = [raw.slice(1, 33), raw.slice(33)].map((b) => Buffer.from(b).toString('base64url'))
+    const privateKey = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x, y, d: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw' }, curve, false, ['deriveBits'])
+    const publicKey = await crypto.subtle.importKey('raw', raw, curve, true, [])
+    const out = await seal('When I grow up, I want to be a watermelon', { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' },
+      { pair: { privateKey, publicKey }, salt: u8('DGv6ra1nlYgDCS1FRnbzlw') })
+    expect(Buffer.from(out).toString('base64url')).toBe('DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN')
+  })
+  it('schickt jedem Gerät den Namen, lesbar nur auf dem Gerät', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const [a, b] = [await device('https://web.push.apple.com/a'), await device('https://fcm.googleapis.com/fcm/send/b')]
+    const { deps, call } = setup({ name: 'Domenik', ...(await createKeys()), devices: [a.row, b.row] })
+    expect(await call()).toEqual({ status: 200, body: { pushed: true } })
+    expect(deps.cheer).toHaveBeenCalledWith(FRIEND)
+    for (const d of [a, b]) {
+      const [, init] = (deps.fetch.mock.calls as unknown as [string, { body: Uint8Array; headers: Record<string, string> }][]).find(([url]) => url === d.row.endpoint)!
+      expect(init.headers).toMatchObject({ 'Content-Encoding': 'aes128gcm', TTL: '43200' })
+      expect(Buffer.from(init.body).toString('latin1')).not.toContain('Domenik')
+      expect(await d.open(init.body)).toEqual({ title: 'Domenik hat dich angefeuert!', body: 'Weiter so, du schaffst das!', tag: 'anfeuern-Domenik', page: '#/freunde' })
+    }
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/Domenik|apple|google/)
+    log.mockRestore()
+  })
+  it('klappt auch ohne Handy-Nachricht, streicht abgemeldete Geräte und verkraftet Ausfälle', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    expect((await setup({ name: null, ...(await createKeys()), devices: [] }).call()).body).toEqual({ pushed: false })
+    expect((await setup({ name: null, public: null, private: null, devices: [(await device('https://web.push.apple.com/a')).row] }).call()).body).toEqual({ pushed: false })
+    const { deps, call } = setup({ name: null, ...(await createKeys()), devices: await Promise.all(['a', 'b'].map(async (k) => (await device(`https://web.push.apple.com/${k}`)).row)) },
+      (async (url: string) => { if (url.endsWith('b')) throw new TypeError('weg'); return new Response(null, { status: 410 }) }) as unknown as typeof fetch)
+    deps.drop.mockRejectedValueOnce(new Error('drop'))
+    expect(await call()).toEqual({ status: 200, body: { pushed: false } })
+    expect(deps.drop).toHaveBeenCalledWith(['https://web.push.apple.com/a'])
+    log.mockRestore()
+  })
+  it('lehnt Fremde, Unbekannte, Unsinn und Dauerfeuer ab', async () => {
+    expect((await setup({ error: 'not_member' }).call()).status).toBe(403)
+    expect((await setup({ error: 'unknown' }).call()).status).toBe(404)
+    expect(await setup({ error: 'wait', seconds: 421 }).call()).toMatchObject({ status: 429, body: { message: 'Gerade erst angefeuert. In 8 Min. geht es wieder.', retry_after: 421 } })
+    for (const bad of [{}, { friend: 'x' }, { friend: 5 }, null]) {
+      const { deps, call } = setup({ error: 'unknown' })
+      expect((await call(bad)).status).toBe(400)
+      expect(deps.cheer).not.toHaveBeenCalled()
+    }
   })
 })

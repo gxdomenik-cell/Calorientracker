@@ -1,5 +1,5 @@
 import { fail, json } from '../_shared/http.ts'
-import { createKeys, type Keys, pass } from './push.ts'
+import { createKeys, type Keys, pass, SUBJECT } from '../_shared/push.ts'
 
 export interface RemindDeps {
   /** null heißt: Das Kennwort stimmt nicht. */
@@ -10,8 +10,6 @@ export interface RemindDeps {
   now: () => number
 }
 
-/** Ansprechpartner für die Zustelldienste, bewusst ohne E-Mail. */
-const SUBJECT = 'https://gxdomenik-cell.github.io/Calorientracker/'
 /** Kommt die Nachricht nicht in drei Stunden an, ist der Abend vorbei. */
 const TTL = 3 * 3600
 

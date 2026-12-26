@@ -58,10 +58,10 @@ export function dishes(foods: Row[]): Row[] {
 export const friends = (): Row[] => {
   const sip = (name: string, cans: number, back: number) => ({ name, group_name: null, unit: 'ml', amount: cans * 500, pieces: cans, day: addDays(today(), -back), kcal_100: 47 })
   return [
-    { name: 'Lea', me: false, current_days: 14, best_days: 21, cards: [sip('Monster Mango Loco', 6, 20), sip('Monster Ultra White', 2, 9)],
+    { friend: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Lea', me: false, current_days: 14, best_days: 21, cards: [sip('Monster Mango Loco', 6, 20), sip('Monster Ultra White', 2, 9)],
       food: [{ name: 'Haferflocken mit Beeren', meal: 'fruehstueck', icon: 'bowl', kcal: 412 }, { name: 'Döner', meal: 'mittag', icon: 'fastfood', kcal: 690 }] },
-    { name: 'Tom', me: false, current_days: 3, best_days: 17, cards: [sip('Monster Energy', 16, 40), sip('Monster Pipeline Punch', 1, 12)], food: null },
-    { name: 'Nele', me: false, current_days: 0, best_days: 5, cards: [], food: null },
+    { friend: 'aaaaaaaa-0000-4000-8000-000000000002', name: 'Tom', me: false, current_days: 3, best_days: 17, cards: [sip('Monster Energy', 16, 40), sip('Monster Pipeline Punch', 1, 12)], food: null },
+    { friend: 'aaaaaaaa-0000-4000-8000-000000000003', name: 'Nele', me: false, current_days: 0, best_days: 5, cards: [], food: null },
   ]
 }
 

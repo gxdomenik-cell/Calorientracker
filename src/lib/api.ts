@@ -332,6 +332,8 @@ export const deletePlace = (id: string) => run(supabase.from('kz_places').delete
 // ---------- Freunde ----------
 
 export interface Friend {
+  /** Zeichen zum Anfeuern, bei einem selbst leer. */
+  friend?: string | null
   name: string | null
   me: boolean
   current_days: number
@@ -343,13 +345,26 @@ export interface Friend {
 }
 export const loadFriends = async () => (await run(supabase.rpc('kz_friends'))) as Friend[]
 
-// ---------- Erinnerung ----------
+/** pushed: Es kommt sofort als Nachricht aufs Handy, sonst steht es beim nächsten Öffnen in der App. */
+export async function sendCheer(friend: string) {
+  needOnline()
+  return callFunction<{ pushed: boolean }>('kz-cheer', { friend })
+}
+export interface Cheer { friend: string; name: string | null; times: number; last: string }
+/** Wer mich angefeuert hat, das Neueste zuerst. */
+export const loadCheers = async () => (await run(supabase.rpc('kz_cheers_new'))) as Cheer[]
+export const cheersSeen = (until: string) => run(supabase.rpc('kz_cheers_seen', { p_until: until }))
+
+// ---------- Nachrichten aufs Handy ----------
+
+/** Was dieses Gerät bekommen möchte. hour: Erinnerung am Abend, cheers: Anfeuerungen. */
+export interface Push { hour: number | null; cheers: boolean }
 
 export const pushKey = async () => (await run(supabase.rpc('kz_push_key'))) as string | null
 export const loadPush = async (endpoint: string) =>
-  ((await run(supabase.from('kz_push').select('hour').eq('endpoint', endpoint).maybeSingle())) as { hour: number } | null)?.hour ?? null
-export async function savePush(endpoint: string, hour: number) {
+  (await run(supabase.from('kz_push').select('hour,cheers').eq('endpoint', endpoint).maybeSingle())) as Push | null
+export async function savePush(device: { endpoint: string; p256dh: string; auth: string }, { hour, cheers }: Push) {
   needOnline()
-  await run(supabase.from('kz_push').upsert({ endpoint, hour }, { onConflict: 'endpoint' }))
+  await run(supabase.from('kz_push').upsert({ ...device, hour, cheers }, { onConflict: 'endpoint' }))
 }
 export const removePush = (endpoint: string) => run(supabase.from('kz_push').delete().eq('endpoint', endpoint))

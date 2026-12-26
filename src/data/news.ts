@@ -2,16 +2,21 @@
 export interface Step { show: string; text: string }
 export interface Chapter { title: string; show: string; steps: Step[] }
 
-/** Kleine Nachricht nach dem Laden einer neuen Version, zum Wegtippen. Neue Fehlerbehebungen bekommen eine neue id. */
-export const FIX = {
-  id: '2026-12-26-kamera',
-  title: 'Fehlerbehebung',
-  points: [
+/** push: Darunter lassen sich Nachrichten aufs Handy gleich einschalten. */
+export interface Note { id: string; title: string; points: { show: string; text: string }[]; push?: boolean }
+/** Kleine Nachrichten nach dem Laden einer neuen Version, zum Wegtippen, die neueste zuletzt. Wer eine verpasst hat, sieht sie der Reihe nach. */
+export const NOTES: Note[] = [
+  { id: '2026-12-26-kamera', title: 'Fehlerbehebung', points: [
     { show: 'light', text: 'Das Licht in der Kamera erscheint jetzt auch auf Android.' },
     { show: 'camera', text: 'Android-Handys nutzen jetzt die Hauptkamera, die scharf stellt.' },
     { show: 'barcode', text: 'Barcodes werden auch schräg und ganz nah gelesen.' },
-  ],
-}
+  ] },
+  { id: '2026-12-26-anfeuern', title: 'Neu: Freunde anfeuern', push: true, points: [
+    { show: 'friends', text: 'Tippe im Profil auf „Freunde“ und wähle jemanden aus.' },
+    { show: 'cheer', text: 'Dann auf „Anfeuern“. Die Person bekommt eine Nachricht.' },
+    { show: 'bell', text: 'Erlaube Nachrichten, damit deine aufs Handy kommen.' },
+  ] },
+]
 
 /** Erscheint nach dem Laden einer neuen Version einmal als Bericht. Zu größeren Neuerungen gehören eine neue id und neue Seiten, ohne neue id kommt nur die Ladeseite. */
 export const NEWS = {
