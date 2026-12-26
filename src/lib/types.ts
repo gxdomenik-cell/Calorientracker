@@ -111,6 +111,4 @@ export interface Settings extends Body {
   goal_fat: number | null
   /** Freunde sehen, was es heute gab. Von sich aus sieht es niemand. */
   share_food: boolean
-  /** Beim nächsten Öffnen einmal nach dem Wunschgewicht fragen. */
-  ask_target: boolean
 }

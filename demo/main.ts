@@ -75,7 +75,7 @@ const keep = () => {
 }
 for (const event of ['pagehide', 'hashchange', 'visibilitychange']) window.addEventListener(event, keep)
 
-async function start(asked: boolean, kept?: Record<string, Row[]>, extra?: string) {
+async function start(asked: boolean, kept?: Record<string, Row[]>, fresh = false) {
   if (running) return
   running = true
   const [foods, brands] = await Promise.all([csv, tsv].map(async (url) => (await real(url)).text())).then(([a, b]) => [parseFoods(a), buildCatalog(b)] as const)
@@ -83,7 +83,7 @@ async function start(asked: boolean, kept?: Record<string, Row[]>, extra?: strin
   demo.find = brands.find
   Object.assign(demo.tables, kept, { kz_foods: foods })
   if (!kept) {
-    demo.tables.kz_settings = [{ ...settings(asked), ask_target: extra === 'ziel' }]
+    demo.tables.kz_settings = [settings(asked)]
     if (asked) Object.assign(demo.tables, { kz_daily: daily(), kz_favorites: [...favorites(foods), ...dishes(foods)], kz_places: places(), kz_recipes: recipes(foods) })
     if (asked) demo.rest('kz_entries', 'POST', new URLSearchParams(), diary(foods).map(({ time, ...row }) => {
       const at = fromBerlin(String(row.day), String(time))
@@ -96,11 +96,11 @@ async function start(asked: boolean, kept?: Record<string, Row[]>, extra?: strin
   document.getElementById('wahl')!.remove()
   localStorage.setItem(SEEN, NEWS.id)
   await import('../src/main.tsx')
-  if (extra === 'neu') offer(showNews)
+  if (fresh) offer(showNews)
 }
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('#wahl button')) {
-  button.addEventListener('click', () => { button.disabled = true; start(button.value !== 'fragen', undefined, button.value) })
+  button.addEventListener('click', () => { button.disabled = true; start(button.value !== 'fragen', undefined, button.value === 'neu') })
 }
 // Eine neue Fassung der Testversion übernimmt, was schon ausprobiert wurde
 hot?.snapshot(() => (running ? { tables: { ...demo.tables, kz_foods: [] } } : null))

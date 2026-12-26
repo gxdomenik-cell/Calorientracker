@@ -805,24 +805,6 @@ input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
 .agree input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--ink); }
 .agree span { display: flex; flex-direction: column; gap: 1px; }
 .agree strong { font-size: 18px; }
-.ask-target { display: flex; flex-direction: column; gap: 16px; }
-.ask-target .agree { margin: 0; background: var(--mist); box-shadow: none; }
-.from-to { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
-.from-to > svg { flex: none; margin-bottom: 19px; color: var(--cane); }
-.from-to :is(p, label) { display: flex; flex-direction: column; gap: 4px; }
-.from-to small { font-size: 15px; color: var(--soft); }
-.from-to p strong { display: flex; align-items: center; height: 64px; font-size: 27px; white-space: nowrap; }
-.from-to .number-input { width: 164px; height: 64px; padding: 0 16px; border-radius: 20px; font-size: 21px; font-weight: 600; }
-.from-to .number-input input { font-size: 34px; font-weight: 750; letter-spacing: -.02em; }
-.new-goal { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; border-radius: 26px; background: var(--field); transition: opacity .2s; }
-.new-goal.open { opacity: .35; }
-.new-goal > p { text-align: center; font-size: 19px; font-weight: 600; }
-.new-goal > p > strong { font-size: 46px; font-weight: 750; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-.new-goal > p > small { display: block; margin-top: 2px; font-size: 15px; font-weight: 500; }
-.new-goal ul { display: grid; grid-template-columns: repeat(3, 1fr); }
-.new-goal li { display: flex; flex-direction: column; align-items: center; font-size: 19px; }
-.new-goal li small { font-size: 14px; }
-.sheet-body > .food[style] { align-self: center; }
 .how { margin-top: 20px; }
 .how summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; list-style: none; cursor: pointer; }
 .how summary::-webkit-details-marker { display: none; }
