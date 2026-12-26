@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { useAction, useApp } from '../app.tsx'
 import { Picture } from '../components/Picture.tsx'
 import { Ruler } from '../components/Ruler.tsx'
-import { NumberInput, Panda, useCount } from '../components/ui.tsx'
+import { Agree, NumberInput, Panda, useCount } from '../components/ui.tsx'
 import { AppError, cache, saveDaily, saveSettings } from '../lib/api.ts'
 import { addDays, dateShort, today } from '../lib/dates.ts'
 import { dec, int } from '../lib/format.ts'
@@ -169,10 +169,7 @@ export function Setup({ first = false, onLater }: { first?: boolean; onLater?: (
         <p className="outlook" aria-live="polite"><strong>{int(shown)} kcal</strong> am Tag{until && <span className="visually-hidden">, {dec(body.target_kg)} kg bis {until}</span>}</p>
         </section>
         {ready.limited && <p className="limit" role="status">Tiefer rechnet die App nicht.{ready.pace >= 0.01 && ` Das sind etwa ${dec(Math.round(ready.pace * 100) * 10)} g pro Woche.`}</p>}
-        {ready.unhealthy && <label className="agree">
-          <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setError(null) }} />
-          <span><strong>Das ist nicht gesund.</strong><small>Ich weiß das und möchte es trotzdem.</small></span>
-        </label>}
+        {ready.unhealthy && <Agree checked={agreed} onChange={(on) => { setAgreed(on); setError(null) }} />}
       </>}
       {step === 'result' && ready && values && <>
         <div className="result-hero"><Panda /><NumberInput label="Kalorien" unit="kcal" value={values.kcal}

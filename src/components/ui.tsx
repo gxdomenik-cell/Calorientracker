@@ -126,6 +126,14 @@ export function Confirm({ title, text, action, onConfirm, onClose, busy }: {
   )
 }
 
+/** Die Person weiß, dass ihr Ziel nicht gesund ist, und möchte es trotzdem. */
+export const Agree = ({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) => (
+  <label className="agree">
+    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <span><strong>Das ist nicht gesund.</strong><small>Ich weiß das und möchte es trotzdem.</small></span>
+  </label>
+)
+
 export function Notice({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   return (
     <div className="notice" role="alert">

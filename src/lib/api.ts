@@ -128,7 +128,7 @@ export const isMember = async () => (await run(supabase.from('kz_members').selec
 const NO_SETTINGS: Settings = {
   display_name: null, goal_kcal: null, goal_protein: null, goal_carbs: null, goal_fat: null,
   goal_type: null, sex: null, birth_year: null, height_cm: null, weight_kg: null, target_kg: null, activity: null, pace: null,
-  share_food: false,
+  share_food: false, ask_target: false,
 }
 export async function loadSettings(): Promise<Settings> {
   const row = await run(supabase.from('kz_settings').select(Object.keys(NO_SETTINGS).join(',')).maybeSingle())

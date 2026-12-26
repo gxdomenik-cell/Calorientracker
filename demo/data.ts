@@ -169,7 +169,7 @@ export function read(text: string, foods: Row[], match: (term: string) => Row[],
 
 export const settings = (asked: boolean): Row => ({
   user_id: USER, display_name: 'Mia', goal_kcal: null, goal_protein: null, goal_carbs: null, goal_fat: null,
-  goal_type: null, sex: null, birth_year: null, height_cm: null, weight_kg: null, target_kg: null, activity: null, pace: null, share_food: false,
+  goal_type: null, sex: null, birth_year: null, height_cm: null, weight_kg: null, target_kg: null, activity: null, pace: null, share_food: false, ask_target: false,
   ...(asked ? { goal_type: 'lose', sex: 'female', birth_year: Number(today().slice(0, 4)) - 30, height_cm: 168, weight_kg: 74, target_kg: 68, activity: 'light', pace: 0.5,
     goal_kcal: 1480, goal_protein: 130, goal_carbs: 130, goal_fat: 49 } : {}),
 })

@@ -1,6 +1,7 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppContext, type AppState, useData } from './app.tsx'
+import { AskTarget } from './components/AskTarget.tsx'
 import { BottomNav } from './components/BottomNav.tsx'
 import { CardWin } from './components/CardWin.tsx'
 import { paint } from './components/Scene.tsx'
@@ -87,6 +88,8 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   /** Verrät einmal, dass der Kamera-Knopf mehr kann, bis jemand ihn gehalten hat. */
   const [hint, setHint] = useState(() => cache.get(`${user}:held`) !== true)
   const [win, setWin] = useState<(Win & { leaving: boolean }) | null>(null)
+  /** Weggewischt: beim nächsten Öffnen noch einmal fragen. */
+  const [skipped, setSkipped] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const foods = useFoods(user)
 
@@ -157,6 +160,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
           else if (way.path === '/text' && !way.art) keepKeyboard()
           go(`${way.path}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way.art ? { art: way.art } : {})}`)
         }} />
+      {settings.ask_target && !skipped && !win && tab === '/heute' && <AskTarget onClose={() => setSkipped(true)} />}
       {win && <CardWin win={win} onLeave={() => setWin((w) => w && { ...w, leaving: true })} onClose={() => setWin(null)} />}
       <div className="toast-area" role="status" aria-live="polite">{message && <p className="toast">{message}</p>}</div>
     </AppContext>

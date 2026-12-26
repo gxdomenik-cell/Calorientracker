@@ -172,6 +172,15 @@ describe('Freunde', () => {
     await as(db, tom, () => db.query('update public.kz_settings set share_food = false'))
     expect((await look(lea))[1].food).toBeNull()
   })
+  it('lässt niemanden einer anderen Person die Frage nach dem Wunschgewicht schicken', async () => {
+    const asked = async () => (await db.query<{ ask_target: boolean }>('select ask_target from public.kz_settings where user_id = $1', [tom])).rows[0].ask_target
+    expect(await asked()).toBe(false)
+    await as(db, lea, () => db.query('update public.kz_settings set ask_target = true where user_id = $1', [tom]))
+    expect(await asked()).toBe(false)
+    await db.query('update public.kz_settings set ask_target = true where user_id = $1', [tom])
+    await as(db, tom, () => db.query('update public.kz_settings set ask_target = false'))
+    expect(await asked()).toBe(false)
+  })
   it('zeigt Sammelkarten nur Leuten, die selbst schon eine haben', async () => {
     await eat(tom, 0, "'Monster Energy', 'ml', 500, 1, 47, 'manual', gen_random_uuid(), null")
     await eat(tom, 0, "'Monster Munch', 'g', 50, 1, 480, 'manual', gen_random_uuid(), null")
