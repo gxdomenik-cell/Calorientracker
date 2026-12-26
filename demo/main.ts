@@ -28,6 +28,7 @@ class Demo extends Memory {
     if (name === 'kz-scan') {
       await pause(1800)
       if (body.mode === 'voice') return { text: 'Zwei Brötchen mit Käse und ein Glas Milch' }
+      if (body.mode === 'move') return { is_health: true, steps: 11248, pulse: 62, active_kcal: 734, total_kcal: null }
       if (body.mode === 'menu') return menu(this.tables.kz_foods)
       if (body.mode === 'text') return read(String(body.text), this.tables.kz_foods, this.match, this.brands)
       return body.mode === 'label' ? { is_label: true, name: 'Beispielriegel', brand: null, base_unit: 'g', kcal: 410, protein: 8, carbs: 60, fat: 15, sugar: 22, fiber: null, sat_fat: 3, salt: 0.4 } : scan(this.scans++, this.tables.kz_foods)

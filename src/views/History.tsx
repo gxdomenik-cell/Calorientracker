@@ -4,10 +4,11 @@ import { useApp, useData } from '../app.tsx'
 import { WeightChart, WeightSheet } from '../components/Daily.tsx'
 import { Picture } from '../components/Picture.tsx'
 import { Notice, Segments, useCount } from '../components/ui.tsx'
-import { loadDiaryDays, loadEntries, loadWeights } from '../lib/api.ts'
+import { loadDaily, loadDiaryDays, loadEntries, loadWeights } from '../lib/api.ts'
 import { addDays, addMonths, dateLong, dateShort, monthDays, monthName, range, today, weekdayShort, weekStart } from '../lib/dates.ts'
 import { dec, grams, int } from '../lib/format.ts'
 import { average, onTarget, sumByDay } from '../lib/history.ts'
+import { extraOf } from '../lib/moves.ts'
 import { shares } from '../lib/nutrition.ts'
 import { streak } from '../lib/streak.ts'
 
@@ -51,6 +52,7 @@ export function History() {
   const [picked, setPicked] = useState<string | null>(null)
   const days = mode === 'week' ? range(weekStart(anchor), 7) : monthDays(anchor)
   const { data, error, retry } = useData(`sum:${days[0]}:${days.length}`, async () => sumByDay(await loadEntries(days[0], days[days.length - 1])))
+  const daily = useData(`moves:${days[0]}:${days.length}`, () => loadDaily(days[0], days[days.length - 1])).data
   const run = streak(useData('days', loadDiaryDays).data ?? [], now)
   const sums = data ?? []
   const goal = settings.goal_kcal
@@ -61,7 +63,7 @@ export function History() {
   const shown = useCount(chosen ? of(chosen)?.kcal ?? 0 : mean)
   const move = (n: number) => { setPicked(null); setAnchor(mode === 'week' ? addDays(anchor, 7 * n) : addMonths(anchor, n)) }
   const known = chosen ? of(chosen) !== undefined : sums.length > 0
-  const hits = goal === null ? null : onTarget(sums, goal, now)
+  const hits = goal === null ? null : onTarget(sums, (d) => goal + extraOf(daily?.find((x) => x.day === d)?.burned_kcal, settings, d), now)
 
   return (
     <main className="page plain-page history">

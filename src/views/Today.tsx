@@ -6,10 +6,11 @@ import { CaffeineRow } from '../components/Caffeine.tsx'
 import { IdeaRail } from '../components/Dishes.tsx'
 import { FavoriteRail } from '../components/Favorites.tsx'
 import { FoodPicture, Picture } from '../components/Picture.tsx'
+import { MoveRow, useWeek } from '../components/Moves.tsx'
 import { MiniRing, Ring } from '../components/Rings.tsx'
 import { Scene } from '../components/Scene.tsx'
 import { MacroDots, Notice, useCount } from '../components/ui.tsx'
-import { loadDaily, loadDiaryDays, loadEntries, loadProducts } from '../lib/api.ts'
+import { loadDiaryDays, loadEntries, loadProducts } from '../lib/api.ts'
 import { caffeineOf } from '../lib/caffeine.ts'
 import { addDays, dateLong, dayTitle, range, today, weekdayLetter, weekStart } from '../lib/dates.ts'
 import { fluidOf } from '../lib/fluid.ts'
@@ -38,14 +39,15 @@ export function Today({ day }: { day: string }) {
   const start = weekStart(day)
   const now = today()
   const { data, error, retry } = useData(`week:${start}`, () => loadEntries(start, addDays(start, 6)))
-  const daily = useData(`daily:${start}`, () => loadDaily(start, addDays(start, 6)))
+  const { data: daily, of, extra, goalOf } = useWeek(day)
   const products = useData('products', loadProducts)
   const run = streak(useData('days', loadDiaryDays).data ?? [], now).current
   const entries = (data ?? []).filter((e) => e.day === day)
   const groups = groupEntries(entries)
   const sumOf = (list: Entry[]) => total(list.map((e) => e.kcal)).value
   const kcal = sumOf(entries)
-  const goal = settings.goal_kcal
+  const goal = goalOf(day)
+  const bonus = extra(day)
   const rest = goal === null ? 0 : Math.round(goal) - Math.round(kcal)
   const shown = useCount(goal === null ? kcal : Math.abs(rest))
   const select = (d: string) => go(d === now ? '/heute' : `/heute?tag=${d}`, true)
@@ -73,7 +75,7 @@ export function Today({ day }: { day: string }) {
             const eaten = (data ?? []).filter((e) => e.day === d)
             return (
               <button key={d} type="button" onClick={() => select(d)} aria-pressed={d === day} aria-label={dateLong(d)} className={d > now ? 'later' : ''}>
-                <span>{weekdayLetter(d)}</span><MiniRing size={40} share={eaten.length === 0 ? 0 : goal ? sumOf(eaten) / goal : 1}><strong>{Number(d.slice(8))}</strong></MiniRing>
+                <span>{weekdayLetter(d)}</span><MiniRing size={40} share={eaten.length === 0 ? 0 : goalOf(d) ? sumOf(eaten) / goalOf(d)! : 1}><strong>{Number(d.slice(8))}</strong></MiniRing>
               </button>
             )
           })}
@@ -86,7 +88,7 @@ export function Today({ day }: { day: string }) {
           <Ring share={goal ? kcal / goal : 0} label={goal ? `${int(kcal)} von ${int(goal)} kcal gegessen` : 'Noch kein Tagesziel'}>
             <p className="hero-number"><strong className={shown >= 9999.5 ? 'long' : ''}>{int(shown)}</strong><span>kcal {goal === null ? 'gegessen' : rest >= 0 ? 'übrig' : 'drüber'}</span></p>
           </Ring>
-          {goal !== null ? <p className="side"><strong>{int(goal)}</strong><span>Ziel</span></p> : <a className="button compact" href="#/start">Ziel berechnen</a>}
+          {goal !== null ? <p className="side"><strong>{int(goal)}</strong><span>Ziel</span>{bonus > 0 && <small className="bonus" aria-label={`davon ${int(bonus)} kcal durch Bewegung`}><Picture name="shoe" size={20} />+{int(bonus)}</small>}</p> : <a className="button compact" href="#/start">Ziel berechnen</a>}
         </section>
         <ul className="macros" aria-label="Nährstoffe">
           <Macro name="Eiweiß" food="friedegg" entries={entries} field="protein" goal={settings.goal_protein} />
@@ -121,7 +123,8 @@ export function Today({ day }: { day: string }) {
           )
         })}
         {day === now && <IdeaRail day={day} />}
-        {day <= now && <div className="tiles"><Water key={day} day={day} saved={daily.data && (daily.data.find((d) => d.day === day)?.water_ml ?? 0)} drunk={fluidOf(entries)} /><Weight day={day} /></div>}
+        {day <= now && <div className="tiles"><Water key={day} day={day} saved={daily && (of(day)?.water_ml ?? 0)} drunk={fluidOf(entries)} /><Weight day={day} /></div>}
+        {day <= now && <MoveRow data={of(day)} day={day === now ? undefined : day} />}
         <CaffeineRow sum={caffeineOf(entries)} day={day === now ? undefined : day} />
       </div>
     </main>

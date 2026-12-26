@@ -29,6 +29,7 @@ import { Goals } from './views/Goals.tsx'
 import { History } from './views/History.tsx'
 import { Login } from './views/Login.tsx'
 import { MenuCard } from './views/MenuCard.tsx'
+import { Moves } from './views/Moves.tsx'
 import { PlacePage, Places } from './views/Places.tsx'
 import { Profile } from './views/Profile.tsx'
 import { Recipe } from './views/Recipe.tsx'
@@ -44,7 +45,7 @@ import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
 const TABS = ['/heute', '/verlauf', '/profil', '/kuehlschrank']
-const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte', '/freunde', '/lokale']
+const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte', '/freunde', '/lokale', '/bewegung']
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
   const [state, setState] = useState<'ok' | 'loading' | string>('ok')
@@ -132,6 +133,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       case '/kuehlschrank': return <Fridge />
       case '/freunde': return <Friends />
       case '/lokale': return <Places target={target} />
+      case '/bewegung': return <Moves target={target} />
       case '/ziele': return <Goals />
       case '/start': return <Setup />
       case '/scan': return <Scan target={target} mode={scanMode(params.get('art'))} />

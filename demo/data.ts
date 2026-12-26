@@ -93,6 +93,8 @@ export function diary(foods: Row[]): Row[] {
 export const daily = (): Row[] => Array.from({ length: 24 }, (_, back) => ({
   user_id: USER, day: addDays(today(), -back), water_ml: back === 0 ? 750 : 1000 + (back % 4) * 250,
   weight_kg: back % 3 === 0 ? Math.round((74 + back * 0.075 + (back % 2 ? 0.3 : 0)) * 10) / 10 : null,
+  // Heute ist noch offen, zum Ausprobieren
+  ...(back === 0 ? { steps: null, burned_kcal: null, pulse: null } : { steps: 5200 + ((back * 2713) % 7400), burned_kcal: 330 + ((back * 191) % 420), pulse: 58 + (back % 7) }),
 }))
 
 const can = (barcode: string, name: string, kcal: number) => ({

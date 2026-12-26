@@ -347,4 +347,23 @@ describe('Einsprechen', () => {
     expect(await call({ mode: 'voice', audio: SOUND })).toMatchObject({ status: 429, body: { error: 'busy', retry_after: 7 } })
     expect(deps.release).toHaveBeenCalledWith(7)
   })
+
+  it('liest Schritte, Puls und Kalorien von einem Bildschirmfoto ab, mit eigenem Tageslimit', async () => {
+    const { call, deps } = setup([answer({ is_health: true, steps: 8432, active_kcal: 412, total_kcal: null, pulse: 64 })])
+    const { status, body } = await call({ mode: 'move', image: JPEG })
+    expect([status, body]).toEqual([200, { is_health: true, steps: 8432, active_kcal: 412, total_kcal: null, pulse: 64 }])
+    expect(deps.reserve).toHaveBeenCalledWith('move', 6)
+    expect(deps.candidates).not.toHaveBeenCalled()
+  })
+  it('versteht deutsche Tausenderpunkte und verwirft Unsinn', async () => {
+    const read = async (content: object) => (await setup([answer(content)]).call({ mode: 'move', image: JPEG })).body
+    expect(await read({ is_health: true, steps: 8.432, active_kcal: '1.105', total_kcal: 2.4, pulse: 64.4 })).toMatchObject({ steps: 8432, active_kcal: 1105, total_kcal: 2400, pulse: 64 })
+    expect(await read({ is_health: true, steps: '12.05', active_kcal: 45.3, total_kcal: -5, pulse: 700 })).toMatchObject({ steps: 12050, active_kcal: 45, total_kcal: null, pulse: null })
+    expect(await read({ is_health: true, steps: null, active_kcal: null, total_kcal: null, pulse: 3 })).toMatchObject({ is_health: false })
+    expect(await read({ is_health: false, steps: 100, active_kcal: 5, total_kcal: 5, pulse: 70 })).toEqual({ is_health: false, steps: null, active_kcal: null, total_kcal: null, pulse: null })
+  })
+  it('sagt, wenn das Limit für Bildschirmfotos erreicht ist', async () => {
+    const { call } = setup([], { reserve: vi.fn(async () => null) })
+    expect((await call({ mode: 'move', image: JPEG })).body.message).toBe('Du hast heute schon 6 Bildschirmfotos ausgewertet. Morgen geht es weiter.')
+  })
 })

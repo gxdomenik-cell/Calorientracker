@@ -95,6 +95,12 @@ Die Datenbankfunktion `kz_friends()` ist die einzige Stelle, die etwas über and
 - Gegessen wird in Portionen oder in genauen Gramm. Die Gramm beziehen sich auf das fertige Gericht. Wie viel es wiegt, ist bei den mitgelieferten Rezepten geschätzt (`cooked`), bei eigenen lässt es sich eintragen (`weight`), sonst gilt die Summe der Zutaten.
 - Eingetragen wird erst nach einem Blick auf die Seite „Prüfen“.
 
+## Bewegung
+
+Eine Web-App kommt an Apple Health und an die Gesundheitsdaten von Android nicht heran. Der Weg, der mit jedem Handy und jeder Uhr geht: Bildschirmfoto der Uhr- oder Health-App auswählen, die KI liest Schritte, Puls und Kalorien ab, die Person bestätigt. Eintippen geht auch. Die Werte stehen in `kz_daily`.
+
+Gegengerechnet wird in `src/lib/moves.ts`: Im Tagesziel steckt die normale Bewegung schon (Tagesbedarf minus Grundumsatz). Dazu kommt nur, was darüber hinausgeht. Zeigt eine App nur den Gesamtverbrauch, zieht die App vorher den Ruheverbrauch ab, am laufenden Tag den bis zur aktuellen Uhrzeit.
+
 ## Neue Versionen
 
 `src/lib/worker.ts` findet eine neue Version beim Öffnen und jedes Mal, wenn die App wieder nach vorn kommt. Ist sie ganz geladen und gibt gerade niemand etwas ein (`src/lib/update.ts`), erscheint die große Ladeseite und die App wechselt von allein. Danach zeigt sie einmal, was neu ist. Zu jeder Veröffentlichung gehören deshalb in `src/data/news.ts` eine neue `id` und neue Kacheln.
@@ -102,9 +108,9 @@ Die Datenbankfunktion `kz_friends()` ist die einzige Stelle, die etwas über and
 ## Gut zu wissen
 
 - Die KI erkennt nur Lebensmittel und schätzt Mengen. Die Nährwerte kommen aus der Datenbank. Mengen immer prüfen, Öl und Nüsse besser wiegen.
-- Fotos, Speisekarten, Aufnahmen und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Fotos und Aufnahmen werden nirgends gespeichert. Keine Personen oder Dokumente fotografieren.
+- Fotos, Speisekarten, Bildschirmfotos der Uhr, Aufnahmen und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Bilder und Aufnahmen werden nirgends gespeichert. Keine Personen oder Dokumente fotografieren.
 - Jede Person sieht in der App nur eigene Einträge, dazu auf der Seite „Freunde“, was dort beschrieben ist. Wer das Supabase-Projekt verwaltet, kann technisch alle einsehen.
-- Pro Person sind acht Fotos (auch Speisekarten), zwanzig Texte und zwanzig Aufnahmen am Tag möglich. Barcode und Suche zählen nicht mit.
+- Pro Person sind acht Fotos (auch Speisekarten), sechs Bildschirmfotos der Uhr, zwanzig Texte und zwanzig Aufnahmen am Tag möglich. Barcode und Suche zählen nicht mit.
 - Das kostenlose Supabase-Projekt pausiert nach einer Woche ohne Nutzung und lässt sich im Dashboard wieder starten.
 
 ## Entwicklung

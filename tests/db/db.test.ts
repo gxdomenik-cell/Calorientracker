@@ -56,6 +56,14 @@ describe('Rechte', () => {
     expect((await as(db, ben, () => db.query(days))).rows).toHaveLength(0)
     for (const t of ['kz_daily', 'kz_diary_days']) await expect(as(db, null, () => db.query(`select * from public.${t}`))).rejects.toThrow()
   })
+  it('nimmt Bewegung nur in sinnvollen Grenzen an und lässt Wasser und Gewicht stehen', async () => {
+    const save = (steps: number, pulse: number | null, burned: number) => `insert into public.kz_daily (day, steps, pulse, burned_kcal) values ('2026-12-22', ${steps}, ${pulse}, ${burned})
+      on conflict (user_id, day) do update set steps = excluded.steps, pulse = excluded.pulse, burned_kcal = excluded.burned_kcal`
+    await as(db, anna, () => db.query(save(8432, null, 512)))
+    expect((await as(db, anna, () => db.query("select water_ml, weight_kg::float, steps, pulse, burned_kcal from public.kz_daily where day = '2026-12-22'"))).rows).toEqual([{ water_ml: 750, weight_kg: 73.4, steps: 8432, pulse: null, burned_kcal: 512 }])
+    expect((await as(db, ben, () => db.query("select steps from public.kz_daily where steps is not null"))).rows).toEqual([])
+    for (const bad of [save(-1, null, 0), save(200_001, null, 0), save(1, 10, 0), save(1, 60, 20_001)]) await expect(as(db, anna, () => db.query(bad))).rejects.toThrow()
+  })
   it('hält Stammlokale privat, und mit dem Lokal verschwinden nur seine Gerichte', async () => {
     const place = async (who: string, name: string) => (await as(db, who, () => db.query<{ id: string }>(`insert into public.kz_places (name, picture) values ('${name}', 'pizza') returning id`))).rows[0].id
     const dish = (who: string, name: string, at: string | null) => as(db, who, () => db.query(`insert into public.kz_favorites (name, items, place_id) values ('${name}', '[]', ${at ? `'${at}'` : 'null'})`))
@@ -125,6 +133,9 @@ describe('Grenzen', () => {
     expect(await reserve('menu', 8)).toBeNull()
     expect(await reserve('voice', 1)).not.toBeNull()
     expect(await reserve('voice', 1)).toBeNull()
+    // Bildschirmfotos nehmen niemandem ein Essensfoto weg
+    expect(await reserve('move', 1)).not.toBeNull()
+    expect(await reserve('move', 1)).toBeNull()
   })
   it('nimmt höchstens 4 Personen auf', async () => {
     const add = async (id: string) => (await db.query<{ r: boolean }>('select public.kz_add_member($1, 4) as r', [id])).rows[0].r
