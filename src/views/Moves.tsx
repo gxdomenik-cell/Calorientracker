@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAction, useApp } from '../app.tsx'
 import { hasMoved, useWeek } from '../components/Moves.tsx'
 import { Picture } from '../components/Picture.tsx'
-import { NumberInput, PageHeader, Panda, Sheet, useCount } from '../components/ui.tsx'
+import { NumberInput, Panda, Sheet, useCount } from '../components/ui.tsx'
 import { AppError, cache, type MoveScan, saveDaily, scanMove } from '../lib/api.ts'
 import { addDays, dateLong, dayTitle, range, today, weekdayShort, weekStart } from '../lib/dates.ts'
 import { int } from '../lib/format.ts'
@@ -101,8 +101,8 @@ export function Moves({ target }: { target: Target }) {
   const error = state.step === 'error' ? state.message : problem
 
   return (
-    <main className="page sub moves">
-      <PageHeader title="Bewegung" />
+    <main className="page plain-page moves">
+      <div className="title-row"><h1>Bewegung</h1></div>
       <section className="card" aria-label="Schritte">
         <div className="period">
           <button type="button" onClick={() => select(addDays(day, -1))} aria-label="Früher"><ChevronLeft size={22} strokeWidth={2.4} /></button>

@@ -1,4 +1,4 @@
-import { BookOpenText, Camera, ChartNoAxesColumn, CookingPot, House, type LucideIcon, Mic, NotebookPen, PencilLine, Refrigerator, ScanBarcode, ScanSearch, Store, TableProperties, UserRound, X } from 'lucide-react'
+import { BookOpenText, Camera, ChartNoAxesColumn, CookingPot, Footprints, House, type LucideIcon, Mic, NotebookPen, PencilLine, Refrigerator, ScanBarcode, ScanSearch, Store, TableProperties, UserRound, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ballOf, layout, newDrops, shape, step } from '../lib/liquid.ts'
 import { Picture } from './Picture.tsx'
@@ -6,6 +6,7 @@ import { Picture } from './Picture.tsx'
 const TABS = [
   { path: '/heute', label: 'Heute', Icon: House },
   { path: '/verlauf', label: 'Verlauf', Icon: ChartNoAxesColumn },
+  { path: '/bewegung', label: 'Bewegung', Icon: Footprints },
   { path: '/profil', label: 'Profil', Icon: UserRound },
 ]
 
@@ -147,7 +148,7 @@ export function BottomNav({ path, fridge, onWay, hint, onHint }: { path: string;
   const tabs = fridge ? [...TABS, FRIDGE] : TABS
   return (
     <div className="dock">
-      <nav className="tabs glass" aria-label="Hauptmenü" style={{ '--index': tabs.findIndex((t) => t.path === path) } as React.CSSProperties}>
+      <nav className="tabs glass" aria-label="Hauptmenü" style={{ '--count': tabs.length, '--index': tabs.findIndex((t) => t.path === path) } as React.CSSProperties}>
         <span className="tab-mark" aria-hidden="true" />
         {tabs.map(({ path: to, label, Icon }) => (
           <a key={to} href={`#${to}`} aria-label={label} aria-current={path === to ? 'page' : undefined} className={to === FRIDGE.path && fridge !== 'there' ? `fridge-tab ${fridge}` : undefined}><Icon size={24} strokeWidth={2.2} /></a>

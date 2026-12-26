@@ -43,9 +43,9 @@ export function keptPage(last: number): number {
 /** So lange braucht ein Schritt mindestens, nach der Länge seines Textes. */
 export const readTime = (text: string) => 600 + text.split(/\s+/).length * 150
 
-/** Nur wenn gerade niemand etwas eingibt: auf einer der Hauptseiten ohne offenes Fenster, oder vor dem leeren Anmeldefeld. */
+/** Nur wenn gerade niemand etwas eingibt oder ein Bild auswählt: auf einer der Hauptseiten ohne offenes Fenster, oder vor dem leeren Anmeldefeld. */
 function quiet() {
-  if (document.visibilityState !== 'visible' || phase !== 'app' || document.querySelector('dialog[open], .toast, .snap[aria-expanded=true]') || document.activeElement?.matches('input, textarea, select')) return false
+  if (document.visibilityState !== 'visible' || phase !== 'app' || document.querySelector('dialog[open], .toast, .moves, .snap[aria-expanded=true]') || document.activeElement?.matches('input, textarea, select')) return false
   return document.querySelector('.dock, .denied') !== null || (document.querySelector('.login') !== null && [...document.querySelectorAll('input')].every((i) => !i.value))
 }
 

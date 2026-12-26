@@ -18,9 +18,9 @@ test('Vor dem ersten Monster verrät nichts den Kühlschrank', async ({ page, se
   server.tables.kz_entries = [entry({ name: 'Red Bull', time: '00:01', kcal: 45 }), entry({ name: 'Monster Munch', time: '00:02', kcal: 550 })] as never
   await page.goto('')
   await expect(page.locator('.food-row')).toHaveCount(2)
-  for (const path of ['heute', 'verlauf', 'profil']) {
+  for (const path of ['heute', 'verlauf', 'bewegung', 'profil']) {
     await page.goto(`#/${path}`)
-    await expect(tabs(page)).toHaveCount(3)
+    await expect(tabs(page)).toHaveCount(4)
     await expect(page.getByText(/Kühlschrank|Sammelkarte/)).toHaveCount(0)
   }
   // Auch die Adresse allein hilft nicht weiter
@@ -30,7 +30,7 @@ test('Vor dem ersten Monster verrät nichts den Kühlschrank', async ({ page, se
   await log(page, 'hafer', /Hafer/)
   await expect(page.getByText('Gespeichert')).toBeVisible()
   await expect(card(page)).toHaveCount(0)
-  await expect(tabs(page)).toHaveCount(3)
+  await expect(tabs(page)).toHaveCount(4)
 })
 
 test('Das erste Monster schaltet den Kühlschrank frei, jede Dose bringt eine Karte', async ({ page, server }) => {
@@ -39,9 +39,9 @@ test('Das erste Monster schaltet den Kühlschrank frei, jede Dose bringt eine Ka
   await expect(card(page).getByRole('heading', { name: 'Kühlschrank entdeckt' })).toBeVisible()
   await expect(card(page)).toContainText('Mango Loco')
   if (SHOTS) { await page.waitForTimeout(1600); await page.screenshot({ path: `${SHOTS}/karte.png` }) }
-  await expect(tabs(page)).toHaveCount(3)
-  await leave(page)
   await expect(tabs(page)).toHaveCount(4)
+  await leave(page)
+  await expect(tabs(page)).toHaveCount(5)
   await fridge(page).click()
   await expect(page.getByRole('heading', { name: 'Kühlschrank' })).toBeVisible()
   await expect(page.locator('.shelf button')).toHaveCount(1)
@@ -81,7 +81,7 @@ test('Eine Mahlzeit ändern gibt nur für neue Dosen Karten, Löschen nimmt sie 
   server.tables.kz_entries = [can] as never
   await page.goto('')
   // Schon früher eingetragen: Der Kühlschrank ist einfach da
-  await expect(tabs(page)).toHaveCount(4)
+  await expect(tabs(page)).toHaveCount(5)
   await expect(card(page)).toHaveCount(0)
   await page.goto(`#/eintrag/${can.group_id}`)
   await page.getByRole('button', { name: 'Speichern' }).click()
@@ -95,7 +95,7 @@ test('Eine Mahlzeit ändern gibt nur für neue Dosen Karten, Löschen nimmt sie 
   await page.goto(`#/eintrag/${can.group_id}`)
   await page.getByRole('button', { name: 'Löschen' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click()
-  await expect(tabs(page)).toHaveCount(3)
+  await expect(tabs(page)).toHaveCount(4)
 })
 
 test('Auch ein Tipp auf Plus bringt die Karte, zwei Sorten kommen nacheinander', async ({ page, server }) => {
@@ -128,6 +128,9 @@ test('Auf einem kleinen Handy passt alles, mit wenig Bewegung geht es auch', asy
   const dock = await page.locator('.dock > *').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]))
   expect(Math.min(...dock.flat())).toBeGreaterThanOrEqual(4)
   expect(Math.max(...dock.flat())).toBeLessThanOrEqual(316)
+  // Fünf Zeichen nebeneinander und trotzdem gut zu treffen
+  await expect(tabs(page)).toHaveCount(5)
+  for (const box of await tabs(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]))) expect(Math.min(...box)).toBeGreaterThanOrEqual(44)
   await fridge(page).click()
   await expect(page.locator('.shelf button')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
@@ -143,7 +146,7 @@ test('Mit 5, 15, 30 und 50 Dosen einer Sorte wird die Karte Bronze, Silber, Gold
     server.tables.kz_entries = [can(1, 'Monster Ultra Gold', 500), ...Array.from({ length: count - 1 }, (_, n) => can(2 + (n % 18), 'Monster Mango Loco', 500))] as never
     await page.goto('#/verlauf')
     await page.reload()
-    await expect(tabs(page)).toHaveCount(4)
+    await expect(tabs(page)).toHaveCount(5)
     await log(page, 'mango', /Mango Loco/)
     await expect(card(page).getByRole('heading', { name: `${name}-Karte` })).toBeVisible()
     await expect(card(page).locator('.mcard-count')).toHaveText(`×${count}`)

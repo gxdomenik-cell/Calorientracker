@@ -6,7 +6,7 @@ import { CaffeineRow } from '../components/Caffeine.tsx'
 import { IdeaRail } from '../components/Dishes.tsx'
 import { FavoriteRail } from '../components/Favorites.tsx'
 import { FoodPicture, Picture } from '../components/Picture.tsx'
-import { MoveRow, useWeek } from '../components/Moves.tsx'
+import { hasMoved, MoveRow, useWeek } from '../components/Moves.tsx'
 import { MiniRing, Ring } from '../components/Rings.tsx'
 import { Scene } from '../components/Scene.tsx'
 import { MacroDots, Notice, useCount } from '../components/ui.tsx'
@@ -124,7 +124,7 @@ export function Today({ day }: { day: string }) {
         })}
         {day === now && <IdeaRail day={day} />}
         {day <= now && <div className="tiles"><Water key={day} day={day} saved={daily && (of(day)?.water_ml ?? 0)} drunk={fluidOf(entries)} /><Weight day={day} /></div>}
-        {day <= now && <MoveRow data={of(day)} day={day === now ? undefined : day} />}
+        {hasMoved(of(day)) && <MoveRow data={of(day)} day={day === now ? undefined : day} />}
         <CaffeineRow sum={caffeineOf(entries)} day={day === now ? undefined : day} />
       </div>
     </main>

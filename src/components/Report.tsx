@@ -1,10 +1,10 @@
-import { ArrowDown, ArrowRight, ArrowUp, Bell, BookOpenText, Camera, Check, ChevronLeft, House, Images, Lock, type LucideIcon, Mic, Plus, Store, UserRound, Watch } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, Bell, BookOpenText, Camera, Check, ChevronLeft, Footprints, House, Images, Lock, type LucideIcon, Mic, Plus, Store, UserRound, Watch } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { type Chapter, NEWS, type Step } from '../data/news.ts'
 import { readTime } from '../lib/update.ts'
 import { Picture } from './Picture.tsx'
 
-export const SIGNS: Record<string, LucideIcon> = { watch: Watch, images: Images, check: Check, store: Store, plus: Plus, camera: Camera, up: ArrowUp, mic: Mic, book: BookOpenText, house: House, user: UserRound, lock: Lock, bell: Bell }
+export const SIGNS: Record<string, LucideIcon> = { watch: Watch, move: Footprints, images: Images, check: Check, store: Store, plus: Plus, camera: Camera, up: ArrowUp, mic: Mic, book: BookOpenText, house: House, user: UserRound, lock: Lock, bell: Bell }
 
 /** Der Knopf aus dem Menü in klein, damit man ihn wiedererkennt. */
 export function Show({ name }: { name: string }) {
