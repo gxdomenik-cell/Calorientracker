@@ -103,7 +103,7 @@ Gegengerechnet wird in `src/lib/moves.ts`: Im Tagesziel steckt die normale Beweg
 
 ## Neue Versionen
 
-`src/lib/worker.ts` findet eine neue Version beim Öffnen und jedes Mal, wenn die App wieder nach vorn kommt. Ist sie ganz geladen und gibt gerade niemand etwas ein (`src/lib/update.ts`), erscheint die große Ladeseite und die App wechselt von allein. Danach zeigt sie einmal, was neu ist. Zu jeder Veröffentlichung gehören deshalb in `src/data/news.ts` eine neue `id` und neue Kacheln.
+`src/lib/worker.ts` findet eine neue Version beim Öffnen und jedes Mal, wenn die App wieder nach vorn kommt. Ist sie ganz geladen und gibt gerade niemand etwas ein (`src/lib/update.ts`), erscheint die große Ladeseite und die App wechselt von allein. Danach kommt einmal der Bericht: Seite für Seite mit Schritten, die der Reihe nach abgehakt werden. „Weiter“ geht erst, wenn alle Schritte zu sehen waren und genug Zeit zum Lesen war. Überspringen geht nicht, nach einem Neustart geht es auf derselben Seite weiter. Zu jeder Veröffentlichung gehören deshalb in `src/data/news.ts` eine neue `id` und neue Seiten.
 
 ## Gut zu wissen
 

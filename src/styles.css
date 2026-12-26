@@ -614,7 +614,7 @@ input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
 .sprout i + i::before { content: ''; position: absolute; inset: -2px auto -2px -3px; width: 4px; border-radius: 2px; background: #3F6E1E; }
 @keyframes joint { from { transform: scale(0, .4); } }
 @keyframes joy { to { transform: translateY(-7px) scale(1.015, .985); } }
-.fresh.news .scene { animation: settle .7s cubic-bezier(.3, .9, .3, 1); }
+.fresh.news.first .scene { animation: settle .7s cubic-bezier(.3, .9, .3, 1); }
 @keyframes settle { from { height: 100dvh; } }
 .fresh .stack { position: relative; z-index: 3; padding-bottom: calc(var(--safe-bottom) + 112px); }
 .fresh .stack > .card, .news-tiles > .card { animation: news-rise .5s calc(.25s + var(--at, 0s)) cubic-bezier(.2, .9, .3, 1.15) backwards; }
@@ -628,6 +628,38 @@ input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
 .news-tiles .card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 4px 13px; font-size: 16px; }
 .news-tiles .card:nth-child(n + 4) { --at: .09s; }
 .news-big:active, .news-tiles .card:active { transform: scale(.96); }
+
+.fresh h1:focus { outline: 0; }
+.fresh.first .scene { --panda: clamp(92px, 15vh, 140px); height: calc(var(--safe-top) + clamp(206px, 32vh, 300px)); }
+.fresh.chapter .scene { --panda: clamp(76px, 12.5vh, 116px); height: calc(var(--safe-top) + 133px + var(--panda) * 1.18); }
+.fresh.chapter .scene h1 { padding-top: 10px; font-size: clamp(27px, 8.6vw, 38px); }
+.report-top { display: flex; align-items: center; gap: 12px; height: 46px; }
+.report-top .round-button { color: var(--ink); }
+.report-top > span { min-width: 34px; font-size: 17px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.sprout.small { flex: 1; width: auto; margin: 0; padding: 5px; border-radius: 13px; }
+.sprout.small i { height: 14px; border-radius: 4px; animation: none; }
+.sprout.small i + i::before { inset: -1px auto -1px -3px; }
+.sprout.small .off { background: rgb(20 28 14 / .16); }
+.sprout.small .off::before { display: none; }
+.report-start > p { font-size: 18px; line-height: 1.35; }
+.report-start ol { margin: 12px 0 0; padding: 0; list-style: none; }
+.report-start li { display: flex; align-items: center; gap: 13px; min-height: 45px; font-size: 18px; font-weight: 650; }
+.report-start .show { width: 58px; margin: -8px -9px; zoom: .68; }
+.report-steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 12px 16px 12px 14px; list-style: none; }
+.report-steps li { position: relative; display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 6px 0; }
+.report-steps p { flex: 1; min-width: 0; font-size: 17.5px; line-height: 1.32; }
+.report-steps em { position: absolute; left: 41px; top: calc(50% - 35px); display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px var(--ink) inset; font-size: 15px; font-style: normal; font-weight: 750; line-height: 1; }
+.report-steps .read em { background: var(--ink); color: var(--paper); animation: pop .3s var(--spring); }
+.show { display: grid; place-items: center; flex: none; isolation: isolate; width: 58px; height: 58px; border-radius: 20px; background: var(--mist); }
+.show.sign { background: var(--field); }
+.mini-snap { position: relative; display: grid; place-items: center; width: 40px; height: 40px; margin-top: 4px; border-radius: 50%; background: var(--ink); color: var(--paper); }
+.mini-snap::before, .mini-snap::after { content: ''; position: absolute; z-index: -1; top: -3px; width: 15px; height: 15px; border-radius: 50%; background: var(--ink); }
+.mini-snap::before { left: 0; }
+.mini-snap::after { right: 0; }
+.report-next { position: relative; overflow: hidden; }
+.report-next > :not(i) { position: relative; }
+.report-next i { position: absolute; inset: 0 auto 0 0; background: var(--field); transition: width linear; }
+.report-next:disabled { opacity: 1; background: var(--paper); color: var(--ink); box-shadow: var(--lift); }
 
 /* Stammlokale */
 .shopfront { position: relative; display: grid; place-items: end center; flex: none; width: 52px; height: 52px; border-radius: 16px; overflow: hidden; background: var(--front); --awning: #D6432F; --front: var(--still-rose); }
