@@ -21,12 +21,27 @@ export function loadDetector() {
   return ready
 }
 
+/** Mehr braucht kein Strichcode. Fotos mit 50 Megapixeln wären sonst zu viel für den Speicher mancher Handys. */
+const MAX_SIDE = 3000
+async function open(photo: Blob): Promise<Source> {
+  const image = await createImageBitmap(photo)
+  const scale = MAX_SIDE / Math.max(image.width, image.height)
+  if (scale >= 1) return image
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(image.width * scale)
+  canvas.height = Math.round(image.height * scale)
+  canvas.getContext('2d', { willReadFrequently: true })!.drawImage(image, 0, 0, canvas.width, canvas.height)
+  image.close()
+  return canvas
+}
+
 /** Strichcode in einem fertigen Foto. Sonst zählt er nur, wenn er groß genug ist, um das Motiv zu sein, mit any auch klein im Hintergrund. */
 export async function codeInPhoto(photo: Blob, any = false): Promise<string | null> {
   try {
-    const [detect, image] = await Promise.all([loadDetector(), createImageBitmap(photo)])
+    const [detect, image] = await Promise.all([loadDetector(), open(photo)])
     const found = await detect(image)
-    image.close()
+    if ('close' in image) image.close()
+    else image.width = image.height = 0
     for (const f of found.sort((a, b) => b.share - a.share)) {
       const code = any || f.share > 0.2 ? normalizeBarcode(f.value, f.format) : null
       if (code) return code

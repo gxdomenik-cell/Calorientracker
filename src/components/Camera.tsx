@@ -1,6 +1,7 @@
 import { Flashlight } from 'lucide-react'
 import { type Ref, type RefObject, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { createConfirmer } from '../lib/barcode.ts'
+import { hasLight, occupied, openCamera, refused, setLight } from '../lib/camera.ts'
 import { cropOf } from '../lib/crop.ts'
 import { loadDetector } from '../lib/detector.ts'
 
@@ -20,23 +21,10 @@ interface Props {
   onError: (trouble: Trouble) => void
 }
 
-const WANTED: (MediaTrackConstraints | true)[] = [
-  { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } }, { facingMode: 'environment' }, true,
-]
-const refused = (e: unknown) => e instanceof DOMException && ['NotAllowedError', 'SecurityError'].includes(e.name)
-async function openCamera(): Promise<MediaStream> {
-  if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('', 'NotFoundError')
-  let last: unknown
-  for (const video of WANTED) {
-    try {
-      return await navigator.mediaDevices.getUserMedia({ audio: false, video })
-    } catch (e) {
-      if (refused(e)) throw e
-      last = e
-    }
-  }
-  throw last
-}
+/** Manche Handys melden ihr Licht erst, wenn das Bild schon läuft. */
+const LIGHT_WAIT = 4000
+/** Läuft das Bild so lange nach der Rückkehr nicht weiter, hängt es. */
+const STUCK = 2500
 
 /** Live-Bild. Strichcodes liest das Handy nebenbei selbst, ein Foto entsteht erst auf Knopfdruck. */
 export function Camera(props: Props) {
@@ -45,6 +33,14 @@ export function Camera(props: Props) {
   const latest = useRef(props)
   latest.current = props
   const [torch, setTorch] = useState<{ track: MediaStreamTrack; on: boolean } | null>(null)
+  const lamp = useRef(torch)
+  lamp.current = torch
+  const light = (track: MediaStreamTrack, on: boolean) => {
+    const show = (next: typeof torch) => setTorch((t) => (t?.track === track ? next : t))
+    // Beim Verlassen gleich als aus zeigen, die Antwort der Kamera kommt vielleicht erst nach der Rückkehr
+    if (!on) show({ track, on })
+    setLight(track, on).then(() => on && show({ track, on }), () => on && show(null))
+  }
 
   /** Ausschnitt des Kamerabilds hinter dem Rahmen, sonst alles Sichtbare. */
   const visible = (margin: number) => {
@@ -57,6 +53,7 @@ export function Camera(props: Props) {
     let opening = false
     let stream: MediaStream | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
+    let check: ReturnType<typeof setTimeout> | undefined
     const el = video.current!
     const stop = () => stream?.getTracks().forEach((t) => t.stop())
 
@@ -73,20 +70,35 @@ export function Camera(props: Props) {
         el.srcObject = next
         // Das Bild läuft durch autoPlay an, auch wenn play() hier abgelehnt wird
         el.play().catch(() => {})
-        setTorch((track.getCapabilities?.() as { torch?: boolean } | undefined)?.torch ? { track, on: false } : null)
+        setTorch(null)
+        const until = Date.now() + LIGHT_WAIT
+        const ask = () => {
+          if (!active || stream !== next) return
+          if (hasLight(track)) setTorch({ track, on: false })
+          else if (Date.now() < until) setTimeout(ask, 250)
+        }
+        ask()
       } catch (e) {
         if (!active) return
-        const name = e instanceof DOMException ? e.name : ''
-        latest.current.onError(refused(e) ? 'blocked' : ['NotReadableError', 'AbortError'].includes(name) ? 'busy' : 'missing')
+        latest.current.onError(refused(e) ? 'blocked' : occupied(e) ? 'busy' : 'missing')
       } finally {
         opening = false
       }
     }
-    /** Nach einem Wechsel zu einer anderen App hält das iPhone das Bild an oder beendet es. */
+    /** Nach einem Wechsel zu einer anderen App hält das Handy das Bild an oder beendet es. Das Licht geht dabei aus. */
     const wake = () => {
-      if (!active || document.visibilityState !== 'visible') return
-      if (stream?.getVideoTracks()[0]?.readyState === 'live') el.play().catch(() => {})
-      else connect()
+      if (!active) return
+      clearTimeout(check)
+      if (document.visibilityState !== 'visible') {
+        if (lamp.current?.on) light(lamp.current.track, false)
+        return
+      }
+      if (stream?.getVideoTracks()[0]?.readyState !== 'live') return void connect()
+      el.play().catch(() => {})
+      if (!el.requestVideoFrameCallback) return
+      let moves = false
+      el.requestVideoFrameCallback(() => { moves = true })
+      check = setTimeout(() => { if (!moves && document.visibilityState === 'visible') { stop(); connect() } }, STUCK)
     }
     document.addEventListener('visibilitychange', wake)
     connect()
@@ -124,6 +136,7 @@ export function Camera(props: Props) {
     return () => {
       active = false
       clearTimeout(timer)
+      clearTimeout(check)
       document.removeEventListener('visibilitychange', wake)
       stop()
       el.srcObject = null
@@ -148,8 +161,6 @@ export function Camera(props: Props) {
 
   return <>
     <video ref={video} className={`camera-view${near ? ' near' : ''}`} autoPlay playsInline muted aria-label="Kamerabild" />
-    {torch && <button type="button" className="glass-button dark torch" aria-label="Licht" aria-pressed={torch.on} onClick={() => {
-      torch.track.applyConstraints({ advanced: [{ torch: !torch.on } as MediaTrackConstraintSet] }).then(() => setTorch({ ...torch, on: !torch.on }), () => setTorch(null))
-    }}><Flashlight size={22} /></button>}
+    {torch && <button type="button" className="glass-button dark torch" aria-label="Licht" aria-pressed={torch.on} onClick={() => light(torch.track, !torch.on)}><Flashlight size={22} /></button>}
   </>
 }
