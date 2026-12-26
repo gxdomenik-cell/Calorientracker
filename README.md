@@ -97,13 +97,13 @@ Die Datenbankfunktion `kz_friends()` ist die einzige Stelle, die etwas über and
 
 ## Bewegung
 
-Eine Web-App kommt an Apple Health und an die Gesundheitsdaten von Android nicht heran. Der Weg, der mit jedem Handy und jeder Uhr geht: Bildschirmfoto der Uhr- oder Health-App auswählen, die KI liest Schritte, Puls und Kalorien ab, die Person bestätigt. Eintippen geht auch. Die Werte stehen in `kz_daily`.
+Eine Web-App kommt an Apple Health und an die Gesundheitsdaten von Android nicht heran. Der Weg, der mit jedem Handy und jeder Uhr geht: Bildschirmfoto der Uhr- oder Health-App auswählen, die KI liest Schritte, Puls und Kalorien ab, die Person bestätigt. Eintippen geht auch. Die Seite hat ein eigenes Zeichen im Menü unten, auf „Heute“ steht die Zeile erst, wenn für den Tag etwas eingetragen ist. Die Werte stehen in `kz_daily`.
 
 Gegengerechnet wird in `src/lib/moves.ts`: Im Tagesziel steckt die normale Bewegung schon (Tagesbedarf minus Grundumsatz). Dazu kommt nur, was darüber hinausgeht. Zeigt eine App nur den Gesamtverbrauch, zieht die App vorher den Ruheverbrauch ab, am laufenden Tag den bis zur aktuellen Uhrzeit.
 
 ## Neue Versionen
 
-`src/lib/worker.ts` findet eine neue Version beim Öffnen und jedes Mal, wenn die App wieder nach vorn kommt. Ist sie ganz geladen und gibt gerade niemand etwas ein (`src/lib/update.ts`), erscheint die große Ladeseite und die App wechselt von allein. Danach kommt einmal der Bericht: Seite für Seite mit Schritten, die der Reihe nach abgehakt werden. „Weiter“ geht erst, wenn alle Schritte zu sehen waren und genug Zeit zum Lesen war. Überspringen geht nicht, nach einem Neustart geht es auf derselben Seite weiter. Zu jeder Veröffentlichung gehören deshalb in `src/data/news.ts` eine neue `id` und neue Seiten.
+`src/lib/worker.ts` findet eine neue Version beim Öffnen und jedes Mal, wenn die App wieder nach vorn kommt. Ist sie ganz geladen und gibt gerade niemand etwas ein (`src/lib/update.ts`), erscheint die große Ladeseite und die App wechselt von allein. Danach kommt einmal der Bericht: Seite für Seite mit Schritten, die der Reihe nach abgehakt werden. „Weiter“ geht erst, wenn alle Schritte zu sehen waren und genug Zeit zum Lesen war. Überspringen geht nicht, nach einem Neustart geht es auf derselben Seite weiter. Zu größeren Neuerungen gehören deshalb in `src/data/news.ts` eine neue `id` und neue Seiten. Ohne neue `id` kommt nur die Ladeseite.
 
 ## Gut zu wissen
 

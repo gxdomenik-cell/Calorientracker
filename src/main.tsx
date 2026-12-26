@@ -10,7 +10,7 @@ import { today } from './lib/dates.ts'
 import { setDraft, setRecipeDraft } from './lib/draft.ts'
 import { setMenu } from './lib/menu.ts'
 import { sortOf, type Win, winOf } from './lib/monsters.ts'
-import { openIfBlocked } from './lib/phone.ts'
+import { openForNext } from './lib/phone.ts'
 import { pushOff, pushSync } from './lib/push.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
@@ -44,8 +44,8 @@ import './lib/theme.ts'
 import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
-const TABS = ['/heute', '/verlauf', '/profil', '/kuehlschrank']
-const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte', '/freunde', '/lokale', '/bewegung']
+const TABS = ['/heute', '/verlauf', '/bewegung', '/profil', '/kuehlschrank']
+const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte', '/freunde', '/lokale']
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
   const [state, setState] = useState<'ok' | 'loading' | string>('ok')
@@ -153,9 +153,9 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
     <AppContext value={app}>
       {foods.state !== 'ok' && <div className="banner">{foods.state === 'loading' ? <p role="status">Lebensmittel werden einmalig geladen …</p> : <Notice onRetry={foods.start}>{foods.state}</Notice>}</div>}
       {screen()}
-      <Dock path={tab} win={win} hint={hint && tab !== '/kuehlschrank'} onHint={(used) => { setHint(false); if (used) cache.set(`${user}:held`, true) }}
+      <Dock path={tab} win={win} hint={hint && tab !== '/kuehlschrank' && tab !== '/bewegung'} onHint={(used) => { setHint(false); if (used) cache.set(`${user}:held`, true) }}
         onWay={(way) => {
-          if (way.camera) openIfBlocked()
+          if (way.camera) openForNext()
           else if (way.path === '/text' && !way.art) keepKeyboard()
           go(`${way.path}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way.art ? { art: way.art } : {})}`)
         }} />

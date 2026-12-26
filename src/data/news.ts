@@ -2,13 +2,13 @@
 export interface Step { show: string; text: string }
 export interface Chapter { title: string; show: string; steps: Step[] }
 
-/** Erscheint nach dem Laden einer neuen Version einmal als Bericht. Zu jeder Veröffentlichung gehören eine neue id und neue Seiten. */
+/** Erscheint nach dem Laden einer neuen Version einmal als Bericht. Zu größeren Neuerungen gehören eine neue id und neue Seiten, ohne neue id kommt nur die Ladeseite. */
 export const NEWS = {
   id: '2026-12-26',
   chapters: [
     { title: 'Bewegung', show: 'shoe', steps: [
       { show: 'watch', text: 'Öffne die Health-App oder die App deiner Uhr und mach ein Bildschirmfoto.' },
-      { show: 'shoe', text: 'Geh in Panda Pax auf *Heute* und tippe ganz unten auf *Bewegung*.' },
+      { show: 'move', text: 'Tippe in Panda Pax unten im Menü auf die Fußspuren: *Bewegung*.' },
       { show: 'images', text: 'Tippe auf *Bildschirmfoto wählen* und such das Bild aus.' },
       { show: 'check', text: 'Stimmen die Zahlen? Dann *Speichern*. Ändern geht auch.' },
       { show: 'fire', text: 'Was du mehr verbrennst als an einem normalen Tag, kommt zu deinem Tagesziel dazu.' },

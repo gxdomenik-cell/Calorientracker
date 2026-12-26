@@ -1,4 +1,4 @@
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useApp, useData } from '../app.tsx'
 import { type Daily, loadDaily } from '../lib/api.ts'
 import { addDays, weekStart } from '../lib/dates.ts'
@@ -19,16 +19,15 @@ export function useWeek(day: string) {
 
 export const hasMoved = (d: Daily | undefined) => d !== undefined && [d.steps, d.burned_kcal, d.pulse].some((n) => typeof n === 'number')
 
-/** Zeile auf der Startseite. */
+/** Zeile auf der Startseite, sobald für den Tag etwas eingetragen ist. */
 export function MoveRow({ data, day }: { data: Daily | undefined; day?: string }) {
   const { steps, burned_kcal: burned } = data ?? {}
-  const moved = hasMoved(data)
   return (
     <a className="card caffeine-row move-row" href={`#/bewegung${targetQuery({ day })}`}>
       <Picture name="shoe" size={44} />
       <strong>{typeof steps === 'number' ? <><b>{int(steps)}</b> Schritte</> : 'Bewegung'}</strong>
       {typeof burned === 'number' && <span><b>{int(burned)}</b> kcal</span>}
-      {moved ? <ChevronRight size={20} aria-hidden="true" /> : <i className="plus"><Plus size={20} strokeWidth={2.6} /></i>}
+      <ChevronRight size={20} aria-hidden="true" />
     </a>
   )
 }

@@ -266,9 +266,10 @@ a.food-row:active { transform: scale(.985); }
 .dock { position: fixed; z-index: 10; left: 0; right: 0; bottom: max(var(--safe-bottom), 14px); display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; }
 .dock > * { pointer-events: auto; }
 .glass { background: var(--glass); backdrop-filter: blur(18px) saturate(1.7); box-shadow: var(--glass-edge); }
-.tabs { position: relative; display: flex; padding: 5px; border-radius: 30px; }
-.tabs a { position: relative; display: grid; place-items: center; width: 54px; height: 48px; }
-.tab-mark { position: absolute; left: 5px; top: 5px; width: 54px; height: 48px; border-radius: 25px; background: var(--tab-here); transform: translateX(calc(var(--index) * 100%)); transition: transform .35s var(--spring); }
+/* Mit fünf Zeichen rückt auf schmalen Handys alles etwas zusammen, 44 px bleiben immer */
+.tabs { --tab: min(54px, (100vw - 100px) / var(--count)); position: relative; display: flex; padding: 5px; border-radius: 30px; }
+.tabs a { position: relative; display: grid; place-items: center; width: var(--tab); height: 48px; }
+.tab-mark { position: absolute; left: 5px; top: 5px; width: var(--tab); height: 48px; border-radius: 25px; background: var(--tab-here); transform: translateX(calc(var(--index) * 100%)); transition: transform .35s var(--spring); }
 .tabs a:not([aria-current]) { color: var(--tab-idle); }
 .snap { position: relative; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: var(--ink); color: var(--paper); transition: transform .25s var(--spring); }
 .snap::before, .snap::after { content: ''; position: absolute; z-index: -1; top: -5px; width: 23px; height: 23px; border-radius: 50%; background: var(--ink); }
@@ -553,7 +554,6 @@ input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
 .caffeine-row b { font-size: 21px; }
 .caffeine-row svg { color: var(--soft); }
 .move-row strong b { font-size: 21px; font-variant-numeric: tabular-nums; }
-.move-row .plus svg { color: inherit; }
 .bonus { display: inline-flex; align-items: center; gap: 3px; margin-top: 5px; padding: 1px 9px 1px 5px; border-radius: 13px; background: var(--field); font-size: 15px; font-weight: 700; white-space: nowrap; }
 .bonus .food { padding: 0; }
 /* Bewegung */

@@ -198,6 +198,34 @@ test('Ohne Live-Bild öffnet jeder Knopf gleich die Handykamera', async () => {
   await close()
 })
 
+test('Ist das Foto schneller da als die Foto-Seite, geht es nicht verloren', async () => {
+  const { page, server, close } = await phone(null)
+  server.functions['kz-scan'] = () => ({ body: NOTHING })
+  await page.goto(URL)
+  await snap(page).tap()
+  await expect(page.getByText('Das Live-Bild ist hier gesperrt.')).toBeVisible()
+  // Das Foto kommt noch im selben Fingertipp, bevor die App die Seite wechselt
+  await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 60, height: 80 })
+    canvas.getContext('2d')!.fillRect(0, 0, 60, 80)
+    const photo = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/jpeg'))
+    HTMLInputElement.prototype.click = function () {
+      const files = new DataTransfer()
+      files.items.add(new File([photo], 'a.jpg', { type: 'image/jpeg' }))
+      this.files = files.files
+      this.dispatchEvent(new Event('change'))
+    }
+  })
+  // Auch von der Seite Bewegung aus, die selbst Bilder annimmt
+  for (const from of ['heute', 'bewegung']) {
+    await page.goto(`${URL}#/${from}`)
+    await snap(page).tap()
+    await expect(page.getByRole('alert')).toHaveText('Hier habe ich kein Essen erkannt.')
+  }
+  expect(server.calls.map((c) => c.body.mode)).toEqual(['meal', 'meal'])
+  await close()
+})
+
 test('Beendet das Handy das Live-Bild, während die Fotoauswahl offen ist, kommt das Foto trotzdem an', async () => {
   const { page, server, close } = await phone(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920"><rect width="1080" height="1920" fill="#c96"/></svg>'))
   server.functions['kz-scan'] = () => ({ body: NOTHING })
