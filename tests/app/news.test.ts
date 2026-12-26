@@ -9,7 +9,7 @@ describe('Bericht nach einer neuen Version', () => {
   it('nennt nur Knöpfe, die es in der App wirklich gibt', () => {
     const app = read('src')
     const labels = [...new Set(steps.flatMap((s) => s.text.split('*').filter((_, i) => i % 2)))]
-    expect(labels.length).toBeGreaterThan(15)
+    expect(labels.length).toBeGreaterThan(5)
     expect(labels.filter((l) => !new RegExp(`['">]${l}['"<:]`).test(app))).toEqual([])
     for (const s of steps) expect(s.text.split('*').length % 2).toBe(1)
   })

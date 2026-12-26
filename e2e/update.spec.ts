@@ -17,11 +17,13 @@ const waitingVersion = (page: Page) => page.addInitScript((id) => {
 }, NEWS.id)
 
 const PAGES = NEWS.chapters.length
+const nextOn = (page: number) => (page === PAGES ? 'Alles gelesen' : 'Weiter')
 /** Liest die offene Seite zu Ende: wartet, bis alles abgehakt ist, und scrollt, wo es nötig ist. Die Uhr läuft dabei vor. */
 const readOn = async (page: Page, next: string) => {
   const button = page.locator('.action-bar button')
   for (let i = 0; i < 40; i++) {
-    if (await button.innerText() === 'Weiter lesen') await button.click()
+    // Zwischen Lesen und Tippen kann der Knopf schon umgesprungen sein
+    if (await button.innerText() === 'Weiter lesen') await page.getByRole('button', { name: 'Weiter lesen' }).click({ timeout: 700 }).catch(() => {})
     else if (await button.isEnabled()) return page.getByRole('button', { name: next, exact: true }).click()
     await page.clock.fastForward(4000)
     await page.waitForTimeout(25)
@@ -44,7 +46,7 @@ test('Eine neue Version zeigt groß, dass sie lädt, und danach den Bericht Seit
   for (const [i, { title, steps }] of NEWS.chapters.entries()) {
     await expect(page.getByRole('heading', { name: title })).toBeVisible()
     await expect(page.getByRole('listitem')).toHaveCount(steps.length)
-    await readOn(page, i + 1 === PAGES ? 'Alles gelesen' : 'Weiter')
+    await readOn(page, nextOn(i + 1))
   }
   await expect(page.getByRole('heading', { name: 'Probier es aus' })).toBeVisible()
   for (const { label } of NEWS.tiles) await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible()
@@ -69,7 +71,8 @@ const freshly = async (page: Page, read?: number) => {
 
 test('Der Bericht lässt sich nicht wegdrücken und geht nach einem Neustart auf derselben Seite weiter', async ({ page }) => {
   await freshly(page)
-  const next = page.getByRole('button', { name: 'Weiter', exact: true })
+  const next = page.getByRole('button', { name: nextOn(1), exact: true })
+  const second = page.getByRole('button', { name: nextOn(2), exact: true })
   await page.getByRole('button', { name: 'Lesen' }).click()
   // Kein Schließen, kein Überspringen, kein Menü
   await expect(page.getByRole('button')).toHaveCount(3)
@@ -88,14 +91,14 @@ test('Der Bericht lässt sich nicht wegdrücken und geht nach einem Neustart auf
   await expect(next).toBeDisabled()
   await readOn(page, 'Weiter')
   await expect(page.getByRole('heading', { name: NEWS.chapters[1].title })).toBeVisible()
-  await expect(next).toBeDisabled()
+  await expect(second).toBeDisabled()
   // Zurückblättern geht, Gelesenes muss niemand noch einmal abwarten
   await page.getByRole('button', { name: 'Zurück' }).click()
   await expect(page.getByRole('heading', { name: NEWS.chapters[0].title })).toBeVisible()
   await expect(next).toBeEnabled()
   await page.reload()
   await expect(page.getByRole('heading', { name: NEWS.chapters[1].title })).toBeVisible()
-  await expect(next).toBeDisabled()
+  await expect(second).toBeDisabled()
 })
 
 test.describe('Kleines Handy', () => {
