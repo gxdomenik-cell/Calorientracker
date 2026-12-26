@@ -84,6 +84,8 @@ test('Anfeuern: Freund antippen, anfeuern, und es steht da, wie es ankommt', asy
   await page.getByRole('button', { name: /^Panda, 0/ }).click()
   await page.getByRole('button', { name: 'Anfeuern' }).click()
   await expect(page.getByRole('alert')).toHaveText('Gerade erst angefeuert. In 8 Min. geht es wieder.')
+  // Noch 421 von 600 Sekunden: Die Taste ist schon gut ein Viertel voll
+  expect(await page.locator('.refill').evaluate((el) => el.getAnimations()[0].effect!.getComputedTiming().progress)).toBeCloseTo(0.298, 1)
   // Zurück bei Lea bleibt es dabei
   await page.getByRole('button', { name: /^Lea/ }).click()
   await expect(page.getByRole('button', { name: 'Angefeuert!' })).toBeDisabled()

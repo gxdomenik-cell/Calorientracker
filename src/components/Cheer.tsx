@@ -1,4 +1,4 @@
-import { Check, Megaphone } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
 import { AppError, cache, type Cheer, cheersSeen, loadCheers, sendCheer } from '../lib/api.ts'
@@ -15,6 +15,19 @@ const Burst = () => <span className="burst" aria-hidden="true">{FLY.map((name, i
 /** Bis wann jemand schon angefeuert ist. Gilt, solange die App offen ist, darüber hinaus wacht der Server. */
 const until = new Map<string, number>()
 const PAUSE = 10 * 60_000
+
+/** Füllt die Taste, bis man wieder anfeuern kann. */
+function Refill({ left }: { left: number }) {
+  const [delay] = useState(left - PAUSE)
+  return <i className="refill" style={{ animationDuration: `${PAUSE}ms`, animationDelay: `${delay}ms` }} />
+}
+/** Dicke Taste mit Flamme, sie lässt sich richtig hineindrücken. */
+const CheerKey = ({ label, done, left, busy, onClick }: { label: string; done: boolean; left?: number; busy: boolean; onClick: () => void }) => (
+  <button type="button" className={`cheer-key${done ? ' done' : ''}${busy ? ' busy' : ''}`} disabled={busy || done} onClick={onClick}>
+    {done && left && <Refill left={left} />}
+    <Picture name="fire" size={66} className="flame" /><span>{done ? 'Angefeuert!' : label}</span>{done && <Check size={26} strokeWidth={3} aria-hidden="true" />}
+  </button>
+)
 
 /** Großer Knopf bei einem Freund. */
 export function CheerButton({ friend, name, onSent }: { friend: string; name: string; onSent: () => void }) {
@@ -43,7 +56,8 @@ export function CheerButton({ friend, name, onSent }: { friend: string; name: st
   return (
     <div className="cheer">
       {sent && <Burst />}
-      <button type="button" className={`button${done ? ' sent' : ''}`} disabled={busy || done} onClick={cheer}>{done ? <Check size={22} /> : <Megaphone size={22} />}{done ? 'Angefeuert!' : 'Anfeuern'}</button>
+      <Panda className={`peek${done ? ' up' : ''}`} />
+      <CheerKey label="Anfeuern" done={done} left={left} busy={busy} onClick={cheer} />
       {sent && <p role="status">{sent.pushed ? `${name} bekommt es aufs Handy.` : `${name} sieht es beim nächsten Öffnen der App.`}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
@@ -88,7 +102,7 @@ function CheeredSheet({ cheers, onClose }: { cheers: Cheer[]; onClose: () => voi
   return (
     <Sheet title={`${list.format(names)} ${cheers.length > 1 ? 'haben' : 'hat'} dich${times} angefeuert!`} onClose={onClose}>
       <div className="cheered"><Burst key={String(sent)} /><Panda /></div>
-      <button type="button" className={`button${sent ? ' sent' : ''}`} disabled={back.busy || sent} onClick={cheerBack}>{sent ? <Check size={22} /> : <Megaphone size={22} />}{sent ? 'Angefeuert!' : 'Zurück anfeuern'}</button>
+      <CheerKey label="Zurück anfeuern" done={sent} busy={back.busy} onClick={cheerBack} />
       {offer && !had && <Switch label="Nächstes Mal aufs Handy" checked={push.cheers} disabled={busy} onChange={(on) => set({ cheers: on }, on ? 'Kommt jetzt aufs Handy' : 'Kommt nicht mehr aufs Handy')} />}
       {(back.error ?? error) && <p className="error" role="alert">{back.error ?? error}</p>}
       {help}
