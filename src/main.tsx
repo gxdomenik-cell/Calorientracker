@@ -10,7 +10,7 @@ import { today } from './lib/dates.ts'
 import { setDraft, setRecipeDraft } from './lib/draft.ts'
 import { setMenu } from './lib/menu.ts'
 import { sortOf, type Win, winOf } from './lib/monsters.ts'
-import { openIfBlocked } from './lib/phone.ts'
+import { openForNext } from './lib/phone.ts'
 import { pushOff, pushSync } from './lib/push.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
@@ -155,7 +155,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       {screen()}
       <Dock path={tab} win={win} hint={hint && tab !== '/kuehlschrank' && tab !== '/bewegung'} onHint={(used) => { setHint(false); if (used) cache.set(`${user}:held`, true) }}
         onWay={(way) => {
-          if (way.camera) openIfBlocked()
+          if (way.camera) openForNext()
           else if (way.path === '/text' && !way.art) keepKeyboard()
           go(`${way.path}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way.art ? { art: way.art } : {})}`)
         }} />
