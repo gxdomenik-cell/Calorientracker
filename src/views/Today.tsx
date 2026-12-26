@@ -80,7 +80,7 @@ export function Today({ day }: { day: string }) {
             )
           })}
         </div>
-        <Scene />
+        <Scene left={day === now && goal !== null ? rest : null} />
       </section>
       <div className="stack">
         <section className="card balance" aria-label="Kalorien">
