@@ -1,4 +1,4 @@
-import { NEWS } from '../src/data/news.ts'
+import { FIX, NEWS } from '../src/data/news.ts'
 import { entry, expect, test } from './mock.ts'
 import type { Page } from '@playwright/test'
 
@@ -140,6 +140,35 @@ test('Die Kacheln führen direkt hin', async ({ page }) => {
   }
 })
 
+test('Die kleine Nachricht zur Fehlerbehebung kommt einmal, nur auf einer Hauptseite', async ({ page }) => {
+  await page.goto('#/suche')
+  await page.evaluate(() => localStorage.setItem('panda-behoben', 'alt'))
+  await page.reload()
+  await expect(page.getByRole('searchbox').or(page.getByRole('textbox')).first()).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.goto('#/heute')
+  const note = page.getByRole('dialog', { name: 'Fehlerbehebung' })
+  await expect(note).toBeVisible()
+  await expect(note.getByRole('listitem')).toHaveCount(FIX.points.length)
+  await note.getByRole('button', { name: 'Okay' }).click()
+  await expect(note).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.dock')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('Nach dem großen Bericht kommt auch noch die kleine Nachricht', async ({ page }) => {
+  await page.clock.install()
+  await freshly(page)
+  await page.evaluate(() => localStorage.setItem('panda-behoben', 'alt'))
+  await page.reload()
+  await page.getByRole('button', { name: 'Lesen' }).click()
+  for (let i = 1; i <= PAGES; i++) await readOn(page, nextOn(i))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Los geht’s' }).click()
+  await expect(page.getByRole('dialog', { name: 'Fehlerbehebung' })).toBeVisible()
+})
+
 test.describe('Ohne Anmeldung', () => {
   test.use({ login: false })
   test('Wer neu dazukommt, sieht keine Neuigkeiten, und halb Getipptes bleibt stehen', async ({ page }) => {
@@ -149,6 +178,6 @@ test.describe('Ohne Anmeldung', () => {
     await page.waitForTimeout(1200)
     await expect(page.getByLabel('E-Mail')).toHaveValue('a@b.de')
     await expect(page.getByRole('heading', { name: 'Neue Version' })).toHaveCount(0)
-    expect(await page.evaluate(() => localStorage.getItem('panda-neu'))).toBe(NEWS.id)
+    expect(await page.evaluate(() => [localStorage.getItem('panda-neu'), localStorage.getItem('panda-behoben')])).toEqual([NEWS.id, FIX.id])
   })
 })

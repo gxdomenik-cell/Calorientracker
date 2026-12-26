@@ -2,6 +2,17 @@
 export interface Step { show: string; text: string }
 export interface Chapter { title: string; show: string; steps: Step[] }
 
+/** Kleine Nachricht nach dem Laden einer neuen Version, zum Wegtippen. Neue Fehlerbehebungen bekommen eine neue id. */
+export const FIX = {
+  id: '2026-12-26-kamera',
+  title: 'Fehlerbehebung',
+  points: [
+    { show: 'light', text: 'Das Licht in der Kamera erscheint jetzt auch auf Android.' },
+    { show: 'camera', text: 'Android-Handys nutzen jetzt die Hauptkamera, die scharf stellt.' },
+    { show: 'barcode', text: 'Barcodes werden auch schräg und ganz nah gelesen.' },
+  ],
+}
+
 /** Erscheint nach dem Laden einer neuen Version einmal als Bericht. Zu größeren Neuerungen gehören eine neue id und neue Seiten, ohne neue id kommt nur die Ladeseite. */
 export const NEWS = {
   id: '2026-12-26',

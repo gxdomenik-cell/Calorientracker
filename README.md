@@ -107,6 +107,9 @@ Gegengerechnet wird in `src/lib/moves.ts`: Im Tagesziel steckt die normale Beweg
 
 ## Gut zu wissen
 
+- Kleine Fehlerbehebungen (`FIX` in `src/data/news.ts`): Mit einer neuen `id` erscheint nach dem Laden einmal eine kurze Nachricht zum Wegtippen.
+- Barcode: Klappt es nicht gleich, sucht die App auch etwas neben dem Viereck und mit gedrehtem Bild. Gelesen wird nur, was mittig im Viereck liegt.
+- Kamera auf Android (`src/lib/camera.ts`): Hat das Handy hinten mehrere Kameras, nimmt die App die Hauptkamera mit der Nummer 0. Nur sie stellt überall scharf und hat Licht. Das Zeichen für das Licht erscheint, sobald der Browser eins meldet. Firefox und iPhones ohne diese Meldung zeigen es nicht.
 - Die KI erkennt nur Lebensmittel und schätzt Mengen. Die Nährwerte kommen aus der Datenbank. Mengen immer prüfen, Öl und Nüsse besser wiegen.
 - Fotos, Speisekarten, Bildschirmfotos der Uhr, Aufnahmen und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Bilder und Aufnahmen werden nirgends gespeichert. Keine Personen oder Dokumente fotografieren.
 - Jede Person sieht in der App nur eigene Einträge, dazu auf der Seite „Freunde“, was dort beschrieben ist. Wer das Supabase-Projekt verwaltet, kann technisch alle einsehen.

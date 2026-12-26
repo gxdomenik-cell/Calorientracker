@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { AppContext, type AppState, useData } from './app.tsx'
 import { BottomNav } from './components/BottomNav.tsx'
 import { CardWin } from './components/CardWin.tsx'
+import { Fixed } from './components/Fixed.tsx'
 import { paint } from './components/Scene.tsx'
 import { Loading, Notice } from './components/ui.tsx'
 import { cache, foodsLoaded, importFoods, isMember, loadSettings, loadSips, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
@@ -14,7 +15,7 @@ import { openForNext } from './lib/phone.ts'
 import { pushOff, pushSync } from './lib/push.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
-import { currentPhase, onPhase } from './lib/update.ts'
+import { closeFix, currentPhase, onPhase, openFix } from './lib/update.ts'
 import { watch } from './lib/worker.ts'
 import { Bakery } from './views/Bakery.tsx'
 import { Builder, clearBuilt } from './views/Builder.tsx'
@@ -87,6 +88,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const [day, setDay] = useState(today)
   /** Verrät einmal, dass der Kamera-Knopf mehr kann, bis jemand ihn gehalten hat. */
   const [hint, setHint] = useState(() => cache.get(`${user}:held`) !== true)
+  const [fixed, setFixed] = useState(openFix)
   const [win, setWin] = useState<(Win & { leaving: boolean }) | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const foods = useFoods(user)
@@ -160,6 +162,7 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
           go(`${way.path}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way.art ? { art: way.art } : {})}`)
         }} />
       {win && <CardWin win={win} onLeave={() => setWin((w) => w && { ...w, leaving: true })} onClose={() => setWin(null)} />}
+      {fixed && tab && !win && <Fixed onClose={() => { closeFix(); setFixed(false) }} />}
       <div className="toast-area" role="status" aria-live="polite">{message && <p className="toast">{message}</p>}</div>
     </AppContext>
   )

@@ -1,11 +1,13 @@
 // Neue Versionen: im passenden Moment groß ankündigen und laden, danach kommt einmal der Bericht, was neu ist.
-import { NEWS } from '../data/news.ts'
+import { FIX, NEWS } from '../data/news.ts'
 import { storedUser } from './api.ts'
 
 /** app: alles wie immer. load: Die neue Version wird gerade geladen. news: Das ist neu. */
 export type Phase = 'app' | 'load' | 'news'
 /** Merkt sich die zuletzt gezeigten Neuigkeiten. Bleibt auf dem Gerät, auch nach dem Abmelden. */
 export const SEEN = 'panda-neu'
+/** Merkt sich die zuletzt gezeigte Fehlerbehebung. */
+export const FIXED = 'panda-behoben'
 /** Wann zuletzt gewechselt wurde, damit ein misslungener Wechsel nicht endlos von vorn beginnt. */
 const TRIED = 'panda-wechsel'
 /** Bis zu welcher Seite der Bericht gelesen ist, damit ein Neustart ihn weder überspringt noch von vorn beginnt. */
@@ -13,14 +15,16 @@ export const READ = 'panda-bericht'
 /** So lange ist die Ladeseite mindestens zu sehen. */
 export const SHOWN = 1900
 
+export const closeFix = () => { try { localStorage.setItem(FIXED, FIX.id) } catch { /* Dann eben noch einmal */ } }
+export const openFix = () => { try { return localStorage.getItem(FIXED) !== FIX.id } catch { return false } }
 const seen = () => { try { localStorage.setItem(SEEN, NEWS.id) } catch { /* Dann eben noch einmal */ } }
 function first(): Phase {
   try {
-    if (localStorage.getItem(SEEN) === NEWS.id) return 'app'
-    if (storedUser()) return 'news'
+    if (storedUser()) return localStorage.getItem(SEEN) === NEWS.id ? 'app' : 'news'
   } catch { return 'app' }
   // Wer sich gerade erst anmeldet, kennt noch gar nichts Altes
   seen()
+  closeFix()
   return 'app'
 }
 

@@ -16,6 +16,13 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
 const portrait = (y: number, bar = 3) => barcodeSvg(CODE, { width: 1080, height: 1920, x: Math.round(540 - 47.5 * bar), y, bar, tall: 150 })
 const IN_SQUARE = portrait(Math.round(1920 * 0.42) - 75)
 const BELOW = portrait(1250)
+/** Gleich unter dem Viereck, höchstens ein Rand ragt in den weiteren Blick. */
+const NEXT_TO = portrait(980)
+/** Mittig im Viereck, aber stark schräg. */
+const SLANTED = sharp(barcodeSvg(CODE, { width: 380, height: 210, x: 47, y: 30, bar: 3, tall: 150 })).rotate(35, { background: '#fff' }).png().toBuffer({ resolveWithObject: true })
+  .then(({ data, info }) => sharp({ create: { width: 1080, height: 1920, channels: 3, background: '#fff' } }).composite([{ input: data, left: Math.round(540 - info.width / 2), top: Math.round(1920 * 0.42 - info.height / 2) }]).png().toBuffer())
+/** So nah, dass er links und rechts über das Viereck hinausragt. */
+const TOO_CLOSE = portrait(Math.round(1920 * 0.42) - 75, 5)
 
 interface Watched extends Window { opened: number; streams: MediaStream[] }
 async function phone(frame: Buffer | null) {
@@ -117,6 +124,9 @@ test('Barcode: nur was im kleinen Viereck liegt, wird gelesen', async () => {
   await below.page.waitForTimeout(1500)
   expect(below.server.calls).toHaveLength(0)
   await expect(below.page.getByRole('dialog')).toHaveCount(0)
+  // Auch nicht, wenn die App nach ein paar Versuchen weiter um das Viereck herum sucht
+  await below.page.waitForTimeout(1500)
+  expect(below.server.calls).toHaveLength(0)
   // Der KI-Scan nimmt das ganze Bild
   await mode(below.page, 'KI-Scan').click()
   await expect(below.page.getByRole('heading', { name: 'Neues Produkt' })).toBeVisible({ timeout: 15_000 })
@@ -127,6 +137,20 @@ test('Barcode: nur was im kleinen Viereck liegt, wird gelesen', async () => {
   await inside.page.getByRole('button', { name: 'Schließen' }).click()
   await expect(inside.page.locator('.finder.barcode')).toBeVisible()
   await Promise.all([inside.close(), below.close()])
+})
+
+test('Barcode: schräg oder zu nah klappt auch, direkt neben dem Viereck passiert nichts', async () => {
+  const all = await Promise.all([phone(await SLANTED), phone(TOO_CLOSE), phone(NEXT_TO)])
+  for (const { server } of all) server.functions['kz-barcode'] = () => ({ body: { found: false } })
+  await Promise.all(all.map(async ({ page }) => { await page.goto(`${URL}#/scan?art=barcode`); await seesPicture(page) }))
+  const [slanted, close, beside] = all
+  for (const { page, server } of [slanted, close]) {
+    await expect(page.getByRole('heading', { name: 'Neues Produkt' })).toBeVisible({ timeout: 15_000 })
+    expect(server.calls).toMatchObject([{ name: 'kz-barcode', body: { barcode: CODE } }])
+  }
+  await beside.page.waitForTimeout(2500)
+  expect(beside.server.calls).toHaveLength(0)
+  await Promise.all(all.map((p) => p.close()))
 })
 
 test('Der Auslöser schickt beim KI-Scan das sichtbare Bild, bei der Tabelle nur den Rahmen', async () => {

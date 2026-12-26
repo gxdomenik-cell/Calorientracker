@@ -1,5 +1,5 @@
 import { test as base, type Page, type Route } from '@playwright/test'
-import { NEWS } from '../src/data/news.ts'
+import { FIX, NEWS } from '../src/data/news.ts'
 import { Memory, nutrients, type Row, session, USER } from '../demo/server.ts'
 
 export { entry, session, USER } from '../demo/server.ts'
@@ -65,13 +65,14 @@ export function barcodeSvg(code: string, { width, height, x, y, bar, tall } = { 
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/>${bars}</svg>`)
 }
 
-export const signedIn = (page: Page) => page.addInitScript(([s, news]) => {
+export const signedIn = (page: Page) => page.addInitScript(([s, news, fix]) => {
   if (!sessionStorage.getItem('vorbereitet')) {
     localStorage.setItem('kz-auth', s)
     localStorage.setItem('panda-neu', news)
+    localStorage.setItem('panda-behoben', fix)
     sessionStorage.setItem('vorbereitet', '1')
   }
-}, [JSON.stringify(session()), NEWS.id])
+}, [JSON.stringify(session()), NEWS.id, FIX.id])
 
 export const test = base.extend<{ server: Server; login: boolean }>({
   login: [true, { option: true }],

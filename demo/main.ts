@@ -2,7 +2,7 @@ import csv from '../data/bls.csv?url'
 import tsv from '../data/products.tsv?url'
 import { NEWS } from '../src/data/news.ts'
 import { fromBerlin } from '../src/lib/dates.ts'
-import { offer, SEEN, showNews } from '../src/lib/update.ts'
+import { closeFix, FIXED, offer, SEEN, showNews } from '../src/lib/update.ts'
 import { buildCatalog } from './catalog.ts'
 import { SUPABASE_URL } from './config.ts'
 import { daily, diary, dishes, favorites, friends, menu, parseFoods, places, PRODUCTS, read, recipes, scan, settings } from './data.ts'
@@ -96,8 +96,10 @@ async function start(asked: boolean, kept?: Record<string, Row[]>, fresh = false
   localStorage.setItem('kz-auth', JSON.stringify(session()))
   document.getElementById('wahl')!.remove()
   localStorage.setItem(SEEN, NEWS.id)
+  closeFix()
   await import('../src/main.tsx')
-  if (fresh) offer(showNews)
+  // Wie in echt: laden, Bericht, danach die kleine Nachricht
+  if (fresh) offer(() => { localStorage.removeItem(FIXED); showNews() })
 }
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('#wahl button')) {
