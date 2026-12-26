@@ -161,6 +161,43 @@ strong, b { font-weight: 750; }
 .live-panda .panda { width: 100%; transform-origin: 50% 100%; transition: transform .18s; }
 .wobble { animation: wobble .7s; }
 @keyframes wobble { 0% { transform: scale(1.05, .9); } 25% { transform: rotate(-7deg) translateY(-12px); } 50% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); } }
+.eager { animation: eager .62s var(--spring); }
+@keyframes eager { 0% { transform: scale(1.1, .8); } 40% { transform: translateY(-34px) scale(.96, 1.08) rotate(9deg); } 75% { transform: scale(1.08, .9); } }
+/* Panda-Party: Er zieht die Sonnenbrille auf, tanzt, und es regnet Essen */
+.party { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: party-out .5s 7.45s forwards; }
+@keyframes party-out { to { opacity: 0; } }
+.beams { position: absolute; left: 50%; bottom: -290px; width: 900px; height: 900px; margin-left: -450px; border-radius: 50%; opacity: .5; background: repeating-conic-gradient(#FFD84D 0 12deg, transparent 0 24deg, #FF8FA9 0 36deg, transparent 0 48deg, #7FD0FF 0 60deg, transparent 0 72deg); -webkit-mask: radial-gradient(#000 20%, transparent 68%); mask: radial-gradient(#000 20%, transparent 68%); animation: spin 14s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+.treat { position: absolute; top: 0; bottom: 0; left: var(--x); width: var(--size); transform: translateY(-30%); animation: fall .95s var(--wait) cubic-bezier(.5, 0, .9, .7) forwards; }
+.treat .food { position: absolute; left: 0; top: 0; transform: rotate(var(--turn)); }
+@keyframes fall {
+  0% { transform: translateY(-30%); }
+  62% { transform: translateY(calc(100% - var(--size) - var(--deep))); animation-timing-function: ease-out; }
+  78% { transform: translateY(calc(100% - 32px - var(--size) - var(--deep))); animation-timing-function: ease-in; }
+  100% { transform: translateY(calc(100% - var(--size) - var(--deep))); }
+}
+.dancer, .beat { position: relative; display: block; }
+.dancer { animation: dancer 8s linear; }
+@keyframes dancer {
+  0% { transform: none; animation-timing-function: ease-out; }
+  4% { transform: translate(-28px, -58px) rotate(-190deg); animation-timing-function: ease-in; }
+  8%, 92% { transform: translateX(-56px) rotate(-360deg); animation-timing-function: ease-out; }
+  96% { transform: translate(-28px, -46px) rotate(-360deg); animation-timing-function: ease-in; }
+  100% { transform: rotate(-360deg); }
+}
+.beat { transform-origin: 50% 100%; animation: beat .46s .7s ease-in-out infinite alternate; }
+@keyframes beat { from { transform: rotate(-6deg) scale(1.03, .95); } to { transform: rotate(6deg) scale(.98, 1.04); } }
+.shades { position: absolute; inset: 0; width: 100%; height: 100%; animation: shades .5s .7s var(--spring) backwards; }
+@keyframes shades { from { transform: translateY(-90px) rotate(-30deg); opacity: 0; } }
+.bubble-area { position: absolute; z-index: 3; left: calc(50% + 16px); right: 12px; bottom: 78px; display: flex; pointer-events: none; }
+.bubble { position: relative; padding: 10px 15px 11px; border-radius: 24px; background: #fff; color: #141C0E; box-shadow: 0 8px 20px rgb(20 28 14 / .2); font-size: 19px; font-weight: 700; line-height: 1.1; transform-origin: 0 100%; animation: bubble .45s 1.1s var(--spring) backwards; }
+.bubble b { display: block; font-size: 32px; font-weight: 850; letter-spacing: -.02em; white-space: nowrap; }
+.bubble::before { content: ''; position: absolute; left: -9px; bottom: 15px; width: 22px; height: 18px; background: inherit; clip-path: polygon(0 100%, 60% 0, 100% 70%); }
+@keyframes bubble { from { transform: scale(0); } }
+.scene:has(.party) + .stack .ring > svg { animation: rainbow 2.4s linear infinite; }
+.scene:has(.party) + .stack .hero-number strong { animation: number .46s .7s ease-in-out infinite alternate; }
+@keyframes rainbow { to { filter: hue-rotate(1turn); } }
+@keyframes number { to { transform: scale(1.12); } }
 .breathe { animation: breathe 1.7s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes breathe { 50% { transform: scale(1.03, .96); } }
 
@@ -1135,6 +1172,8 @@ input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
   .card-win * { animation-delay: 0s !important; }
   .fridge-door { display: none; }
   .refill { display: none; }
+  .treat, .beams { display: none; }
+  .dancer { transform: translateX(-56px); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass { background: var(--paper); }

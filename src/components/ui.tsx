@@ -10,16 +10,6 @@ export function Panda({ className = '' }: { className?: string }) {
   return <img src={panda} alt="" width={560} height={669} className={`panda ${className}`} draggable={false} />
 }
 
-/** Lässt sich antippen und wackelt dann. */
-export function LivePanda() {
-  const [turn, setTurn] = useState(0)
-  return (
-    <button type="button" className="live-panda" aria-label="Panda antippen" onClick={() => { setTurn((n) => n + 1); navigator.vibrate?.(12) }}>
-      <Panda key={turn} className={turn ? 'wobble' : ''} />
-    </button>
-  )
-}
-
 export function PageHeader({ title, fallback, children }: { title: string; fallback?: string; children?: ReactNode }) {
   return (
     <header className="page-header">

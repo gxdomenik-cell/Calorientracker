@@ -1,8 +1,8 @@
 import { useId, useSyncExternalStore } from 'react'
 import { berlin } from '../lib/dates.ts'
 import { isDark, onTheme } from '../lib/theme.ts'
+import { LivePanda } from './LivePanda.tsx'
 import { Picture } from './Picture.tsx'
-import { LivePanda } from './ui.tsx'
 
 type Time = 'morgen' | 'tag' | 'abend' | 'nacht'
 export function daytime(clock = berlin().time): Time {
@@ -38,8 +38,8 @@ function Stalk({ x, top, width, fill, leaves }: { x: number; top: number; width:
   )
 }
 
-/** Bambuswald mit Himmel nach Tageszeit. Der Panda sitzt vorne auf der nächsten Karte. */
-export function Scene() {
+/** Bambuswald mit Himmel nach Tageszeit. Der Panda sitzt vorne auf der nächsten Karte. left: übrige Kalorien für seine Party. */
+export function Scene({ left }: { left?: number | null }) {
   const id = useId()
   const night = useSyncExternalStore(onTheme, sky) === 'nacht'
   const cane = `url(#${id}c)`
@@ -62,7 +62,7 @@ export function Scene() {
         <Stalk x={376} top={56} width={14} fill={cane} leaves={[[68, -1], [128, -1]]} />
         <path d="M-60 186C40 158 130 164 200 172 280 158 370 160 470 184V210H-60Z" fill={`url(#${id}3)`} />
       </svg>
-      <LivePanda />
+      <LivePanda left={left} />
     </div>
   )
 }
