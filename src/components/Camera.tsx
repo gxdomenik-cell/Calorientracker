@@ -2,7 +2,7 @@ import { Flashlight } from 'lucide-react'
 import { type Ref, type RefObject, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { createConfirmer } from '../lib/barcode.ts'
 import { hasLight, occupied, openCamera, refused, setLight } from '../lib/camera.ts'
-import { cropOf } from '../lib/crop.ts'
+import { cropOf, inside, viewOf } from '../lib/crop.ts'
 import { loadDetector } from '../lib/detector.ts'
 
 export interface CameraHandle { shoot: () => Promise<Blob | null> }
@@ -104,6 +104,7 @@ export function Camera(props: Props) {
     connect()
 
     const confirm = createConfirmer()
+    let misses = 0
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!
     const look = async () => {
@@ -112,14 +113,24 @@ export function Camera(props: Props) {
       if (!latest.current.paused && el.readyState >= 2 && el.videoWidth) {
         try {
           const detect = await loadDetector()
-          const { x, y, width, height } = visible(0.05)
-          const scale = Math.min(1, 1280 / Math.max(width, height))
-          canvas.width = Math.round(width * scale)
-          canvas.height = Math.round(height * scale)
-          ctx.drawImage(el, x, y, width, height, 0, 0, canvas.width, canvas.height)
-          for (const f of await detect(canvas)) {
-            const code = active && !latest.current.paused && f.share > 0.15 ? confirm(f.value, f.format) : null
+          const frame = visible(0.05)
+          // Klappt es nicht gleich, sieht jeder zweite Blick auch neben das Viereck und dreht das Bild. Es zählt weiter nur, was mittig darin liegt.
+          const wide = misses > 3 && misses % 2 === 1
+          const box = wide ? visible(0.5) : frame
+          const view = viewOf(box, wide && misses % 4 === 3)
+          canvas.width = view.width
+          canvas.height = view.height
+          ctx.translate(view.width / 2, view.height / 2)
+          ctx.scale(view.scale, view.scale)
+          ctx.rotate(view.angle)
+          ctx.drawImage(el, box.x, box.y, box.width, box.height, -box.width / 2, -box.height / 2, box.width, box.height)
+          const found = (await detect(canvas)).filter((f) => f.share > 0.15 && inside(view.back(f.x, f.y), frame))
+          // Nach einem Treffer gleich noch einmal genauso hinsehen, denn erst zwei gleiche zählen
+          if (!found.length) misses++
+          for (const f of found) {
+            const code = active && !latest.current.paused ? confirm(f.value, f.format) : null
             if (code) {
+              misses = 0
               navigator.vibrate?.(60)
               latest.current.onCode(code)
               break

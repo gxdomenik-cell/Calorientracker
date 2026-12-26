@@ -364,6 +364,9 @@ input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
 .sheet .card { padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .sheet-head { display: flex; align-items: flex-start; gap: 12px; }
 .sheet-head h2 { flex: 1; padding-top: 8px; font-size: 25px; overflow-wrap: anywhere; }
+.fixed-list { display: grid; gap: 14px; margin: 0 0 6px; padding: 0; list-style: none; }
+.fixed-list li { display: flex; align-items: center; gap: 14px; line-height: 1.35; }
+.fixed-list i { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--mist); }
 
 /* Scannen */
 .scan { position: fixed; inset: 0; background: #10160B; color: #fff; overflow: hidden; }

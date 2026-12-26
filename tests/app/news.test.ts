@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { NEWS } from '../../src/data/news.ts'
+import { FIX, NEWS } from '../../src/data/news.ts'
 
 const read = (dir: string): string => readdirSync(dir, { withFileTypes: true }).map((f) => (f.isDirectory() ? read(`${dir}/${f.name}`) : /\.tsx?$/.test(f.name) && !/^(news|Report|Fresh)\.tsx?$/.test(f.name) ? readFileSync(`${dir}/${f.name}`, 'utf8') : '')).join('\n')
 const steps = NEWS.chapters.flatMap((c) => c.steps)
@@ -18,7 +18,11 @@ describe('Bericht nach einer neuen Version', () => {
     const pictures = readdirSync('src/assets/food').map((f) => f.replace('.webp', ''))
     for (const name of [...steps.map((s) => s.show), ...NEWS.chapters.map((c) => c.show)]) expect([...signs, ...pictures, 'snap']).toContain(name)
   })
+  it('hat zu jeder Zeile der Fehlerbehebung ein Zeichen', () => {
+    const signs = readFileSync('src/components/Fixed.tsx', 'utf8').match(/ICONS[^{]*\{([^}]*)\}/)![1].split(',').map((s) => s.split(':')[0].trim())
+    for (const p of FIX.points) expect(signs).toContain(p.show)
+  })
   it('verrät die Überraschung im Kühlschrank nicht', () => {
-    expect(JSON.stringify(NEWS)).not.toMatch(/monster|kühlschrank|sammelkarte/i)
+    expect(JSON.stringify([NEWS, FIX])).not.toMatch(/monster|kühlschrank|sammelkarte/i)
   })
 })

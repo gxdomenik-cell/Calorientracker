@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createConfirmer, expandUpcE, normalizeBarcode, validCheckDigit } from '../../src/lib/barcode.ts'
-import { cropOf } from '../../src/lib/crop.ts'
+import { cropOf, inside, viewOf } from '../../src/lib/crop.ts'
 import { entriesToCsv } from '../../src/lib/csv.ts'
 import { addDays, addMonths, berlin, dayTitle, fromBerlin, monthDays, suggestMeal, weekdayShort, weekStart } from '../../src/lib/dates.ts'
 import { grams, int, parseNumber, plain } from '../../src/lib/format.ts'
@@ -253,6 +253,21 @@ describe('Ausschnitt der Kamera', () => {
     const near = cropOf(frame, { x: -97.5, y: -177, width: 585, height: 1266 }, area)
     expect(near.width).toBeCloseTo(cropOf(frame, screen, area).width / 1.5, -1)
     expect(cropOf(frame, screen, { x: -50, y: -50, width: 900, height: 2000 }, 0.1)).toEqual({ x: 0, y: 0, width: 1440, height: 1920 })
+  })
+  it('findet vom gedrehten Bild zurück an dieselbe Stelle der Kamera', () => {
+    const box = { x: 300, y: 500, width: 800, height: 400 }
+    for (const tilt of [false, true]) {
+      const { width, height, scale, angle, back } = viewOf(box, tilt)
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+      for (const [sx, sy] of [[0, 0], [120, -60], [-390, 190]]) {
+        const p = back(width / 2 + scale * (sx * cos - sy * sin), height / 2 + scale * (sx * sin + sy * cos))
+        expect(p.x).toBeCloseTo(700 + sx, 5)
+        expect(p.y).toBeCloseTo(700 + sy, 5)
+        expect(inside(p, box)).toBe(true)
+      }
+      expect(inside(back(width / 2 + scale * 900, height / 2), box)).toBe(false)
+    }
+    expect(viewOf({ x: 0, y: 0, width: 4000, height: 3000 }, false)).toMatchObject({ width: 1280, height: 960 })
   })
 })
 

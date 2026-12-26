@@ -3,11 +3,12 @@ import { normalizeBarcode } from './barcode.ts'
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'] as const
 type Source = HTMLCanvasElement | ImageBitmap
-export interface Seen { value: string; format: string; share: number }
+/** share: Anteil an der Bildbreite. x und y: Mitte des Strichcodes im Bild. */
+export interface Seen { value: string; format: string; share: number; x: number; y: number }
 
 let ready: Promise<(source: Source) => Promise<Seen[]>> | null = null
 
-/** Liest Strichcodes direkt auf dem Gerät. share: Anteil an der Bildbreite. */
+/** Liest Strichcodes direkt auf dem Gerät. */
 export function loadDetector() {
   ready ??= import('barcode-detector/ponyfill').then(({ BarcodeDetector, prepareZXingModule }) => {
     prepareZXingModule({ overrides: { locateFile: () => wasmUrl } })
@@ -15,7 +16,7 @@ export function loadDetector() {
     return async (source: Source) => {
       const { width } = source
       const found = await detector.detect(source).catch(() => [])
-      return found.map((f) => ({ value: f.rawValue, format: f.format as string, share: Math.max(f.boundingBox.width, f.boundingBox.height) / Math.max(1, width) }))
+      return found.map(({ rawValue, format, boundingBox: b }) => ({ value: rawValue, format: format as string, share: Math.max(b.width, b.height) / Math.max(1, width), x: b.x + b.width / 2, y: b.y + b.height / 2 }))
     }
   }).catch((e) => { ready = null; throw e })
   return ready
