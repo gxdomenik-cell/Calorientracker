@@ -8,7 +8,7 @@ import type { Sip } from './monsters.ts'
 import { pickPer100, whole } from './nutrition.ts'
 import { KIT_CODES } from './kit.ts'
 import { SNACK_CODES } from './snacks.ts'
-import type { Entry, Favorite, Food, Icon, Item, Meal, OwnRecipe, Per100, Product, ProductInput, Settings, Source } from './types.ts'
+import type { Entry, Favorite, Food, Icon, Item, Meal, OwnRecipe, Per100, Place, Product, ProductInput, Settings, Source } from './types.ts'
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { storageKey: 'kz-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -212,19 +212,25 @@ export const scanMenu = (image: string, signal: AbortSignal) =>
 export const scanLabel = (image: string, signal: AbortSignal) =>
   callFunction<LabelScan>('kz-scan', { mode: 'label', image }, { signal })
 
+/** Was auf dem Bildschirmfoto einer Uhr- oder Gesundheits-App steht. total_kcal: mit Ruheverbrauch. */
+export type MoveScan = { is_health: boolean; steps: number | null; pulse: number | null; active_kcal: number | null; total_kcal: number | null }
+export const scanMove = (image: string, signal: AbortSignal) =>
+  callFunction<MoveScan>('kz-scan', { mode: 'move', image }, { signal })
+
 // ---------- Tagebuch ----------
 
 /** Alle Tage mit Einträgen, neueste zuerst. */
 export const loadDiaryDays = async () =>
   ((await run(supabase.from('kz_diary_days').select('day').order('day', { ascending: false }).limit(1000))) as { day: string }[]).map((r) => r.day)
 
-export interface Daily { day: string; water_ml: number | null; weight_kg: number | null }
+/** burned_kcal: nur durch Bewegung, ohne den Ruheverbrauch. */
+export interface Daily { day: string; water_ml: number | null; weight_kg: number | null; steps: number | null; pulse: number | null; burned_kcal: number | null }
 export const loadDaily = async (from: string, to: string) =>
-  (await run(supabase.from('kz_daily').select('day,water_ml,weight_kg').gte('day', from).lte('day', to).order('day'))) as Daily[]
+  (await run(supabase.from('kz_daily').select('day,water_ml,weight_kg,steps,pulse,burned_kcal').gte('day', from).lte('day', to).order('day'))) as Daily[]
 export const loadWeights = async () =>
   ((await run(supabase.from('kz_daily').select('day,weight_kg').not('weight_kg', 'is', null).order('day', { ascending: false }).limit(1000))) as { day: string; weight_kg: number }[]).reverse()
-/** Trägt Wasser oder Gewicht für einen Tag ein. Der andere Wert bleibt, wie er ist. */
-export async function saveDaily(user: string, day: string, values: { water_ml: number } | { weight_kg: number }) {
+/** Trägt Wasser, Gewicht oder Bewegung für einen Tag ein. Alles nicht Genannte bleibt, wie es ist. */
+export async function saveDaily(user: string, day: string, values: { water_ml: number } | { weight_kg: number } | Pick<Daily, 'steps' | 'pulse' | 'burned_kcal'>) {
   needOnline()
   await run(supabase.from('kz_daily').upsert({ user_id: user, day, ...values }, { onConflict: 'user_id,day' }))
 }
@@ -308,12 +314,20 @@ export const deleteRecipe = (id: string) => run(supabase.from('kz_recipes').dele
 // ---------- Lieblinge ----------
 
 export const loadFavorites = async () =>
-  (await run(supabase.from('kz_favorites').select('id,name,items').order('name'))) as Favorite[]
+  (await run(supabase.from('kz_favorites').select('id,name,items,place_id').order('name'))) as Favorite[]
 export async function saveFavorite(favorite: Favorite) {
   needOnline()
   await run(supabase.from('kz_favorites').upsert(favorite))
 }
 export const deleteFavorite = (id: string) => run(supabase.from('kz_favorites').delete().eq('id', id))
+
+export const loadPlaces = async () => (await run(supabase.from('kz_places').select('id,name,picture').order('name'))) as Place[]
+export async function savePlace(place: Place) {
+  needOnline()
+  await run(supabase.from('kz_places').upsert(place))
+}
+/** Nimmt die Gerichte darin mit. */
+export const deletePlace = (id: string) => run(supabase.from('kz_places').delete().eq('id', id))
 
 // ---------- Freunde ----------
 

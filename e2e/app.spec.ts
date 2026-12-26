@@ -743,5 +743,6 @@ test('Abmelden löscht zwischengespeicherte Daten vom Gerät', async ({ page, se
   await page.getByRole('link', { name: 'Profil' }).click()
   await page.getByRole('button', { name: 'Abmelden' }).click()
   await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible()
-  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([])
+  // Nur welche Neuigkeiten schon gezeigt wurden, bleibt stehen
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['panda-neu'])
 })

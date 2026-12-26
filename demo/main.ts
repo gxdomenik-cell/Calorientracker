@@ -1,16 +1,18 @@
 import csv from '../data/bls.csv?url'
 import tsv from '../data/products.tsv?url'
+import { NEWS } from '../src/data/news.ts'
 import { fromBerlin } from '../src/lib/dates.ts'
+import { offer, SEEN, showNews } from '../src/lib/update.ts'
 import { buildCatalog } from './catalog.ts'
 import { SUPABASE_URL } from './config.ts'
-import { daily, diary, favorites, friends, menu, parseFoods, PRODUCTS, read, recipes, scan, settings } from './data.ts'
+import { daily, diary, dishes, favorites, friends, menu, parseFoods, places, PRODUCTS, read, recipes, scan, settings } from './data.ts'
 import { Memory, type Row, session, USER } from './server.ts'
 
 const ALIAS: Record<string, string> = { ei: 'hühnerei', eier: 'hühnerei', nudeln: 'teigwaren', pasta: 'teigwaren', spaghetti: 'teigwaren', brokkoli: 'broccoli', quark: 'speisequark' }
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 class Demo extends Memory {
-  tables: Record<string, Row[]> = { kz_members: [{ user_id: USER }], kz_settings: [], kz_foods: [], kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [], kz_recipes: [], kz_push: [] }
+  tables: Record<string, Row[]> = { kz_members: [{ user_id: USER }], kz_settings: [], kz_foods: [], kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [], kz_recipes: [], kz_push: [], kz_places: [] }
   friends = friends()
   scans = 0
   /** Echte Produkte zu einem Barcode, aus derselben Liste wie die Suche. */
@@ -26,6 +28,7 @@ class Demo extends Memory {
     if (name === 'kz-scan') {
       await pause(1800)
       if (body.mode === 'voice') return { text: 'Zwei Brötchen mit Käse und ein Glas Milch' }
+      if (body.mode === 'move') return { is_health: true, steps: 11248, pulse: 62, active_kcal: 734, total_kcal: null }
       if (body.mode === 'menu') return menu(this.tables.kz_foods)
       if (body.mode === 'text') return read(String(body.text), this.tables.kz_foods, this.match, this.brands)
       return body.mode === 'label' ? { is_label: true, name: 'Beispielriegel', brand: null, base_unit: 'g', kcal: 410, protein: 8, carbs: 60, fat: 15, sugar: 22, fiber: null, sat_fat: 3, salt: 0.4 } : scan(this.scans++, this.tables.kz_foods)
@@ -73,7 +76,7 @@ const keep = () => {
 }
 for (const event of ['pagehide', 'hashchange', 'visibilitychange']) window.addEventListener(event, keep)
 
-async function start(asked: boolean, kept?: Record<string, Row[]>) {
+async function start(asked: boolean, kept?: Record<string, Row[]>, fresh = false) {
   if (running) return
   running = true
   const [foods, brands] = await Promise.all([csv, tsv].map(async (url) => (await real(url)).text())).then(([a, b]) => [parseFoods(a), buildCatalog(b)] as const)
@@ -82,7 +85,7 @@ async function start(asked: boolean, kept?: Record<string, Row[]>) {
   Object.assign(demo.tables, kept, { kz_foods: foods })
   if (!kept) {
     demo.tables.kz_settings = [settings(asked)]
-    if (asked) Object.assign(demo.tables, { kz_daily: daily(), kz_favorites: favorites(foods), kz_recipes: recipes(foods) })
+    if (asked) Object.assign(demo.tables, { kz_daily: daily(), kz_favorites: [...favorites(foods), ...dishes(foods)], kz_places: places(), kz_recipes: recipes(foods) })
     if (asked) demo.rest('kz_entries', 'POST', new URLSearchParams(), diary(foods).map(({ time, ...row }) => {
       const at = fromBerlin(String(row.day), String(time))
       return { ...row, eaten_at: at, created_at: at }
@@ -92,11 +95,13 @@ async function start(asked: boolean, kept?: Record<string, Row[]>) {
   localStorage.clear()
   localStorage.setItem('kz-auth', JSON.stringify(session()))
   document.getElementById('wahl')!.remove()
+  localStorage.setItem(SEEN, NEWS.id)
   await import('../src/main.tsx')
+  if (fresh) offer(showNews)
 }
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('#wahl button')) {
-  button.addEventListener('click', () => { button.disabled = true; start(button.value === 'app') })
+  button.addEventListener('click', () => { button.disabled = true; start(button.value !== 'fragen', undefined, button.value === 'neu') })
 }
 // Eine neue Fassung der Testversion übernimmt, was schon ausprobiert wurde
 hot?.snapshot(() => (running ? { tables: { ...demo.tables, kz_foods: [] } } : null))

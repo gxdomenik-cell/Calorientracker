@@ -185,13 +185,13 @@ describe('CSV', () => {
 })
 
 describe('Flüssige Knöpfe', () => {
-  const { spots } = layout(12, 390, 844, 287)
+  const { spots } = layout(13, 390, 844, 287)
   const run = (drops: ReturnType<typeof newDrops>, open: boolean, seconds: number, hot = -1) => {
     for (let t = 0; t < seconds; t += 1 / 60) if (step(drops, open, hot, 1 / 60)) return t
     return Infinity
   }
   it('steigen auf, kommen zur Ruhe und fließen vollständig zurück', () => {
-    const drops = newDrops(12)
+    const drops = newDrops(13)
     expect(run(drops, true, 3)).toBeLessThan(1.2)
     expect(drops.map((d, i) => ballOf(d, spots[i]))).toEqual(spots.map((s) => ({ ...s, r: 30 })))
     // Oben hängt kein Tropfen mehr am anderen
@@ -201,7 +201,7 @@ describe('Flüssige Knöpfe', () => {
   })
   it('hängen unterwegs zusammen und zeichnen nie ungültige Zahlen', () => {
     for (const fps of [15, 30, 60, 120]) {
-      const drops = newDrops(12)
+      const drops = newDrops(13)
       let joined = 0
       for (let i = 0; i < fps * 3; i++) {
         step(drops, i < fps * 1.5, i % 7 === 0 ? 2 : -1, Math.min(0.032, 1 / fps))
@@ -214,7 +214,7 @@ describe('Flüssige Knöpfe', () => {
   })
   it('stehen auf jedem Bildschirm ganz im Bild und überdecken sich nicht', () => {
     for (const [width, height, button] of [[390, 844, 287], [390, 844, 314], [320, 568, 279], [430, 932, 330], [844, 390, 514], [820, 1180, 502]]) {
-      const { spots, cell } = layout(12, width, height, button)
+      const { spots, cell } = layout(13, width, height, button)
       for (const [i, { x, y }] of spots.entries()) {
         expect(button + x - cell / 2).toBeGreaterThanOrEqual(0)
         expect(button + x + cell / 2).toBeLessThanOrEqual(width)

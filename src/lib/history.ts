@@ -19,9 +19,9 @@ export function average(days: DaySum[], key: 'protein' | 'carbs' | 'fat'): Total
   return { value: known.reduce((a, t) => a + t.value, 0) / known.length, missing: days.some((d) => d[key].missing), known: true }
 }
 
-/** Tage, die höchstens 10 % neben dem Ziel liegen. Heute zählt erst mit, wenn das Ziel erreicht ist. */
-export function onTarget(days: DaySum[], goal: number, now: string): { hit: number; of: number } {
-  const hits = (d: DaySum) => Math.abs(d.kcal - goal) <= goal * 0.1
+/** Tage, die höchstens 10 % neben ihrem Ziel liegen. Heute zählt erst mit, wenn das Ziel erreicht ist. */
+export function onTarget(days: DaySum[], goalOf: (day: string) => number, now: string): { hit: number; of: number } {
+  const hits = (d: DaySum) => Math.abs(d.kcal - goalOf(d.day)) <= goalOf(d.day) * 0.1
   const counted = days.filter((d) => d.day < now || (d.day === now && hits(d)))
   return { hit: counted.filter(hits).length, of: counted.length }
 }

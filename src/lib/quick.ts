@@ -8,7 +8,7 @@ import type { Target } from './router.ts'
 import { type Icon, type Item, type Meal, MEAL_NAMES, MEALS } from './types.ts'
 
 /** Etwas Bekanntes mit fertigen Mengen: ein Liebling oder schon einmal gegessen. */
-export interface Ready { name: string; icon: Icon; items: Item[]; kcal: number; image?: string | null; favorite?: string }
+export interface Ready { name: string; icon: Icon; items: Item[]; kcal: number; image?: string | null; favorite?: string; /** Name des Stammlokals. */ place?: string }
 
 export const mealOf = (target: Target): Meal => MEALS.find((m) => m === target.meal) ?? suggestMeal(berlin().time)
 

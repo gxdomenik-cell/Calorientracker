@@ -1,6 +1,11 @@
 // Beispieldaten für die Testversion.
 import { addDays, today } from '../src/lib/dates.ts'
-import type { Icon, Meal } from '../src/lib/types.ts'
+import { favoriteItems } from '../src/lib/draft.ts'
+import { allDrinks } from '../src/lib/drinks.ts'
+import { iconFor } from '../src/lib/nutrition.ts'
+import { itemFromPiece } from '../src/lib/pieces.ts'
+import { allSnacks } from '../src/lib/snacks.ts'
+import type { Food, Icon, Meal } from '../src/lib/types.ts'
 import { nutrients, type Row, USER } from './server.ts'
 
 /** Zerlegt die Nährwerttabelle. Namen mit Komma stehen in Anführungszeichen. */
@@ -34,6 +39,20 @@ const parts = (key: string, foods: Row[]) => DISHES[key].items.map(([code, amoun
 })
 export const favorites = (foods: Row[]): Row[] => ['skyr', 'lachs', 'abendbrot'].map((key) => (
   { id: crypto.randomUUID(), user_id: USER, name: DISHES[key].name, items: parts(key, foods).map((p) => ({ ...p, icon: DISHES[key].icon })) }))
+
+/** Zwei Stammlokale mit Gerichten aus der Imbiss- und der Getränke-Seite. */
+const PLACES: { id: string; name: string; picture: string; dishes: Record<string, string[]> }[] = [
+  { id: '22222222-2222-4222-8222-222222222221', name: 'Dönerbude am Eck', picture: 'doner', dishes: { 'Döner mit allem': ['Döner'], 'Lahmacun und Ayran': ['Lahmacun mit Salat', 'Ayran'], 'Große Pommes': ['Pommes'] } },
+  { id: '22222222-2222-4222-8222-222222222222', name: 'Kantine', picture: 'bento', dishes: { 'Currywurst Pommes': ['Currywurst', 'Pommes'] } },
+]
+export const places = (): Row[] => PLACES.map(({ dishes: _dishes, ...p }) => ({ ...p, user_id: USER }))
+export function dishes(foods: Row[]): Row[] {
+  const all = [...allSnacks(foods as unknown as Food[]), ...allDrinks(foods as unknown as Food[])].filter((p) => !p.shop)
+  return PLACES.flatMap((place) => Object.entries(place.dishes).map(([name, parts]) => {
+    const items = parts.map((part) => itemFromPiece(all.find((p) => p.name === part) ?? all.find((p) => p.name.startsWith(part))!))
+    return { id: crypto.randomUUID(), user_id: USER, name, place_id: place.id, items: favoriteItems(items, iconFor(items), 'mittag') }
+  }))
+}
 
 /** Drei erfundene Freunde. */
 export const friends = (): Row[] => {
@@ -74,6 +93,8 @@ export function diary(foods: Row[]): Row[] {
 export const daily = (): Row[] => Array.from({ length: 24 }, (_, back) => ({
   user_id: USER, day: addDays(today(), -back), water_ml: back === 0 ? 750 : 1000 + (back % 4) * 250,
   weight_kg: back % 3 === 0 ? Math.round((74 + back * 0.075 + (back % 2 ? 0.3 : 0)) * 10) / 10 : null,
+  // Heute ist noch offen, zum Ausprobieren
+  ...(back === 0 ? { steps: null, burned_kcal: null, pulse: null } : { steps: 5200 + ((back * 2713) % 7400), burned_kcal: 330 + ((back * 191) % 420), pulse: 58 + (back % 7) }),
 }))
 
 const can = (barcode: string, name: string, kcal: number) => ({

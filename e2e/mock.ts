@@ -1,4 +1,5 @@
 import { test as base, type Page, type Route } from '@playwright/test'
+import { NEWS } from '../src/data/news.ts'
 import { Memory, nutrients, type Row, session, USER } from '../demo/server.ts'
 
 export { entry, session, USER } from '../demo/server.ts'
@@ -18,7 +19,7 @@ export class Server extends Memory {
     kz_members: [{ user_id: USER }],
     kz_settings: [{ user_id: USER, display_name: 'Domenik', goal_kcal: 2500, goal_protein: 120, goal_carbs: 210, goal_fat: 65,
       goal_type: 'maintain', sex: 'male', birth_year: 1996, height_cm: 180, weight_kg: 78, target_kg: null, activity: 'light', pace: null }],
-    kz_foods: FOODS, kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [], kz_recipes: [], kz_push: [],
+    kz_foods: FOODS, kz_products: [], kz_entries: [], kz_favorites: [], kz_daily: [], kz_recipes: [], kz_push: [], kz_places: [],
   }
   functions: Record<string, (body: Row) => { status?: number; body: unknown }> = {}
   calls: { name: string; body: Row; headers: Record<string, string> }[] = []
@@ -64,12 +65,13 @@ export function barcodeSvg(code: string, { width, height, x, y, bar, tall } = { 
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/>${bars}</svg>`)
 }
 
-export const signedIn = (page: Page) => page.addInitScript((s) => {
+export const signedIn = (page: Page) => page.addInitScript(([s, news]) => {
   if (!sessionStorage.getItem('vorbereitet')) {
     localStorage.setItem('kz-auth', s)
+    localStorage.setItem('panda-neu', news)
     sessionStorage.setItem('vorbereitet', '1')
   }
-}, JSON.stringify(session()))
+}, [JSON.stringify(session()), NEWS.id])
 
 export const test = base.extend<{ server: Server; login: boolean }>({
   login: [true, { option: true }],

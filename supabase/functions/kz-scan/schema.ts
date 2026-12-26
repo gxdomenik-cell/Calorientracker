@@ -129,6 +129,21 @@ export function parseMenu(raw: Json): MenuCard {
   return { is_menu: dishes.length > 0, dishes }
 }
 
+/** Schritte, Puls und Kalorien von einem Bildschirmfoto. */
+export function parseMove(raw: Json) {
+  if (typeof raw.is_health !== 'boolean') throw new InvalidAnswer('Felder fehlen')
+  const whole = (k: string, min: number, max: number) => {
+    const n = num(raw[k], 0, max)
+    if (n === null) return null
+    // „8.432“ heißt im Deutschen achttausend, das Modell schreibt es manchmal so ab
+    const real = Math.round(!Number.isInteger(n) && n < 100 && n * 1000 <= max ? n * 1000 : n)
+    return real >= min ? real : null
+  }
+  const none = { steps: null, pulse: null, active_kcal: null, total_kcal: null }
+  const found = raw.is_health ? { steps: whole('steps', 0, 200_000), pulse: whole('pulse', 20, 250), active_kcal: whole('active_kcal', 0, 9_000), total_kcal: whole('total_kcal', 1, 15_000) } : none
+  return { is_health: Object.values(found).some((n) => n !== null), ...found }
+}
+
 /** Nimmt nur Codes an, die dem Modell für genau dieses Lebensmittel angeboten wurden. */
 export function parseMatches(raw: Json, offered: string[][]): (string | null)[] {
   if (!Array.isArray(raw.matches)) throw new InvalidAnswer('Felder fehlen')

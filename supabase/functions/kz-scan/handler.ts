@@ -1,7 +1,7 @@
 import { fail, json, missingSecret, notMember } from '../_shared/http.ts'
 import { type AiConfig, AiError, analyzeImage, analyzeText, matchFoods, type Mode, transcribe } from './ai.ts'
 import { type Product, rankProducts, searchProducts, searchTexts } from '../_shared/off.ts'
-import { type MenuCard, parseLabel, parseMatches, parseMeal, parseMenu, type Per100, type VisionItem, type VisionMeal } from './schema.ts'
+import { type MenuCard, parseLabel, parseMatches, parseMeal, parseMenu, parseMove, type Per100, type VisionItem, type VisionMeal } from './schema.ts'
 
 export type Food = { code: string; name: string } & Per100
 
@@ -150,6 +150,7 @@ const KINDS: Record<Mode, { many: string; one: string; all: string; limit: [name
   label: { many: 'Fotos', one: 'Das Foto', all: 'Foto-Auswertungen', limit: ['KZ_MAX_SCANS', 8] },
   menu: { many: 'Fotos', one: 'Die Speisekarte', all: 'Foto-Auswertungen', limit: ['KZ_MAX_SCANS', 8] },
   text: { many: 'Texte', one: 'Der Text', all: 'Text-Auswertungen', limit: ['KZ_MAX_TEXTS', 20] },
+  move: { many: 'Bildschirmfotos', one: 'Das Bild', all: 'Foto-Auswertungen', limit: ['KZ_MAX_MOVES', 6] },
   voice: { many: 'Aufnahmen', one: 'Die Aufnahme', all: 'Sprach-Auswertungen', limit: ['KZ_MAX_TEXTS', 20] },
 }
 
@@ -189,6 +190,7 @@ export async function handleScan(req: Request, deps: ScanDeps): Promise<Response
   try {
     if (audio && typeof audio === 'object') return json({ text: await transcribe(cfg, audio.blob, audio.name) })
     if (mode === 'menu') return json(await priced(await analyzeImage(cfg, mode, body.image, '', parseMenu), cfg, deps))
+    if (mode === 'move') return json(await analyzeImage(cfg, mode, body.image, '', parseMove))
     if (mode === 'text') {
       const meal = await analyzeText(cfg, text, parseMeal)
       return json({ ...meal, items: await withFoods(meal, cfg, deps, true) })

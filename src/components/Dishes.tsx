@@ -8,6 +8,7 @@ import { int, NA } from '../lib/format.ts'
 import { stillLife } from '../lib/pictures.ts'
 import { targetQuery, type Target } from '../lib/router.ts'
 import type { Icon, Meal } from '../lib/types.ts'
+import { useWeek } from './Moves.tsx'
 import { Picture } from './Picture.tsx'
 
 /** Alle Rezepte, die eigenen zuerst. */
@@ -23,6 +24,7 @@ export function useIdeas(day: string, wanted?: Meal) {
   const { settings } = useApp()
   const all = useDishes()
   const now = berlin()
+  const goal = useWeek(day).goalOf(day)
   const near = useData('near', () => loadEntries(addDays(day, -3), day))
   const entries = (near.data ?? []).filter((e) => e.day === day)
   // Kommende Tage sind noch ganz offen
@@ -32,8 +34,8 @@ export function useIdeas(day: string, wanted?: Meal) {
   return {
     ...all, meal, ready: all.ready && (near.data !== undefined || near.error !== undefined),
     /** Kalorien, die für diese Mahlzeit gedacht sind. */
-    budget: settings.goal_kcal ? budgetFor(settings.goal_kcal, entries, meal, next) : null,
-    ideas: suggest(all.dishes, { settings, entries, meal, next, day, recent }),
+    budget: goal ? budgetFor(goal, entries, meal, next) : null,
+    ideas: suggest(all.dishes, { settings: { ...settings, goal_kcal: goal }, entries, meal, next, day, recent }),
   }
 }
 

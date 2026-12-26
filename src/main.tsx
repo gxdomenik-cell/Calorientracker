@@ -1,6 +1,5 @@
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
-import { registerSW } from 'virtual:pwa-register'
 import { AppContext, type AppState, useData } from './app.tsx'
 import { BottomNav } from './components/BottomNav.tsx'
 import { CardWin } from './components/CardWin.tsx'
@@ -15,6 +14,8 @@ import { openIfBlocked } from './lib/phone.ts'
 import { pushOff, pushSync } from './lib/push.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
+import { currentPhase, onPhase } from './lib/update.ts'
+import { watch } from './lib/worker.ts'
 import { Bakery } from './views/Bakery.tsx'
 import { Builder, clearBuilt } from './views/Builder.tsx'
 import { Describe } from './views/Describe.tsx'
@@ -22,11 +23,14 @@ import { Drinks } from './views/Drinks.tsx'
 import { EditMeal, NewMeal } from './views/Editor.tsx'
 import { FavoriteEditor } from './views/FavoriteEditor.tsx'
 import { Friends } from './views/Friends.tsx'
+import { Fresh } from './views/Fresh.tsx'
 import { Fridge } from './views/Fridge.tsx'
 import { Goals } from './views/Goals.tsx'
 import { History } from './views/History.tsx'
 import { Login } from './views/Login.tsx'
 import { MenuCard } from './views/MenuCard.tsx'
+import { Moves } from './views/Moves.tsx'
+import { PlacePage, Places } from './views/Places.tsx'
 import { Profile } from './views/Profile.tsx'
 import { Recipe } from './views/Recipe.tsx'
 import { RecipeEditor } from './views/RecipeEditor.tsx'
@@ -41,7 +45,7 @@ import '@fontsource-variable/gabarito/wght.css'
 import './styles.css'
 
 const TABS = ['/heute', '/verlauf', '/profil', '/kuehlschrank']
-const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte', '/freunde']
+const PAGES = ['/ziele', '/start', '/scan', '/text', '/suche', '/mahlzeit', '/rezepte', '/baecker', '/imbiss', '/getraenke', '/baukasten', '/karte', '/freunde', '/lokale', '/bewegung']
 /** Lädt beim allerersten Login einmal die Nährwerte in die Datenbank. */
 function useFoods(user: string) {
   const [state, setState] = useState<'ok' | 'loading' | string>('ok')
@@ -112,13 +116,15 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const target = targetOf(params)
   // Beim ersten Mal nach dem Ziel fragen. undefined heißt: noch nicht frisch vom Server geladen.
   const asking = settings.goal_type === null && !later && path === '/heute'
-  const tab = asking || PAGES.includes(path) || /^\/(eintrag|rezept|liebling)\//.test(path) ? null : TABS.find((t) => t === path) ?? '/heute'
+  const tab = asking || PAGES.includes(path) || /^\/(eintrag|rezept|liebling|lokal)\//.test(path) ? null : TABS.find((t) => t === path) ?? '/heute'
   useEffect(() => paint(path === '/scan' ? 'scan' : tab === '/heute' || tab === '/profil' ? 'scene' : 'ground'), [path, tab, version])
 
   const screen = () => {
     if (asking) return <Setup first onLater={() => { cache.set(`${user}:later`, true); setLater(true) }} />
     if (path.startsWith('/eintrag/')) return <EditMeal key={path} id={path.slice(9)} />
-    if (path.startsWith('/liebling/')) return <FavoriteEditor key={path} id={path.slice(10)} />
+    if (path.startsWith('/liebling/')) return <FavoriteEditor key={path} id={path.slice(10)} place={params.get('lokal')} />
+    const [, place, rename] = /^\/lokal\/([^/]+)(\/aendern)?$/.exec(path) ?? []
+    if (place) return <PlacePage key={path} id={place} change={rename !== undefined} target={target} />
     const [, recipe, change] = /^\/rezept\/([^/]+)(\/aendern)?$/.exec(path) ?? []
     if (recipe) return recipe === 'neu' || change ? <RecipeEditor key={path} id={change && recipe} target={target} /> : <Recipe key={path} id={recipe} target={target} portion={params.get('portion')} />
     switch (path) {
@@ -126,6 +132,8 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
       case '/profil': return <Profile />
       case '/kuehlschrank': return <Fridge />
       case '/freunde': return <Friends />
+      case '/lokale': return <Places target={target} />
+      case '/bewegung': return <Moves target={target} />
       case '/ziele': return <Goals />
       case '/start': return <Setup />
       case '/scan': return <Scan target={target} mode={scanMode(params.get('art'))} />
@@ -188,16 +196,13 @@ function SignedIn({ user }: { user: string }) {
 }
 
 trackSteps()
-const updater = { apply: () => {}, listener: (_ready: boolean) => {} }
-const update = registerSW({ onNeedRefresh: () => updater.listener(true) })
-updater.apply = () => { update(true) }
+watch()
 
 function App() {
   const [user, setUser] = useState(storedUser)
-  const [stale, setStale] = useState(false)
+  const phase = useSyncExternalStore(onPhase, currentPhase)
   useEffect(() => { if (!user) paint('scene') }, [user])
   useEffect(() => {
-    updater.listener = setStale
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') { pushOff(false).catch(() => {}); cache.clear(); setDraft(null); setRecipeDraft(null); clearBuilt(); setMenu(null); setUser(null) }
       // Ohne Internet meldet Supabase keine Sitzung, obwohl man noch angemeldet ist
@@ -205,12 +210,8 @@ function App() {
     })
     return () => data.subscription.unsubscribe()
   }, [])
-  return (
-    <>
-      {stale && <div className="banner"><div className="notice"><span>Es gibt eine neue Version.</span><button type="button" className="link" onClick={updater.apply}>Jetzt laden</button></div></div>}
-      {user ? <SignedIn key={user} user={user} /> : <Login />}
-    </>
-  )
+  if (phase !== 'app') return <Fresh phase={phase} />
+  return user ? <SignedIn key={user} user={user} /> : <Login />
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

@@ -56,6 +56,31 @@ describe('Rechte', () => {
     expect((await as(db, ben, () => db.query(days))).rows).toHaveLength(0)
     for (const t of ['kz_daily', 'kz_diary_days']) await expect(as(db, null, () => db.query(`select * from public.${t}`))).rejects.toThrow()
   })
+  it('nimmt Bewegung nur in sinnvollen Grenzen an und lässt Wasser und Gewicht stehen', async () => {
+    const save = (steps: number, pulse: number | null, burned: number) => `insert into public.kz_daily (day, steps, pulse, burned_kcal) values ('2026-12-22', ${steps}, ${pulse}, ${burned})
+      on conflict (user_id, day) do update set steps = excluded.steps, pulse = excluded.pulse, burned_kcal = excluded.burned_kcal`
+    await as(db, anna, () => db.query(save(8432, null, 512)))
+    expect((await as(db, anna, () => db.query("select water_ml, weight_kg::float, steps, pulse, burned_kcal from public.kz_daily where day = '2026-12-22'"))).rows).toEqual([{ water_ml: 750, weight_kg: 73.4, steps: 8432, pulse: null, burned_kcal: 512 }])
+    expect((await as(db, ben, () => db.query("select steps from public.kz_daily where steps is not null"))).rows).toEqual([])
+    for (const bad of [save(-1, null, 0), save(200_001, null, 0), save(1, 10, 0), save(1, 60, 20_001)]) await expect(as(db, anna, () => db.query(bad))).rejects.toThrow()
+  })
+  it('hält Stammlokale privat, und mit dem Lokal verschwinden nur seine Gerichte', async () => {
+    const place = async (who: string, name: string) => (await as(db, who, () => db.query<{ id: string }>(`insert into public.kz_places (name, picture) values ('${name}', 'pizza') returning id`))).rows[0].id
+    const dish = (who: string, name: string, at: string | null) => as(db, who, () => db.query(`insert into public.kz_favorites (name, items, place_id) values ('${name}', '[]', ${at ? `'${at}'` : 'null'})`))
+    const [roma, eck] = [await place(anna, 'Roma'), await place(ben, 'Eck')]
+    for (const [who, own] of [[anna, 'Roma'], [ben, 'Eck']]) expect((await as(db, who, () => db.query('select name from public.kz_places'))).rows).toEqual([{ name: own }])
+    expect((await as(db, fremd, () => db.query('select * from public.kz_places'))).rows).toHaveLength(0)
+    await expect(place(fremd, 'Nein')).rejects.toThrow()
+    await expect(as(db, null, () => db.query('select * from public.kz_places'))).rejects.toThrow()
+    for (const bad of [`' ', 'pizza'`, `'${'x'.repeat(61)}', 'pizza'`, `'Bild', '../boese'`, `'Bild', null`]) await expect(as(db, anna, () => db.query(`insert into public.kz_places (name, picture) values (${bad})`)), bad).rejects.toThrow()
+    await dish(anna, 'Margherita', roma)
+    await dish(anna, 'Müsli', null)
+    // Ein Gericht landet nie in einem fremden Lokal
+    await expect(dish(anna, 'Fremd', eck)).rejects.toThrow()
+    expect((await as(db, ben, () => db.query(`delete from public.kz_places where id = '${roma}'`))).affectedRows).toBe(0)
+    await as(db, anna, () => db.query(`delete from public.kz_places where id = '${roma}'`))
+    expect((await as(db, anna, () => db.query('select name from public.kz_favorites'))).rows).toEqual([{ name: 'Müsli' }])
+  })
   it('hält eigene Rezepte privat und lehnt unvollständige ab', async () => {
     const save = (values: string) => `insert into public.kz_recipes (name, meals, portions, items) values (${values}) returning id`
     const good = `'Kartoffelsuppe', '{mittag,abend}', 4, '[{"name":"Kartoffel","amount":800}]'`
@@ -108,6 +133,9 @@ describe('Grenzen', () => {
     expect(await reserve('menu', 8)).toBeNull()
     expect(await reserve('voice', 1)).not.toBeNull()
     expect(await reserve('voice', 1)).toBeNull()
+    // Bildschirmfotos nehmen niemandem ein Essensfoto weg
+    expect(await reserve('move', 1)).not.toBeNull()
+    expect(await reserve('move', 1)).toBeNull()
   })
   it('nimmt höchstens 4 Personen auf', async () => {
     const add = async (id: string) => (await db.query<{ r: boolean }>('select public.kz_add_member($1, 4) as r', [id])).rows[0].r

@@ -1,17 +1,19 @@
-import { ChevronDown, Heart, MessageCircleQuestionMark, Plus, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Heart, MessageCircleQuestionMark, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useAction, useApp, useData } from '../app.tsx'
 import { FoodPicker } from '../components/FoodPicker.tsx'
 import { imageOf, ItemRow, ItemSheet, Sum } from '../components/Items.tsx'
 import { FoodPicture, Picture } from '../components/Picture.tsx'
+import { Shopfront } from '../components/Shopfront.tsx'
 import { Confirm, Field, Loading, Notice, PageHeader, Sheet } from '../components/ui.tsx'
-import { deleteFavorite, deleteGroup, loadFavorites, loadFood, loadGroup, loadProducts, messageOf, saveFavorite, saveMeal } from '../lib/api.ts'
+import { deleteFavorite, deleteGroup, loadFavorites, loadFood, loadGroup, loadPlaces, loadProducts, messageOf, saveFavorite, saveMeal } from '../lib/api.ts'
 import { berlin, dayTitle } from '../lib/dates.ts'
 import { type Draft, favoriteItems, getDraft, itemFromFood, setAgain, setDraft } from '../lib/draft.ts'
 import { defaultName, groupEntries, iconFor, per100Of, pieceOf, portion, total, whole } from '../lib/nutrition.ts'
 import { MEAL_PICTURES } from '../lib/pictures.ts'
+import { dishesAt } from '../lib/places.ts'
 import { go, targetQuery } from '../lib/router.ts'
-import { type Entry, type Item, MEAL_NAMES, MEALS } from '../lib/types.ts'
+import { type Entry, type Item, MEAL_NAMES, MEALS, type Place } from '../lib/types.ts'
 import { usePhotoUrl } from './Scan.tsx'
 
 /** Rapsöl aus dem Bundeslebensmittelschlüssel, für die Frage nach verstecktem Fett. */
@@ -20,9 +22,10 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
   const { user, changed, toast, drunk } = useApp()
   const products = useData('products', loadProducts)
   const favorites = useData('favorites', loadFavorites)
+  const places = useData('places', loadPlaces).data ?? []
   const [draft, update] = useState(initial)
   const [renamed, setRenamed] = useState(Boolean(original || initial.photo || initial.name !== defaultName(initial.items)))
-  const [sheet, setSheet] = useState<{ kind: 'pick'; replace?: string; query?: string } | { kind: 'item'; key: string } | { kind: 'when' | 'delete' | 'wrong' } | null>(null)
+  const [sheet, setSheet] = useState<{ kind: 'pick'; replace?: string; query?: string } | { kind: 'item'; key: string } | { kind: 'when' | 'delete' | 'wrong' | 'like' } | null>(null)
   const [fat, setFat] = useState<{ choice: number; key?: string } | null>(null)
   const [hint, setHint] = useState('')
   const { busy, error, setError, run } = useAction()
@@ -70,12 +73,16 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     home()
   })
   const title = (draft.name.trim() || defaultName(items)).slice(0, 120)
-  const liked = favorites.data?.find((f) => f.name === title)
-  const favorite = () => run(async () => {
-    if (liked) await deleteFavorite(liked.id)
-    else await saveFavorite({ id: crypto.randomUUID(), name: title, items: favoriteItems(items, draft.icon, draft.meal) })
+  /** Schon gemerkt, bei den Lieblingen (null) oder in einem Stammlokal. */
+  const likedAt = (place: string | null) => dishesAt(favorites.data, place).find((f) => f.name === title)
+  const liked = [null, ...places.map((p) => p.id)].some(likedAt)
+  const favorite = (place: Place | null) => run(async () => {
+    setSheet(null)
+    const old = likedAt(place?.id ?? null)
+    if (old) await deleteFavorite(old.id)
+    else await saveFavorite({ id: crypto.randomUUID(), name: title, items: favoriteItems(items, draft.icon, draft.meal), place_id: place?.id ?? null })
     changed()
-    toast(liked ? 'Kein Liebling mehr' : 'Bei Lieblinge gespeichert')
+    toast(place ? `${old ? 'Entfernt aus' : 'Gemerkt bei'} ${place.name}` : old ? 'Kein Liebling mehr' : 'Bei Lieblinge gespeichert')
   })
   const chooseFat = (choice: number) => run(async () => {
     const rest = items.filter((i) => i.key !== fat?.key)
@@ -97,7 +104,7 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
     <main className={`page sub editor${url ? ' with-photo' : ''}`}>
       {url && <img className="meal-photo" src={url} alt="Dein Foto" />}
       <PageHeader title={original ? 'Mahlzeit' : 'Prüfen'}>
-        <button type="button" className={`round-button heart${liked ? ' on' : ''}`} onClick={favorite} disabled={busy || problem !== null} aria-pressed={liked !== undefined} aria-label="Als Liebling merken"><Heart size={22} strokeWidth={2.3} /></button>
+        <button type="button" className={`round-button heart${liked ? ' on' : ''}`} onClick={() => (places.length ? setSheet({ kind: 'like' }) : favorite(null))} disabled={busy || problem !== null} aria-pressed={liked} aria-label="Als Liebling merken"><Heart size={22} strokeWidth={2.3} /></button>
       </PageHeader>
       <div className="editor-body">
         {draft.photo && <button type="button" className="pill glass wrong" onClick={() => setSheet({ kind: 'wrong' })}><MessageCircleQuestionMark size={19} />Stimmt nicht?</button>}
@@ -150,6 +157,14 @@ export function Editor({ initial, original }: { initial: Draft; original?: Entry
       </Sheet>}
       {open && <ItemSheet item={open} image={imageOf(open, products.data)} onClose={() => setSheet(null)} onChange={(amount) => change(open.key, { amount })} onPieces={(pieces) => change(open.key, { pieces })} onSwitch={swap} onReplace={() => replace(open)}
         onRemove={() => { setItems(items.filter((i) => i.key !== open.key)); setSheet(null) }} />}
+      {sheet?.kind === 'like' && <Sheet title="Merken bei" onClose={() => setSheet(null)}>
+        <ul className="food-list">{[null, ...places].map((p) => (
+          <li key={p?.id ?? ''} className="food-row"><button type="button" aria-pressed={likedAt(p?.id ?? null) !== undefined} onClick={() => favorite(p)}>
+            {p ? <Shopfront picture={p.picture} size={34} stripes={5} /> : <i className="food-tile"><Picture name="heart" size={36} /></i>}<strong>{p?.name ?? 'Lieblinge'}</strong>
+            {likedAt(p?.id ?? null) && <i className="quick done" aria-hidden="true"><Check size={20} strokeWidth={2.8} /></i>}
+          </button></li>
+        ))}</ul>
+      </Sheet>}
       {sheet?.kind === 'when' && <Sheet title="Wann?" onClose={() => setSheet(null)}>
         <div className="meal-choice" role="group" aria-label="Mahlzeit">
           {MEALS.map((m) => <button key={m} type="button" aria-pressed={draft.meal === m} onClick={() => set({ meal: m })}><Picture name={MEAL_PICTURES[m]} size={52} /><span>{MEAL_NAMES[m]}</span></button>)}

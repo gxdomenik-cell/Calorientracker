@@ -85,7 +85,9 @@ export interface Item {
   product?: ProductInput
 }
 
-export interface Favorite { id: string; name: string; items: FavoriteItem[] }
+export interface Favorite { id: string; name: string; items: FavoriteItem[]; /** Gehört als Gericht zu diesem Stammlokal. */ place_id?: string | null }
+/** Ein Stammlokal. Seine Gerichte sind Lieblinge mit place_id. */
+export interface Place { id: string; name: string; picture: string }
 export type FavoriteItem = Omit<Item, 'key' | 'id' | 'range' | 'product' | 'choices' | 'sure' | 'image'> & { icon?: Icon; meal?: Meal }
 
 /** Ein eigenes Rezept, so wie es gespeichert wird. */

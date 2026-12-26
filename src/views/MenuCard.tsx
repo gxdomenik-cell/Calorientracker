@@ -1,7 +1,8 @@
 import { Camera, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useApp, useData } from '../app.tsx'
+import { useData } from '../app.tsx'
 import { Still } from '../components/Dishes.tsx'
+import { useWeek } from '../components/Moves.tsx'
 import { Loading, PageHeader, Panda } from '../components/ui.tsx'
 import { loadEntries } from '../lib/api.ts'
 import { dayTitle, today } from '../lib/dates.ts'
@@ -15,14 +16,14 @@ import { go, type Target, targetQuery } from '../lib/router.ts'
 
 /** Eine fotografierte Speisekarte, sortiert danach, was heute noch reinpasst. */
 export function MenuCard({ target }: { target: Target }) {
-  const { settings } = useApp()
   const [dishes] = useState(getMenu)
   const day = target.day ?? today()
+  const week = useWeek(day), goal = week.goalOf(day)
   const eaten = useData(`day:${day}`, () => loadEntries(day, day))
   useEffect(() => { if (!dishes) go(`/scan${targetQuery(target, { art: 'karte' })}`, true) }, [dishes])
   if (!dishes) return null
-  const ready = eaten.data !== undefined || eaten.error !== undefined
-  const rest = settings.goal_kcal === null || !eaten.data ? null : Math.round(settings.goal_kcal - total(eaten.data.map((e) => e.kcal)).value)
+  const ready = week.ready && (eaten.data !== undefined || eaten.error !== undefined)
+  const rest = goal === null || !eaten.data ? null : Math.round(goal - total(eaten.data.map((e) => e.kcal)).value)
   const { fits, over } = sortMenu(dishes, rest)
   const choose = (d: MenuDish) => { setDraft(newDraft({ ...target, meal: mealOf(target) }, d.items, d.name, d.icon)); go('/mahlzeit') }
   const row = (d: MenuDish) => (
