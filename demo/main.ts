@@ -2,8 +2,9 @@ import csv from '../data/bls.csv?url'
 import tsv from '../data/products.tsv?url'
 import { NEWS } from '../src/data/news.ts'
 import { fromBerlin } from '../src/lib/dates.ts'
-import { closeFix, FIXED, offer, SEEN, showNews } from '../src/lib/update.ts'
+import { closeNotes, FIXED, offer, SEEN, showNews } from '../src/lib/update.ts'
 import { buildCatalog } from './catalog.ts'
+import { example, pushState } from './push.ts'
 import { SUPABASE_URL } from './config.ts'
 import { daily, diary, dishes, favorites, friends, menu, parseFoods, places, PRODUCTS, read, recipes, scan, settings } from './data.ts'
 import { Memory, type Row, session, USER } from './server.ts'
@@ -24,6 +25,20 @@ class Demo extends Memory {
       .sort((a, b) => rank(String(a.name).toLowerCase()) - rank(String(b.name).toLowerCase())).slice(0, 25)
   }
 
+  /** Erst ein Blick auf das Handy der anderen Person, dann feuert sie zurück an. */
+  private cheer(friend: string) {
+    const [me, name] = [String(this.tables.kz_settings[0]?.display_name ?? 'Jemand'), String(this.friends.find((f) => f.friend === friend)?.name)]
+    setTimeout(() => example(`${me} hat dich angefeuert!`, 'Weiter so, du schaffst das!', `So sieht es ${name}`, '#/freunde'), 2200)
+    if (!this.cheered.has(friend)) setTimeout(async () => {
+      this.cheers = [{ friend, name, times: 1, last: new Date().toISOString() }, ...this.cheers]
+      if ((await pushState()).cheers) example(`${name} hat dich angefeuert!`, 'Weiter so, du schaffst das!', 'Beispiel', '#/freunde')
+      window.dispatchEvent(new Event('online'))
+    }, 10_000)
+    this.cheered.add(friend)
+    return { pushed: true }
+  }
+  private cheered = new Set<string>()
+
   async call(name: string, body: Row): Promise<unknown> {
     if (name === 'kz-scan') {
       await pause(1800)
@@ -34,6 +49,7 @@ class Demo extends Memory {
       return body.mode === 'label' ? { is_label: true, name: 'Beispielriegel', brand: null, base_unit: 'g', kcal: 410, protein: 8, carbs: 60, fat: 15, sugar: 22, fiber: null, sat_fat: 3, salt: 0.4 } : scan(this.scans++, this.tables.kz_foods)
     }
     await pause(500)
+    if (name === 'kz-cheer') return this.cheer(String(body.friend))
     if (typeof body.search === 'string') return { products: [] }
     const product = PRODUCTS.find((p) => p.barcode === body.barcode) ?? this.find(String(body.barcode))
     return product ? { found: true, product } : { found: false }
@@ -96,7 +112,7 @@ async function start(asked: boolean, kept?: Record<string, Row[]>, fresh = false
   localStorage.setItem('kz-auth', JSON.stringify(session()))
   document.getElementById('wahl')!.remove()
   localStorage.setItem(SEEN, NEWS.id)
-  closeFix()
+  closeNotes()
   await import('../src/main.tsx')
   // Wie in echt: laden, Bericht, danach die kleine Nachricht
   if (fresh) offer(() => { localStorage.removeItem(FIXED); showNews() })

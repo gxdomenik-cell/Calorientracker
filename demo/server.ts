@@ -31,6 +31,8 @@ export abstract class Memory {
 
   /** Wer außer einem selbst noch mitmacht, mit Karten und dem Essen von heute. */
   friends: Row[] = []
+  /** Wer einen selbst angefeuert hat, noch nicht angesehen. */
+  cheers: Row[] = []
   /** Wie kz_friends: Karten sieht nur, wer selbst ein Monster eingetragen hat. */
   private circle(): Row[] {
     const entries = this.tables.kz_entries as unknown as Entry[]
@@ -78,6 +80,8 @@ export abstract class Memory {
     }
     if (table === 'rpc/kz_push_key') return { status: 200, body: 'BTestkey' }
     if (table === 'rpc/kz_friends') return { status: 200, body: this.circle() }
+    if (table === 'rpc/kz_cheers_new') return { status: 200, body: this.cheers }
+    if (table === 'rpc/kz_cheers_seen') { this.cheers = this.cheers.filter((c) => String(c.last) > String((body as Row).p_until)); return { status: 204 } }
     if (table === 'rpc/kz_search_catalog') return { status: 200, body: this.brands(String((body as { q: string }).q)) }
     const rows: Row[] = table === 'kz_diary_days' ? [...new Set(this.tables.kz_entries.map((r) => r.day))].map((day) => ({ day })) : this.tables[table]
     if (method === 'GET') {

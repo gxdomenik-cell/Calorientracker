@@ -78,13 +78,15 @@ Ein Lokal hat Name und Bild (`kz_places`), seine Gerichte sind Lieblinge mit `pl
 
 ## Freunde
 
-Die Datenbankfunktion `kz_friends()` ist die einzige Stelle, die etwas über andere verrät: Name, Tage in Folge und Rekord. Das Essen von heute nur, wenn die Person es selbst einschaltet (`kz_settings.share_food`). Nie Gewicht, Ziele, E-Mail oder eine Kennung.
+Die Datenbankfunktion `kz_friends()` ist die einzige Stelle, die etwas über andere verrät: Name, Tage in Folge und Rekord. Das Essen von heute nur, wenn die Person es selbst einschaltet (`kz_settings.share_food`). Nie Gewicht, Ziele, E-Mail oder die Kennung des Kontos. Dazu kommt ein zufälliges Zeichen (`kz_members.handle`), das nur zum Anfeuern taugt.
 
-## Erinnerung am Abend
+Anfeuern: Freund antippen, „Anfeuern“. Die Funktion `kz-cheer` merkt es sich (`kz_cheers`) und schickt sofort eine Nachricht an die Handys, auf denen die Person „Anfeuern aufs Handy“ eingeschaltet hat. Der Text ist bis zum Gerät verschlüsselt (RFC 8291), der Mitteilungsdienst kann ihn nicht lesen. Ohne Nachricht aufs Handy erscheint beim nächsten Öffnen ein Pop-up. Dieselbe Person lässt sich alle zehn Minuten anfeuern.
 
-1. Wer sie einschaltet, meldet das Gerät beim Mitteilungsdienst des Herstellers an. Gespeichert wird nur dessen Adresse und die Uhrzeit (`kz_push`). iPhones erlauben das nur, wenn die App auf dem Home-Bildschirm liegt.
+## Nachrichten aufs Handy
+
+1. Wer sie im Profil, bei „Freunde“ oder im Pop-up einschaltet, meldet das Gerät beim Mitteilungsdienst des Herstellers an. Gespeichert werden dessen Adresse, die Schlüssel für verschlüsselte Nachrichten und was gewünscht ist: Uhrzeit der Erinnerung am Abend, Anfeuerungen (`kz_push`). iPhones erlauben das nur, wenn die App auf dem Home-Bildschirm liegt.
 2. `pg_cron` ruft zu jeder vollen Stunde am Abend die Funktion `kz-remind` auf. Sie weist sich mit einem Kennwort aus, das die Migration selbst erzeugt und im Tresor der Datenbank ablegt.
-3. `kz-remind` stößt nur Geräte an, deren Person heute noch nichts eingetragen hat. Der Text steht fest in `public/push.js`, über den Dienst geht nichts aus dem Tagebuch.
+3. `kz-remind` stößt nur Geräte an, deren Person heute noch nichts eingetragen hat. Der Text dieser Erinnerung steht fest in `public/push.js`, über den Dienst geht nichts aus dem Tagebuch.
 4. Das Schlüsselpaar dafür erzeugt `kz-remind` beim ersten Aufruf und legt es ebenfalls im Tresor ab.
 
 ## So arbeiten die Rezepte
@@ -107,7 +109,7 @@ Gegengerechnet wird in `src/lib/moves.ts`: Im Tagesziel steckt die normale Beweg
 
 ## Gut zu wissen
 
-- Kleine Fehlerbehebungen (`FIX` in `src/data/news.ts`): Mit einer neuen `id` erscheint nach dem Laden einmal eine kurze Nachricht zum Wegtippen.
+- Kleine Nachrichten (`NOTES` in `src/data/news.ts`): Ein neuer Eintrag am Ende erscheint nach dem Laden einmal zum Wegtippen. Wer mehrere verpasst hat, sieht sie der Reihe nach.
 - Barcode: Klappt es nicht gleich, sucht die App auch etwas neben dem Viereck und mit gedrehtem Bild. Gelesen wird nur, was mittig im Viereck liegt.
 - Kamera auf Android (`src/lib/camera.ts`): Hat das Handy hinten mehrere Kameras, nimmt die App die Hauptkamera mit der Nummer 0. Nur sie stellt überall scharf und hat Licht. Das Zeichen für das Licht erscheint, sobald der Browser eins meldet. Firefox und iPhones ohne diese Meldung zeigen es nicht.
 - Die KI erkennt nur Lebensmittel und schätzt Mengen. Die Nährwerte kommen aus der Datenbank. Mengen immer prüfen, Öl und Nüsse besser wiegen.

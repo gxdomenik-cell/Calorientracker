@@ -109,7 +109,7 @@ export function Profile() {
         <p>Nur du siehst deine Einträge, deine Rezepte und deine Körperdaten in der App. Wer das Supabase-Projekt verwaltet, kann sie technisch einsehen.</p>
         <p>Freunde sehen deinen Namen und deine Tage in Folge{insider ? ' und deine Sammelkarten' : ''}. Dein Essen von heute sehen sie nur, wenn du es dort einschaltest.</p>
         <p>Fotos, Speisekarten, Bildschirmfotos deiner Uhr, Sprachaufnahmen und geschriebene Mahlzeiten gehen zur Auswertung an Groq. Bilder und Aufnahmen werden nicht gespeichert. Fotografiere keine Personen oder Dokumente mit.</p>
-        <p>Schaltest du die Erinnerung ein, wird die Adresse deines Handys beim Mitteilungsdienst von Apple, Google, Mozilla oder Microsoft gespeichert, bis du sie ausschaltest oder dich abmeldest. Über den Dienst geht nur ein Anstoß, nichts aus deinem Tagebuch.</p>
+        <p>Schaltest du Nachrichten aufs Handy ein, wird die Adresse deines Handys beim Mitteilungsdienst von Apple, Google, Mozilla oder Microsoft gespeichert, bis du sie ausschaltest oder dich abmeldest. Aus deinem Tagebuch geht nichts darüber. Feuerst du jemanden an, steht dein Name in der Nachricht, verschlüsselt bis zum Handy der anderen Person.</p>
         <p>Barcodes und Markennamen werden bei Open Food Facts nachgeschlagen, ohne deinen Namen. Die Packungsbilder lädt dein Handy direkt von dort.</p>
       </Sheet>}
       {open === 'sources' && <Sheet title="Quellen" onClose={() => setOpen(null)}>

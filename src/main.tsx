@@ -3,10 +3,11 @@ import { createRoot } from 'react-dom/client'
 import { AppContext, type AppState, useData } from './app.tsx'
 import { BottomNav } from './components/BottomNav.tsx'
 import { CardWin } from './components/CardWin.tsx'
-import { Fixed } from './components/Fixed.tsx'
+import { Cheered } from './components/Cheer.tsx'
+import { NoteSheet } from './components/NoteSheet.tsx'
 import { paint } from './components/Scene.tsx'
 import { Loading, Notice } from './components/ui.tsx'
-import { cache, foodsLoaded, importFoods, isMember, loadSettings, loadSips, messageOf, signOut, storedUser, supabase } from './lib/api.ts'
+import { cache, foodsLoaded, importFoods, isMember, loadSettings, loadSips, messageOf, signOut, storedUser, supabase, type Push } from './lib/api.ts'
 import { today } from './lib/dates.ts'
 import { setDraft, setRecipeDraft } from './lib/draft.ts'
 import { setMenu } from './lib/menu.ts'
@@ -15,7 +16,7 @@ import { openForNext } from './lib/phone.ts'
 import { pushOff, pushSync } from './lib/push.ts'
 import { go, keepKeyboard, targetOf, targetQuery, trackSteps, useRoute } from './lib/router.ts'
 import type { Settings } from './lib/types.ts'
-import { closeFix, currentPhase, onPhase, openFix } from './lib/update.ts'
+import { closeNote, currentPhase, nextNote, onPhase } from './lib/update.ts'
 import { watch } from './lib/worker.ts'
 import { Bakery } from './views/Bakery.tsx'
 import { Builder, clearBuilt } from './views/Builder.tsx'
@@ -88,19 +89,22 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
   const [day, setDay] = useState(today)
   /** Verrät einmal, dass der Kamera-Knopf mehr kann, bis jemand ihn gehalten hat. */
   const [hint, setHint] = useState(() => cache.get(`${user}:held`) !== true)
-  const [fixed, setFixed] = useState(openFix)
+  const [note, setNote] = useState(nextNote)
   const [win, setWin] = useState<(Win & { leaving: boolean }) | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const foods = useFoods(user)
 
-  useEffect(() => { pushSync(cache.get<number | null>(`${user}:push`) ?? null).catch(() => {}) }, [user])
+  useEffect(() => { pushSync(cache.get<Push>(`${user}:mitteilungen`) ?? null).catch(() => {}) }, [user])
 
   // Nach Mitternacht oder nach längerer Pause den Tag und die Daten auffrischen
   useEffect(() => {
     const wake = () => { if (document.visibilityState === 'visible') { setDay(today()); setVersion((v) => v + 1) } }
     document.addEventListener('visibilitychange', wake)
     window.addEventListener('online', wake)
-    return () => { document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake) }
+    // Kommt bei offener App eine Anfeuerung an, erscheint sie gleich
+    const heard = (e: MessageEvent) => { if (e.data === 'anfeuern') wake() }
+    navigator.serviceWorker?.addEventListener('message', heard)
+    return () => { document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); navigator.serviceWorker?.removeEventListener('message', heard) }
   }, [])
 
   const app = useMemo<AppState>(() => ({
@@ -162,7 +166,8 @@ function Screens({ user, initial }: { user: string; initial: Settings }) {
           go(`${way.path}${targetQuery(tab === '/heute' && target.day !== day ? { day: target.day } : {}, way.art ? { art: way.art } : {})}`)
         }} />
       {win && <CardWin win={win} onLeave={() => setWin((w) => w && { ...w, leaving: true })} onClose={() => setWin(null)} />}
-      {fixed && tab && !win && <Fixed onClose={() => { closeFix(); setFixed(false) }} />}
+      {tab && !win && note && <NoteSheet key={note.id} note={note} onClose={() => { closeNote(note); setNote(nextNote()) }} />}
+      {(tab || path === '/freunde') && !win && !note && <Cheered />}
       <div className="toast-area" role="status" aria-live="polite">{message && <p className="toast">{message}</p>}</div>
     </AppContext>
   )
